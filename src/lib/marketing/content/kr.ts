@@ -18,9 +18,9 @@ import { COMPANY, SUPPORT_EMAIL } from "../copy";
 import { KR_PROBLEMS, KR_START_PROBLEM } from "./kr-problems";
 import type { LandingContent } from "./types";
 
-const TITLE = "ilovelawyer: 사실부터 시작하세요";
+const TITLE = "변호사 상담 전 준비사항 | ilovelawyer 대한민국";
 const DESCRIPTION =
-  "무슨 일이 있었는지 내 말로 설명하면 AI 도구가 수정할 수 있는 요약을 함께 만듭니다. 독립된 변호사에게 자문을 구할지는 직접 정하세요. 사건 생성은 무료이며, 모든 비용은 결제 전에 표시됩니다. AI 안내는 법률 자문이 아닙니다.";
+  "첫 변호사 상담을 앞두고 사건 경과를 날짜순으로 정리하는 예시와 준비할 서류, 상담할 때 물어볼 질문을 확인하세요.";
 const DISCLAIMER =
   "이 서비스는 생성형 AI를 사용합니다. AI 답변은 참고용 정보이며 오류가 있을 수 있고 법률 자문이 아닙니다. 법원 기일이나 기한은 AI 답변에 의존하지 마세요.";
 
@@ -28,6 +28,15 @@ export const KR_CONTENT: LandingContent = {
   htmlLang: "ko",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "ko_KR", siteName: "ilovelawyer" },
   nav: { how: "이용 방법", faq: "자주 묻는 질문", signIn: "로그인", start: "사건 시작하기", menu: "메뉴" },
+  checklist: {
+    link: "준비 목록 보기",
+    heading: "변호사 상담 전 무엇을 준비해야 할까요?",
+    items: [
+      { title: "사건 경과를 날짜순으로 적으세요", body: "예를 들어 “5월 6일: 임대차 계약 종료. 5월 14일: 집주인에게 보증금 반환을 요청하는 문자 발송”처럼 적어 보세요. 정확하지 않은 날짜는 대략적인 시점으로 표시하세요." },
+      { title: "관련 서류를 모으세요", body: "보증금 문제라면 임대차계약서, 보증금 이체 내역, 집주인과 주고받은 문자를 함께 정리하세요. 아직 찾지 못한 자료도 적어 두세요." },
+      { title: "변호사에게 묻고 싶은 질문을 적으세요", body: "보증금을 돌려받으려면 어떤 방법이 있나요? 제가 확인해야 할 기한이 있나요? 다음 단계를 진행하려면 비용이 얼마나 드나요?" },
+    ],
+  },
   hero: {
     sectionLabel: "사실부터 시작하세요",
     groupLabel: "법률 문제 선택",
@@ -37,7 +46,7 @@ export const KR_CONTENT: LandingContent = {
     searchFocusPlaceholder: "법률 문제를 설명해 주세요",
     submitLabel: "이 내용으로 사건 시작하기",
     noMatch: "잘 모르겠다면, 사건을 시작하고 직접 설명해 보세요",
-    tagline: "무슨 일이 있었는지 내 말로 설명하세요. AI 도구가 수정할 수 있는 요약을 함께 만들고, 독립된 변호사에게 자문을 구할지는 직접 정합니다.",
+    consultationHeading: "변호사와의 첫 상담을 준비하세요.",
     cta: "사건 시작하기",
     disclaimer: DISCLAIMER,
     play: "움직임 재생",
