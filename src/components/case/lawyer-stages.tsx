@@ -622,13 +622,17 @@ function ConfirmCompletionModal({ c, request, onClose }: { c: Case; request: Law
   return (
     <Modal open onClose={onClose} locked={confirm.isPending} title={t("Is the work finished?")} subtitle={t("Confirm that {name} has finished the work on your case.", { name: first })}>
       <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[13.5px] leading-[1.5] text-ink-2">
-        <li>{t("The engagement closes, and {name} no longer has access to your case.", { name: first })}</li>
-        {paid ? (
-          <li>{t("Nothing is refunded: {name} is paid for the work after the usual holding period.", { name: first })}</li>
+        {request.workflow === "KR_DIRECT" ? (
+          <li>{t("Live sharing ends. Your lawyer keeps the case copy created at approval. You can still read the messages.")}</li>
         ) : (
-          <li>{t("Nothing was paid through ilovelawyer, so there's nothing to refund.")}</li>
+          <>
+            <li>{t("The engagement closes, and {name} no longer has access to your case.", { name: first })}</li>
+            <li>{paid
+              ? t("Nothing is refunded: {name} is paid for the work after the usual holding period.", { name: first })
+              : t("Nothing was paid through ilovelawyer, so there's nothing to refund.")}</li>
+            <li>{t("You can rate {name} once it's closed.", { name: first })}</li>
+          </>
         )}
-        <li>{t("You can rate {name} once it's closed.", { name: first })}</li>
         <li>{t("You can't undo this. If something is still left to do, choose “It's not finished” instead.")}</li>
       </ul>
       {error && <ErrorBox message={error} />}
