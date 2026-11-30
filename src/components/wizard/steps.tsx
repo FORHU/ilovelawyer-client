@@ -475,6 +475,7 @@ export function useWizardFiles() {
 
 export function StepDocuments() {
   const { title, side, others, budget } = useWizard();
+  const kr = useSite().code === "KR";
   const { files, removeFile, limits, rejected, add } = useWizardFiles();
   const named = others.map((o) => o.name.trim()).filter(Boolean);
   const { dragging, dragProps } = useFileDrop(add);
@@ -482,9 +483,9 @@ export function StepDocuments() {
 
   return (
     <Section
-      numeral="IV"
+      numeral={kr ? "III" : "IV"}
       title={msg("Add your documents")}
-      sub={msg("Contracts, messages, notices, receipts. The AI reads them to answer your questions. Optional.")}
+      sub={kr ? msg("You can attach supporting documents or leave this step empty.") : msg("Contracts, messages, notices, receipts. The AI reads them to answer your questions. Optional.")}
       gap={20}
     >
       <div className="flex flex-col gap-2 rounded-input border border-line bg-subtle px-4 py-[14px] text-[13px]">
@@ -502,10 +503,10 @@ export function StepDocuments() {
           <span className="text-muted">{t("Others")}</span>
           <span className="text-right">{named.join(", ") || t("None added")}</span>
         </div>
-        <div className="flex justify-between gap-3">
+        {!kr && <div className="flex justify-between gap-3">
           <span className="text-muted">{t("Budget")}</span>
           <span className="text-right">{formatBudget(budgetFromDraft(budget))}</span>
-        </div>
+        </div>}
       </div>
       <FilePicker onPick={add}>
         {(open) => (

@@ -292,6 +292,7 @@ export function StepBudgetMobile() {
 
 export function StepDocumentsMobile() {
   const { title, side, others, budget } = useWizard();
+  const kr = useSite().code === "KR";
   const { files, removeFile, limits, rejected, add } = useWizardFiles();
   const named = others.map((o) => o.name.trim()).filter(Boolean);
   const t = useT();
@@ -299,11 +300,11 @@ export function StepDocumentsMobile() {
     [t("Case"), title.trim() || t("Untitled")],
     [t("I am"), sideLabel(side)],
     [t("Others"), named.join(", ") || t("None added")],
-    [t("Budget"), formatBudget(budgetFromDraft(budget))],
   ];
+  if (!kr) summary.push([t("Budget"), formatBudget(budgetFromDraft(budget))]);
 
   return (
-    <MobileStep title={msg("Add your documents")} sub={msg("Contracts, messages, notices, receipts. The AI reads them to answer your questions. Optional.")}>
+    <MobileStep title={msg("Add your documents")} sub={kr ? msg("You can attach supporting documents or leave this step empty.") : msg("Contracts, messages, notices, receipts. The AI reads them to answer your questions. Optional.")}>
       <dl className="rounded-input border border-line bg-subtle px-4">
         {summary.map(([label, text]) => (
           <div key={label} className="border-b border-line py-2.5 last:border-b-0">
