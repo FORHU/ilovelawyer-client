@@ -12,6 +12,7 @@ import { firstConsultationLabel, toneFor, type ClientLawyerProfile } from "@/lib
 import { AreaChip, LawyerAvatar, REGULATORS, Stars, VerifiedBadge, monthOf } from "./lawyer-parts";
 import { RequestPanel } from "./request-panel";
 
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 /** A long bio folds to this many characters until "Read more". */
 const BIO_FOLD = 260;
@@ -34,6 +35,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
  * sections below, and Request always in reach in a bar at the bottom. */
 export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   // A link ending in #request wants the request open: here that is the sheet. This only mounts once
   // the lawyer has loaded in the browser, so the hash is there to read.
   const [requesting, setRequesting] = useState(() => typeof window !== "undefined" && window.location.hash === "#request");
@@ -87,10 +89,10 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
                 )}
               </dd>
             </div>
-            <div className="flex flex-col gap-0.5 px-4 py-3">
+            {!kr && <div className="flex flex-col gap-0.5 px-4 py-3">
               <dt className="text-[12px] text-ink-2">{t("First consultation")}</dt>
               <dd className="text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</dd>
-            </div>
+            </div>}
           </dl>
           {!lawyer.available && <p className="text-[13px] font-medium text-ink-2">{t("Not taking new requests right now")}</p>}
         </header>
@@ -119,9 +121,9 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
           )}
         </Section>
 
-        <Section title={t("Fees")}>
+        {!kr && <Section title={t("Fees")}>
           <p className="text-[14px] leading-[1.55] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
-        </Section>
+        </Section>}
 
         <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
           {lawyer.rating === null ? (
@@ -177,16 +179,16 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
 
       {/* Always in reach: the screen above scrolls, this doesn't. */}
       <div className="flex shrink-0 items-center gap-3 border-t border-line bg-surface px-4 py-3">
-        <div className="flex min-w-0 flex-col">
+        {!kr && <div className="flex min-w-0 flex-col">
           <span className="text-[12px] text-ink-2">{t("First consultation")}</span>
           <span className="truncate text-[16px] font-semibold">{firstConsultationLabel(lawyer)}</span>
-        </div>
+        </div>}
         <Button variant="dark" size="xl" className="ml-auto min-w-0 flex-1 !text-[14px]" onClick={() => setRequesting(true)} data-no-tap>
-          <span className="truncate">Request {name}</span>
+          <span className="truncate">{t("Request {name}", { name: kr ? lawyer.name : name })}</span>
         </Button>
       </div>
 
-      <BottomSheet open={requesting} onClose={() => setRequesting(false)} title={`Request ${lawyer.name}`}>
+      <BottomSheet open={requesting} onClose={() => setRequesting(false)} title={t("Request {name}", { name: lawyer.name })}>
         <div className="px-3 pb-2">
           <RequestPanel lawyer={lawyer} onLeave={() => setRequesting(false)} />
         </div>

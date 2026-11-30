@@ -9,7 +9,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Eyebrow } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
-import { clientRequestStatusLabel } from "@/lib/lawyer-requests/api";
+import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { DraftsSection } from "./drafts";
@@ -187,7 +187,7 @@ export function CasesListDesktop() {
                     </div>
                     <div className="contents">
                       <span className={cn("text-[13px]", openRequest ? "text-gold" : "text-muted")}>
-                        {openRequest ? clientRequestStatusLabel(openRequest.status) : status === "ACTIVE" ? t("No request") : t("Archived")}
+                        {openRequest ? requestStatusText(openRequest) : status === "ACTIVE" ? t("No request") : t("Archived")}
                       </span>
                       <ActionMenu label={t("Actions for {title}", { title: c.title })} items={menuFor(c)} className="justify-self-end" />
                     </div>

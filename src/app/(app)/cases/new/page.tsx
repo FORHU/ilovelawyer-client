@@ -175,10 +175,10 @@ function NewCase() {
   if (!ready) return null;
 
   const onNext = () => {
-    if (wiz.next(site.regionQuestion)) void create();
+    if (wiz.next(site.regionQuestion, site.code === "KR")) void create();
   };
   const onBack = () => {
-    if (wiz.back()) router.push("/cases");
+    if (wiz.back(site.code === "KR")) router.push("/cases");
   };
 
   // What the chat gathered goes into the wizard's draft, so creating from the chat and editing in

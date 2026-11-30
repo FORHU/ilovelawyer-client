@@ -8,6 +8,7 @@ import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyer
 import { AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
 import { RequestLawyerModal } from "./request-lawyer-modal";
 
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 /** Practice-area chips shown before "+N": one row, so every card is the same height. */
 const MAX_CHIPS = 3;
@@ -17,6 +18,7 @@ const MAX_CHIPS = 3;
  * Every slot is always there and one line tall, whatever the lawyer filled in, so cards line up. */
 export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   const profile = `/lawyers/${lawyer.id}`;
   const [requesting, setRequesting] = useState(false);
   const place = [lawyer.firmName ?? t("Independent lawyer"), lawyer.town].filter(Boolean).join(" · ");
@@ -52,10 +54,10 @@ export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
           </>
         )}
       </div>
-      <div className="flex flex-col gap-0.5 rounded-input border border-line bg-subtle px-4 py-3">
+      {!kr && <div className="flex flex-col gap-0.5 rounded-input border border-line bg-subtle px-4 py-3">
         <span className="text-xs text-ink-2">{t("First consultation")}</span>
         <span className="text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</span>
-      </div>
+      </div>}
       <div className="mt-auto flex items-center justify-end gap-2">
         <Link href={profile} className={cn(buttonClass("soft", "sm"), "no-underline hover:text-ink")}>
           {t("View profile")}

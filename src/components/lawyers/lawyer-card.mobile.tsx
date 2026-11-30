@@ -7,6 +7,7 @@ import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyer
 import { AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
 import { RequestLawyerModal } from "./request-lawyer-modal";
 
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 /** Practice-area chips shown before "+N": one row, so cards stay short and the same height. */
 const MAX_CHIPS = 2;
@@ -16,6 +17,7 @@ const MAX_CHIPS = 2;
  * lawyers show per screen. */
 export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   const [requesting, setRequesting] = useState(false);
   const place = [lawyer.firmName ?? t("Independent lawyer"), lawyer.town].filter(Boolean).join(" · ");
   const chips = lawyer.practiceAreas.slice(0, MAX_CHIPS);
@@ -49,10 +51,10 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
       )}
 
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-        <div className="flex min-w-0 flex-col">
+        {!kr && <div className="flex min-w-0 flex-col">
           <span className="text-[12px] text-ink-2">{t("First consultation")}</span>
           <span className="truncate text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</span>
-        </div>
+        </div>}
         {/* Above the stretched profile link, so it takes its own taps. */}
         <Button variant="dark" size="lg" className="relative z-10 shrink-0" onClick={() => setRequesting(true)} data-no-tap>
           {t("Request")}

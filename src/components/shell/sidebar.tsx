@@ -9,7 +9,8 @@ import { Avatar, Logo, initialsOf } from "@/components/ui/misc";
 import { useSession } from "@/lib/auth/session";
 import { useCasesQuery } from "@/lib/cases/queries";
 import { cn } from "@/lib/cn";
-import { clientRequestStatusLabel, useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
+import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
+import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
 import { useApp } from "@/lib/store";
 import { areasLabel } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
@@ -115,7 +116,7 @@ export function Sidebar() {
                 >
                   <span className="text-[13px] font-medium leading-snug text-ink">{c.title}</span>
                   <span className={cn("text-[11px]", openRequest || active ? "text-gold" : "text-muted")}>
-                    {openRequest ? clientRequestStatusLabel(openRequest.status) : areasLabel(c.areas)}
+                    {openRequest ? requestStatusText(openRequest) : areasLabel(c.areas)}
                   </span>
                 </Link>
               );

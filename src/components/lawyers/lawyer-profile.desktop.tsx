@@ -8,6 +8,7 @@ import { RequestPanel } from "./request-panel";
 import { formatDay, firstName } from "@/lib/format";
 import { firstConsultationLabel, toneFor, type ClientLawyerProfile } from "@/lib/lawyers/marketplace";
 
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 function Section({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) {
   return (
@@ -23,6 +24,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 
 export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   const name = firstName(lawyer.name) ?? lawyer.name;
   const max = Math.max(...lawyer.ratingBreakdown, 1);
   const place = [lawyer.firmName ?? t("Independent lawyer"), lawyer.town].filter(Boolean).join(" · ");
@@ -66,13 +68,13 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
               )}
             </Section>
 
-            <Section title={t("Fees")}>
+            {!kr && <Section title={t("Fees")}>
               <div className="flex items-center justify-between rounded-card border border-line px-5 py-4 text-[15px]">
                 <span className="text-ink-2">{t("First consultation")}</span>
                 <span className="font-semibold">{firstConsultationLabel(lawyer)}</span>
               </div>
               <p className="text-[13px] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
-            </Section>
+            </Section>}
 
             <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
               {lawyer.rating === null ? (

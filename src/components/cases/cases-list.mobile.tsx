@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { ErrorBox } from "@/components/ui/banner";
 import { cn } from "@/lib/cn";
-import { clientRequestStatusLabel } from "@/lib/lawyer-requests/api";
+import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel, type Case } from "@/lib/types";
 import { DraftsSection } from "./drafts";
 import { SORT_FIELDS, SORT_LABELS, PAGE_SIZE, notesLine, useCasesList, type CaseMenuItem, type SortField, type SortOrder } from "./use-cases-list";
@@ -181,7 +181,7 @@ export function CasesListMobile() {
             <ul className="flex flex-col gap-3">
               {v.shownThrough.map((c) => {
                 const open = v.openRequests?.get(c.id);
-                return <CaseCard key={c.id} c={c} archived={status === "ARCHIVED"} request={open ? clientRequestStatusLabel(open.status) : undefined} onMenu={() => setMenuFor(c)} />;
+                return <CaseCard key={c.id} c={c} archived={status === "ARCHIVED"} request={open ? requestStatusText(open) : undefined} onMenu={() => setMenuFor(c)} />;
               })}
             </ul>
           )}

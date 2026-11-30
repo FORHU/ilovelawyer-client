@@ -12,6 +12,7 @@ import { useEligibilityQuery, useLawyerRequestForm, useOpenLawyerRequestQuery } 
 import { isInvitePending, useCaseLawyerInviteQuery } from "@/lib/cases/lawyer-invites/api";
 import type { CaseIntake, IntakeFormFields, IntakeItem } from "@/lib/types";
 import { useQuestionsUnderway } from "@/lib/cases/questions";
+import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 
@@ -343,9 +344,12 @@ export function GetLawyerCard({ caseId, fullWidth }: { caseId: string; fullWidth
   const { data: openRequest } = useOpenLawyerRequestQuery(caseId);
   const { data } = useEligibilityQuery(caseId);
   const { data: lawyerInvite } = useCaseLawyerInviteQuery(caseId);
-  const underway = useQuestionsUnderway(caseId, useSite().storyIntake === "open");
+  const site = useSite();
+  const underway = useQuestionsUnderway(caseId, site.storyIntake === "open");
   const t = useT();
-  if (openRequest || !data?.eligible || isInvitePending(lawyerInvite) || underway) return null;
+  if (openRequest || !data?.eligible || isInvitePending(lawyerInvite)) return null;
+  if (site.code === "KR") return <ChooseLawyerLink caseId={caseId} />;
+  if (underway) return null;
   return (
     <section className="flex flex-col gap-2.5 rounded-card bg-primary px-5 py-[18px] text-white">
       <h3 className="font-display text-[19px]">{t("Get a lawyer for this case")}</h3>

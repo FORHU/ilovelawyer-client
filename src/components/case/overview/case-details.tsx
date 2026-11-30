@@ -15,7 +15,7 @@ export function CaseDetails({ c, defaultOpen }: { c: Case; defaultOpen: boolean 
   const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState(false);
   const notes = parseNotes(c.notes);
-  const { regionQuestion, clientRequests } = useSite();
+  const { regionQuestion, clientRequests, code } = useSite();
   const t = useT();
 
   const rows: { k: string; v: string }[] = [
@@ -28,7 +28,7 @@ export function CaseDetails({ c, defaultOpen }: { c: Case; defaultOpen: boolean 
     { k: t("What happened"), v: notes.happened || t("Not added") },
     { k: t("What you want"), v: notes.wants || t("Not added") },
     // A budget is for lawyers: only where they take requests.
-    ...(clientRequests === "open" ? [{ k: "Budget", v: formatBudget(c.budget ?? null) }] : []),
+    ...(clientRequests === "open" && code !== "KR" ? [{ k: "Budget", v: formatBudget(c.budget ?? null) }] : []),
     { k: t("Documents"), v: t("{n} attached", { n: c.documents.length }) },
   ];
 

@@ -22,7 +22,8 @@ const STEPS = [
 export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
   const wiz = useWizard();
   const { step, maxStep, title, region, side, budget } = wiz;
-  const { regionQuestion } = useSite();
+  const { regionQuestion, code } = useSite();
+  const kr = code === "KR";
   const t = useT();
   const stepDone = (n: number) => (n === 1 ? !!title.trim() && (!regionQuestion || !!region) : n === 2 ? !!side : n === 3 ? !!budget.choice || !!budget.fee : false);
 
@@ -35,7 +36,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
               {t("New case")}
             </h1>
             <p className="text-[13px] leading-[1.6] text-ink-2">
-              {t("Tell us what happened, who is involved, what you can spend, and add your documents. You can edit everything later. A case is free and includes {included} chat credits.", { included })}
+              {kr ? t("Describe the case, name the parties and add any supporting documents.") : t("Tell us what happened, who is involved, what you can spend, and add your documents. You can edit everything later. A case is free and includes {included} chat credits.", { included })}
             </p>
             {onChat && (
               <button
@@ -51,6 +52,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
           <ol className="flex flex-row justify-between gap-1 md:flex-col">
             {STEPS.map((s, i) => {
               const n = i + 1;
+              if (kr && n === 3) return null;
               const done = n < step && stepDone(n);
               const cur = n === step;
               return (
@@ -73,7 +75,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
                             : "border-line-input bg-surface text-muted",
                       )}
                     >
-                      {done ? <Check size={13} strokeWidth={3} /> : s.numeral}
+                      {done ? <Check size={13} strokeWidth={3} /> : kr && n === 4 ? "III" : s.numeral}
                     </span>
                     <span>
                       <span

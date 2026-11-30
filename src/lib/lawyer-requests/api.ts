@@ -19,8 +19,7 @@ import {
   type UkJurisdiction,
 } from "@/lib/client-handoff";
 
-// Asking for a lawyer on a case (ilovelawyer-api /api/client/lawyer-requests, the UK client-to-lawyer
-// hand-off). Only client accounts reach these routes.
+// Signed-in clients use these routes to ask a lawyer to review their case.
 
 export type { ClientRefundSummary, ClientRequestStage, ClientRequestStatus, EngagementCompletion, Quotation };
 export { clientRequestStage, clientRequestStatusLabel };
@@ -39,6 +38,7 @@ export interface LawyerRequestEligibility {
 
 /** What the client agrees to. The wording is a draft until a solicitor has reviewed it. */
 export interface LawyerRequestConsent {
+  workflow?: "KR_DIRECT" | "LEGACY";
   version: string;
   consentText: string;
   /** How ilovelawyer is paid: its platform fee comes out of what the lawyer receives, not on top. */
@@ -116,6 +116,8 @@ export interface PaymentStart {
 
 /** LawyerRequestForClient in the contract. */
 export interface LawyerRequest {
+  /** Missing on older responses. Existing quote-based requests keep their original workflow. */
+  workflow?: "KR_DIRECT" | "LEGACY";
   id: string;
   caseId: string;
   status: ClientRequestStatus;
@@ -346,7 +348,8 @@ export function useLawyerRequestQuery(id: string | null) {
 }
 
 export function useConsentQuery(enabled: boolean, direct = false) {
-  return useQuery({ queryKey: ["lawyer-request-consent", direct], queryFn: () => getConsent(direct), enabled, staleTime: 1000 * 60 * 10 });
+  const site = useSite().code;
+  return useQuery({ queryKey: ["lawyer-request-consent", site, direct], queryFn: () => getConsent(direct), enabled, staleTime: 1000 * 60 * 10 });
 }
 
 /** Every query a change to one case's request can affect: that case's own keys, plus the

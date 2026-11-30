@@ -58,8 +58,8 @@ interface WizardState {
   removeFile: (index: number) => void;
   /** Validates the current step, then advances. Returns true when the last step is done. */
   /** `requireRegion`: whether step 1 needs which part of the UK (the UK site only). */
-  next: (requireRegion?: boolean) => boolean;
-  back: () => boolean;
+  next: (requireRegion?: boolean, skipBudget?: boolean) => boolean;
+  back: (skipBudget?: boolean) => boolean;
   goTo: (n: number) => void;
   reset: () => void;
 }
@@ -113,7 +113,7 @@ export const useWizard = create<WizardState>()(
   removeOther: (id) => set((s) => ({ others: s.others.filter((o) => o.id !== id) })),
   addFiles: (files) => set((s) => ({ files: [...s.files, ...files] })),
   removeFile: (index) => set((s) => ({ files: s.files.filter((_, i) => i !== index) })),
-  next: (requireRegion = true) => {
+  next: (requireRegion = true, skipBudget = false) => {
     const { step, title, region, areas, budget, maxStep } = get();
     const regionMissing = requireRegion && !region;
     if (step === 1 && (!title.trim() || regionMissing || areas.length === 0)) {
@@ -125,15 +125,16 @@ export const useWizard = create<WizardState>()(
       return false;
     }
     if (step < WIZARD_STEPS) {
-      set({ step: step + 1, maxStep: Math.max(maxStep, step + 1), titleErr: false, regionErr: false, areasErr: false, budgetErr: false });
+      const nextStep = skipBudget && step + 1 === BUDGET_STEP ? step + 2 : step + 1;
+      set({ step: nextStep, maxStep: Math.max(maxStep, nextStep), titleErr: false, regionErr: false, areasErr: false, budgetErr: false });
       return false;
     }
     return true;
   },
-  back: () => {
+  back: (skipBudget = false) => {
     const { step } = get();
     if (step > 1) {
-      set({ step: step - 1 });
+      set({ step: skipBudget && step - 1 === BUDGET_STEP ? step - 2 : step - 1 });
       return false;
     }
     return true;
