@@ -2,6 +2,7 @@
 
 import { LanguageSegmented } from "@/components/site/language-toggle";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
+import { ConsultationAlerts } from "./consultation-alerts";
 import { GuideButton } from "@/components/tour/guide-button";
 import { useSession } from "@/lib/auth/session";
 import { firstName } from "@/lib/format";
@@ -23,6 +24,7 @@ export function AppHeader() {
         {name ? t("Welcome back, {name}", { name }) : t("Welcome back")}
       </p>
       <div className="flex shrink-0 items-center gap-2">
+        <ConsultationAlerts />
         <GuideButton variant="pill" />
         <LanguageSegmented />
         <ThemeSegmented />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Folder, Scale, SlidersHorizontal } from "lucide-react";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { ConsultationAlerts } from "./consultation-alerts";
 import { GuideButton } from "@/components/tour/guide-button";
 import { LanguageButton } from "@/components/site/language-toggle";
 import { ThemeCycleButton } from "@/components/site/theme-toggle";
@@ -36,6 +37,7 @@ export function MobileTopBar({ name }: { name: string }) {
         <Logo height={20} />
       </Link>
       <div className="flex items-center gap-0.5">
+        <ConsultationAlerts />
         <LanguageButton />
         <ThemeCycleButton />
         <GuideButton variant="bar" />
