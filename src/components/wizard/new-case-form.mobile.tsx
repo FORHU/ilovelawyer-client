@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { WIZARD_STEPS, useWizard } from "@/lib/wizard-store";
 import type { NewCaseFormProps } from "./new-case-form";
 import { StepBudgetMobile, StepDetailsMobile, StepDocumentsMobile, StepPeopleMobile } from "./steps.mobile";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 
@@ -34,6 +35,9 @@ function focusFirstProblem() {
 export function NewCaseFormMobile({ included, creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
   const step = useWizard((s) => s.step);
   const t = useT();
+  const kr = useSite().code === "KR";
+  const total = kr ? WIZARD_STEPS - 1 : WIZARD_STEPS;
+  const position = kr && step === WIZARD_STEPS ? total : step;
   const scroller = useRef<HTMLDivElement>(null);
 
   // Each step starts at its top.
@@ -62,15 +66,15 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
           </button>
           <div className="min-w-0 flex-1">
             <div className="text-[12px] text-muted">
-              {t("Step {n} of {total}", { n: step, total: WIZARD_STEPS })}
+              {t("Step {n} of {total}", { n: position, total })}
             </div>
             <div className="truncate text-[15px] font-medium leading-tight">{t(STEP_TITLES[step - 1])}</div>
           </div>
           <GuideButton variant="bar" />
         </div>
-        <div role="progressbar" aria-label={t("Progress")} aria-valuemin={1} aria-valuemax={WIZARD_STEPS} aria-valuenow={step} className="flex gap-1 px-4 pb-2.5">
-          {Array.from({ length: WIZARD_STEPS }, (_, i) => (
-            <span key={i} className={cn("h-1 flex-1 rounded-full", i < step ? "bg-gold" : "bg-line")} />
+        <div role="progressbar" aria-label={t("Progress")} aria-valuemin={1} aria-valuemax={total} aria-valuenow={position} className="flex gap-1 px-4 pb-2.5">
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={cn("h-1 flex-1 rounded-full", i < position ? "bg-gold" : "bg-line")} />
           ))}
         </div>
       </header>

@@ -7,6 +7,7 @@ import { budgetFromDraft, type BudgetDraft } from "@/lib/cases/budget";
 import { removeDraft } from "@/lib/cases/drafts";
 import { composeNotes } from "@/lib/cases/notes";
 import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
+import { useSite } from "@/components/site/site-provider";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useApp } from "@/lib/store";
@@ -28,7 +29,7 @@ export interface CaseDraft {
 }
 
 /** What POST /api/client/cases needs, from the wizard's answers. */
-export function newCaseFromDraft(draft: CaseDraft): NewCase {
+export function newCaseFromDraft(draft: CaseDraft, includeBudget = true): NewCase {
   return {
     title: draft.title.trim(),
     areas: draft.areas,
@@ -38,7 +39,7 @@ export function newCaseFromDraft(draft: CaseDraft): NewCase {
     side: draft.side || null,
     others: draft.others.filter((o) => o.name.trim()).map(({ name, role }) => ({ name: name.trim(), role })),
     notes: composeNotes({ happened: draft.happened, wants: draft.wants }) || undefined,
-    budget: budgetFromDraft(draft.budget),
+    ...(includeBudget ? { budget: budgetFromDraft(draft.budget) } : {}),
   };
 }
 
@@ -65,6 +66,7 @@ export function useStillHere() {
 export function useCreateCaseFromWizard() {
   const router = useRouter();
   const createCase = useCreateCaseMutation();
+  const site = useSite();
   const ensureAgreed = useSensitiveInfoGate();
   const stillHere = useStillHere();
   const [creating, setCreating] = useState(false);
@@ -81,7 +83,7 @@ export function useCreateCaseFromWizard() {
     const { round, draftId } = w;
     let created;
     try {
-      created = await createCase.mutateAsync(newCaseFromDraft(w));
+      created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR"));
     } catch (err) {
       setCreating(false);
       return setError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");

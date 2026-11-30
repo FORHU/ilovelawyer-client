@@ -1,5 +1,7 @@
 "use client";
 
+import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
+import { useSite } from "@/components/site/site-provider";
 import { Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLawyerReadinessQuery } from "@/lib/cases/readiness";
@@ -24,15 +26,17 @@ export const NOT_AVAILABLE_TEXT = {
  */
 export function GetLawyerAction({ caseId }: { caseId: string }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   const { data: openRequest } = useOpenLawyerRequestQuery(caseId);
   const { data } = useEligibilityQuery(caseId);
   const { data: messages } = useMessagesQuery(caseId);
   const latestAnswerId = messages?.messages.findLast((m) => m.role === "ai")?.id;
-  const { data: readiness } = useLawyerReadinessQuery(caseId, latestAnswerId);
+  const { data: readiness } = useLawyerReadinessQuery(caseId, kr ? undefined : latestAnswerId);
 
   if (!data || openRequest) return null;
 
   if (data.eligible) {
+    if (kr) return <ChooseLawyerLink caseId={caseId} />;
     // Same check as the Interview's suggestion: only offer a lawyer once the case has what one
     // needs. Until that's known (or if the check couldn't run) there's nothing to offer; with the
     // check switched off on the API, offer it as before.

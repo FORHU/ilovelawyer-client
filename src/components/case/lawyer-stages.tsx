@@ -765,7 +765,9 @@ export function EngagedStage({ c, request }: { c: Case; request: LawyerRequest }
       {error && <ErrorBox message={error} />}
       {asking ? (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-error-line bg-error-bg px-3.5 py-3">
-          <span className="min-w-[240px] flex-1 text-[13px] text-error-ink max-md:min-w-full">{t("End this engagement? {name} loses access to your case. Your messages stay readable.", { name: first })}</span>
+          <span className="min-w-[240px] flex-1 text-[13px] text-error-ink max-md:min-w-full">{request.workflow === "KR_DIRECT"
+            ? t("End this consultation? Live sharing ends. Your lawyer keeps the case copy created at approval. You can still read the messages.")
+            : t("End this engagement? {name} loses access to your case. Your messages stay readable.", { name: first })}</span>
           <Button variant="soft" size="sm" className="max-md:!h-11 max-md:flex-1" onClick={() => setAsking(false)} disabled={end.isPending} autoFocus>
             {t("Keep working")}
           </Button>

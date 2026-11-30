@@ -50,7 +50,8 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
   // Below lg the filters stack above the list, so they fold away until asked for.
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The parts of the UK and the UK's languages are the UK site's filters.
-  const { regionQuestion: ukSite, country, paysLawyerDirectly } = useSite();
+  const { regionQuestion: ukSite, country, paysLawyerDirectly, code } = useSite();
+  const kr = code === "KR";
   const scale = consultationScale();
 
   return (
@@ -60,7 +61,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
           <Eyebrow muted>{t("Lawyer marketplace")}</Eyebrow>
           <h1 className="font-display text-[34px] leading-tight">{t("Find a lawyer")}</h1>
           <p className="text-[15px] text-ink-2">
-            {ukSite
+            {kr ? t("Browse verified lawyers and choose who receives your request.") : ukSite
               ? t("Verified solicitors in England and Wales, Scotland and Northern Ireland. Every fee is set by the lawyer and shown before you ask.")
               : t("Verified lawyers in {country}. Every fee is set by the lawyer and shown before you ask.", { country: t(country) })}
           </p>
@@ -70,10 +71,10 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
           <section className="flex flex-col gap-2 rounded-modal border border-line bg-surface p-6">
             <h2 className="text-base font-semibold">{t("Pick a lawyer yourself")}</h2>
             <p className="text-sm leading-[1.6] text-ink-2">
-              {t("Browse below and request one. Only that lawyer gets your request for 24 hours. If they can’t take it up, it goes to other matching lawyers automatically.")}
+              {kr ? t("Your request stays with the lawyer you choose.") : t("Browse below and request one. Only that lawyer gets your request for 24 hours. If they can’t take it up, it goes to other matching lawyers automatically.")}
             </p>
           </section>
-          <section className="flex flex-col gap-3 rounded-modal bg-navy-900 p-6 text-white">
+          {!kr && <section className="flex flex-col gap-3 rounded-modal bg-navy-900 p-6 text-white">
             <h2 className="text-base font-semibold">{t("Not sure? Let us match you")}</h2>
             <p className="text-sm leading-[1.6] text-white/80">
               {t("We send an anonymised summary to every matching lawyer. The first to review it sends you a quote.")}
@@ -110,7 +111,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                 {t("Start a case to get matched")}
               </Link>
             )}
-          </section>
+          </section>}
         </div>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
@@ -166,7 +167,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                   ))}
                 </Group>
               )}
-              <Group title={t("First consultation up to")}>
+              {!kr && <Group title={t("First consultation up to")}>
                 <input
                   type="range"
                   min={0}
@@ -178,7 +179,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                   className="accent-gold"
                 />
                 <span className="text-[13px] text-ink-2">{filters.maxConsultation >= scale.max ? t("Any fee") : gbp(filters.maxConsultation)}</span>
-              </Group>
+              </Group>}
               {ukSite && (
                 <Group title={t("Speaks")}>
                   {LANGUAGE_FILTERS.map((l) => (
@@ -207,7 +208,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("Sort")}
                 <select value={sort} onChange={(e) => setSort(e.target.value as LawyerSort)} className={select}>
-                  {LAWYER_SORTS.map((s) => (
+                  {LAWYER_SORTS.filter((s) => !kr || s.value !== "price").map((s) => (
                     <option key={s.value} value={s.value}>
                       {t(s.label)}
                     </option>
@@ -259,11 +260,11 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                     {isFetchingNextPage ? t("Loading…") : t("Show more")}
                   </Button>
                 )}
-                <p className="text-[12.5px] leading-[1.6] text-ink-2">
+                {!kr && <p className="text-[12.5px] leading-[1.6] text-ink-2">
                   {(paysLawyerDirectly
                 ? t("Fees are set by each lawyer and you pay them directly; your actual price is in the quote they send. ilovelawyer doesn't take a fee. Ratings come from clients whose engagement has ended.")
                 : t("Fees are set by each lawyer and paid to them; your actual price is in the quote they send. Lawyers pay ilovelawyer a fee for each introduction. Ratings come from clients whose engagement has ended."))}
-                </p>
+                </p>}
               </>
             )}
           </section>

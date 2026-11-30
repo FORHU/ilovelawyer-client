@@ -66,7 +66,7 @@ function Case() {
     { id: "chat", label: t("Interview") },
     { id: "overview", label: t("Overview") },
     { id: "docs", label: t("Documents"), count: c.documents.length },
-    ...(request ? [{ id: "lawyer", label: t("Lawyer"), status: lawyerTabStatus(request.status, firstName(request.lawyer?.name)) }] : []),
+    ...(request ? [{ id: "lawyer", label: t("Lawyer"), status: lawyerTabStatus(request.status, firstName(request.lawyer?.name), request.workflow) }] : []),
   ];
 
   return (
