@@ -13,9 +13,9 @@ import { KR_PROBLEMS_EN } from "./kr-problems-en";
 import { KR_START_PROBLEM } from "./kr-problems";
 import type { LandingContent } from "./types";
 
-const TITLE = "ilovelawyer: Start with the facts";
+const TITLE = "Preparing for a lawyer consultation in Korea | ilovelawyer";
 const DESCRIPTION =
-  "Describe what happened in your own words and our AI tools help you prepare a summary you can edit. You decide whether to seek advice from an independent lawyer. Creating a case is free, and every cost is shown before you pay. AI guidance is not legal advice.";
+  "Prepare for your first lawyer consultation in Korea with an example timeline, a short document checklist and questions to ask about next steps.";
 const DISCLAIMER =
   "This service uses generative AI. Its answers are for information only, may contain errors and are not legal advice. Don't rely on them for court dates or deadlines.";
 
@@ -23,6 +23,15 @@ export const KR_EN_CONTENT: LandingContent = {
   htmlLang: "en",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "en_US", siteName: "ilovelawyer" },
   nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start a case", menu: "Menu" },
+  checklist: {
+    link: "View the preparation checklist",
+    heading: "What should I prepare before consulting a lawyer in Korea?",
+    items: [
+      { title: "Write down what happened in date order", body: "For example, “6 May: my lease ended. 14 May: texted the landlord to request my deposit back.” Mark any dates you are unsure about." },
+      { title: "Gather the relevant documents", body: "For a rental deposit, gather your lease, the bank transfer record and messages exchanged with the landlord. Note any records you still need to find." },
+      { title: "List the questions you want to ask", body: "What options do I have for recovering my deposit? Are there deadlines I should check? What would the next step cost?" },
+    ],
+  },
   hero: {
     sectionLabel: "Start with the facts",
     groupLabel: "Choose a legal problem",
@@ -32,8 +41,7 @@ export const KR_EN_CONTENT: LandingContent = {
     searchFocusPlaceholder: "Describe your legal problem",
     submitLabel: "Start a case with this",
     noMatch: "Not sure? Start a case and describe it yourself",
-    tagline:
-      "Describe what happened in your own words. Our AI tools help you prepare a summary you can edit, and you decide whether to seek advice from an independent lawyer.",
+    consultationHeading: "Get ready to speak with a lawyer in Korea.",
     cta: "Start a case",
     disclaimer: DISCLAIMER,
     play: "Play motion",

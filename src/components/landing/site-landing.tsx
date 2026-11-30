@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConsultationChecklist } from "./consultation-checklist";
 import { SUPPORT_EMAIL } from "@/lib/marketing/copy";
 import type { SiteLandingCopy } from "@/lib/marketing/site-landing";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
@@ -33,7 +34,10 @@ export function SiteLanding({ copy }: { copy: SiteLandingCopy }) {
           <Link href="/signup" data-btn className="inline-flex min-h-[50px] items-center rounded-full bg-(--ink) px-[26px] py-3.5 text-[16px] font-medium text-(--bg)! transition-opacity duration-160 hover:opacity-85">
             {copy.start}
           </Link>
+          <a href="#consultation-checklist" className="underline! underline-offset-4">{copy.checklist.link}</a>
         </section>
+
+        <ConsultationChecklist copy={copy.checklist} />
 
         <section className="grid gap-4 md:grid-cols-3">
           {copy.features.map((f) => (

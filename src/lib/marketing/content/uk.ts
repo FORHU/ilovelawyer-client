@@ -7,14 +7,23 @@ import { HOW_HEADINGS, TERMINAL_CAPTIONS } from "../how-timeline";
 import { DEFAULT_HEADLINE, PROBLEMS, START_PROBLEM } from "../problems";
 import type { LandingContent } from "./types";
 
-const TITLE = "ilovelawyer: legal trouble, made clear";
+const TITLE = "Your first solicitor appointment | ilovelawyer UK";
 const DESCRIPTION =
-  "Understand your legal problem, then ask registered UK solicitors for a quote. You choose whether to go ahead. Free cases, pay only for the chat credits you use. AI guidance, not legal advice.";
+  "Prepare for your first solicitor appointment in the UK. See an example timeline, documents to bring and questions to ask about your options and costs.";
 
 export const UK_CONTENT: LandingContent = {
   htmlLang: "en",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "en_GB", siteName: "ilovelawyer" },
   nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start your case", menu: "Menu" },
+  checklist: {
+    link: "View the preparation guide",
+    heading: "Prepare for your first solicitor appointment",
+    items: [
+      { title: "Put events in date order", body: "For example, “6 May: paid the tenancy deposit. 14 May: emailed the landlord to ask for it back.” If you are unsure of a date, mark it as approximate." },
+      { title: "Gather the documents you refer to", body: "For a deposit question, bring the tenancy agreement, proof of payment and the email asking for the deposit back. Keep the originals and make a note of anything missing." },
+      { title: "Write down what you want to ask", body: "What options could I discuss with my landlord? Are there any deadlines I should know about? What would the next step cost?" },
+    ],
+  },
   hero: {
     sectionLabel: "Legal trouble, made clear",
     groupLabel: "Choose a legal problem",
@@ -24,7 +33,7 @@ export const UK_CONTENT: LandingContent = {
     searchFocusPlaceholder: "Describe your legal problem",
     submitLabel: "Start your case with this",
     noMatch: "Not sure? Start your case and describe it",
-    tagline: "Understand your problem, then ask registered solicitors for a quote. You choose whether to go ahead.",
+    consultationHeading: "Get ready for your first solicitor appointment.",
     cta: "Start your case",
     disclaimer: "AI guidance, not legal advice. Advice comes from the solicitor you choose.",
     play: "Play motion",

@@ -80,6 +80,29 @@ describe.each(sites)("the %s page's shape", (_site, content) => {
   });
 });
 
+describe("consultation preparation on the client sites", () => {
+  const ph = siteLandingCopy("PH", "en")!;
+  const cases = [
+    [ph.seo, ph.checklist, "Philippines", "June 3", "receipt", "fees"],
+    [UK_CONTENT.meta, UK_CONTENT.checklist, "solicitor", "6 May", "tenancy agreement", "cost"],
+    [KR_CONTENT.meta, KR_CONTENT.checklist, "변호사", "5월 6일", "임대차계약서", "비용"],
+    [KR_EN_CONTENT.meta, KR_EN_CONTENT.checklist, "Korea", "6 May", "lease", "cost"],
+  ] as const;
+
+  it.each(cases)("uses the market's wording and illustrates dates, documents and questions", (meta, checklist, market, date, document, fee) => {
+    expect(`${meta.title} ${meta.description}`).toContain(market);
+    expect(checklist.items).toHaveLength(3);
+    expect(checklist.items[0].body).toContain(date);
+    expect(checklist.items[1].body).toContain(document);
+    expect(checklist.items[2].body).toContain(fee);
+  });
+
+  it("keeps lawyer access coming soon in the Philippine search description and feature list", () => {
+    expect(ph.seo.description).toMatch(/lawyer access.*coming soon/i);
+    expect(ph.features.find((feature) => /lawyers/i.test(feature.title))?.soon).toBe(true);
+  });
+});
+
 describe("the Korean page", () => {
   const labelFor = (q: string) => KR_CONTENT.problems[matchProblem(q, KR_CONTENT.problems)]?.label;
 

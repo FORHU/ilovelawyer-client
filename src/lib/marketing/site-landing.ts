@@ -1,5 +1,6 @@
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
+import type { ConsultationChecklistCopy } from "./content/types";
 import { OPERATOR_NOTE } from "./copy";
 
 /**
@@ -14,6 +15,7 @@ export interface SiteLandingCopy {
   eyebrow: string;
   headline: [string, string];
   sub: string;
+  checklist: ConsultationChecklistCopy;
   start: string;
   signIn: string;
   features: { title: string; body: string; soon?: boolean }[];
@@ -29,8 +31,17 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
   PH: { en: {
     lang: "en-PH",
     eyebrow: "ilovelawyer Philippines",
-    headline: ["Legal trouble,", "made clear."],
+    headline: ["Prepare for your first", "lawyer consultation."],
     sub: "Write down what's happening and keep your documents together, in one place. Lawyers in the Philippines are coming soon.",
+    checklist: {
+      link: "View the checklist",
+      heading: "What to prepare before speaking with a lawyer",
+      items: [
+        { title: "List the dates and people involved", body: "For example, “June 3: sent the seller my payment. June 10: messaged the seller about the missing delivery.” Mark dates as approximate when you are unsure." },
+        { title: "Collect records that show what happened", body: "For a missing delivery, gather the order confirmation, payment receipt and messages with the seller. Note which records you still need to find." },
+        { title: "Write down your questions", body: "What can I do about the missing delivery? Which other records would help? What should I ask about fees before taking the next step?" },
+      ],
+    },
     start: "Start your case",
     signIn: "Sign in",
     features: [
@@ -43,8 +54,8 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
     legalNote: OPERATOR_NOTE,
     legal: { label: "Legal", terms: "Terms", privacy: "Privacy", refunds: "Refunds" },
     seo: {
-      title: "ilovelawyer Philippines: legal trouble, made clear",
-      description: "Keep your legal problem and its documents in one place. Lawyers in the Philippines are coming soon.",
+      title: "What to prepare before consulting a lawyer | ilovelawyer Philippines",
+      description: "Prepare for a lawyer consultation in the Philippines with a checklist of dates, documents and questions. Lawyer access on ilovelawyer Philippines is coming soon.",
     },
   } },
 };

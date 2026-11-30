@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Closing, LandingFooter } from "@/components/landing/closing";
+import { ConsultationChecklist } from "@/components/landing/consultation-checklist";
 import { LandingContentProvider } from "@/components/landing/landing-content";
 import { LandingHeader } from "@/components/landing/header";
 import { ScrollRestorer } from "@/components/landing/scroll-restorer";
@@ -45,14 +46,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LandingPage() {
   const { site, lang, copy } = await landingFor();
   if (copy) return <SiteLanding copy={copy} />;
+  const content = landingContentFor(site, lang);
   // The wrapper says the page's language in the HTML the server sends: the root layout is shared by
   // every route and can't read the request, so its <html lang> stays "en".
   return (
     <LandingContentProvider tenant={site} lang={lang}>
-      <div lang={landingContentFor(site, lang).htmlLang} className="contents">
+      <div lang={content.htmlLang} className="contents">
         <LandingHeader />
         <main>
           <Story />
+          <div className="relative z-1 bg-(--bg) px-4 md:px-8">
+            <ConsultationChecklist copy={content.checklist} />
+          </div>
           <Closing />
         </main>
         <LandingFooter />
