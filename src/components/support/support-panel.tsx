@@ -2,6 +2,8 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { X } from "lucide-react";
+import Link from "next/link";
+import { useSite } from "@/components/site/site-provider";
 import { useBodyScrollLock } from "@/components/mobile/use-body-scroll-lock";
 import { useKeyboardViewport } from "@/components/mobile/use-keyboard-viewport";
 import { useDialog } from "@/components/tour/use-dialog";
@@ -46,6 +48,7 @@ export function SupportPanel() {
   // The phone's on-screen keyboard covers the bottom of the layout: lift the sheet clear of it.
   const { inset } = useKeyboardViewport();
   const name = useSession((s) => s.user?.name);
+  const site = useSite().code;
   const content = useSupportContentQuery(audience);
   const settings = content.data?.settings;
 
@@ -74,6 +77,11 @@ export function SupportPanel() {
           </button>
         </header>
 
+        {audience === "SIGNED_IN" && (site === "UK" || site === "PH") && (
+          <Link href="/settings?section=terms" onClick={close} className="mx-4 my-2 self-start text-sm underline underline-offset-2">
+            {site === "UK" ? "Make a data protection complaint" : "Complaint or privacy request"}
+          </Link>
+        )}
         {content.isPending && <Loading />}
         {content.isError && (
           <div role="alert" className="flex flex-1 flex-col items-start justify-center gap-3 px-6">

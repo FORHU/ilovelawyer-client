@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PrivacyComplaintForm } from "./privacy-complaint-form";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
@@ -247,6 +248,8 @@ function ConnectedAccountsTab() {
 /** What the chosen category shows, the same on a phone and a desktop. */
 export function SettingsContent({ section }: { section: Section }) {
   const t = useT();
+  const site = useSite().code;
+  if (section.slug === "terms" && (site === "UK" || site === "PH")) return <PrivacyComplaintForm site={site} />;
   if (section.slug === "account") return <AccountTab />;
   if (section.slug === "ai-use") return <AiUseTab />;
   if (section.slug === "connected-accounts") return <ConnectedAccountsTab />;
