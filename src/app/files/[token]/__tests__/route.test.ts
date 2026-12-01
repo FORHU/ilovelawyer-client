@@ -63,6 +63,7 @@ describe("GET /files/[token]", () => {
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="doc.pdf"');
     expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(res.headers.get("x-amz-request-id")).toBeNull();
     expect(res.headers.get("server")).toBeNull();
   });
