@@ -93,7 +93,7 @@ export const UK_CONTENT: LandingContent = {
     ],
     starters: ["I lost my job", "A problem with my landlord", "Someone owes me money"],
     disclosure:
-      "You pay through ilovelawyer: the lawyer's fee, plus ilovelawyer's platform fee shown on the quote. The lawyer receives their full fee, and the platform fee doesn't change what the lawyer charges you.",
+      "You pay your solicitor directly. ilovelawyer takes no part of their fee.",
     aiNote: "I collect and organise your information for a lawyer. I can't give legal advice.",
     city: "Leeds",
     clientName: "Jane Smith",
@@ -135,7 +135,7 @@ export const UK_CONTENT: LandingContent = {
       sent: { label: "Request sent", sub: "Anonymised summary of your overview" },
       finding: { label: "Finding a lawyer", sub: "Sent to matching lawyers" },
       reviewingSub: "Conflict check, then a quote",
-      quoteSub: "Accept one and pay through ilovelawyer, or decline",
+      quoteSub: "Accept one and pay the solicitor directly, or decline",
       working: { label: "Working with your lawyer", sub: "Messages, and read-only access to your case" },
     },
     quotes: {
@@ -146,10 +146,8 @@ export const UK_CONTENT: LandingContent = {
       heading: "3 quotes received",
       deadline: "Choose a lawyer by 9:00 am on Friday 20 November. If you don't, this request closes and you can ask again.",
       quoteEyebrow: "Fixed fee quote",
-      feeLine: (first) => `${first}'s fee, paid to them in full`,
-      platformFee: "ilovelawyer platform fee",
-      youPay: "You pay",
-      accept: (total) => `Accept and pay ${total}`,
+      directFee: "You agree the fee with the solicitor and pay them directly.",
+      accept: () => "Accept this quote",
       decline: "Decline this quote",
     },
     messages: {
@@ -189,7 +187,7 @@ export const UK_CONTENT: LandingContent = {
       labels: [
         "The new-case chat, asking what's going on",
         "A case's overview: what a lawyer needs, an AI summary and a timeline with its sources",
-        "Three quotes received, with the lawyer's fee, the platform fee and the total",
+        "Three quotes received for comparison",
         "Comparing a second lawyer's quote, with the option to accept or decline it",
         "Messages with the chosen lawyer, with a shared letter",
         "The case interview, where the AI has read a letter",

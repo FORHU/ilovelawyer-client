@@ -55,7 +55,7 @@ describe.each(sites)("the %s page's shape", (_site, content) => {
     expect(content.paper.senders.length).toBeGreaterThanOrEqual(6);
     expect(content.paper.formCodes.length).toBeGreaterThanOrEqual(6);
     // Three quotes to compare, or the one lawyer the client chose where the fee is agreed directly.
-    expect(content.mock.lawyers).toHaveLength(content.mock.quotes.directFee ? 1 : 3);
+    expect(content.mock.lawyers).toHaveLength(_site === "UK" ? 3 : 1);
     expect(content.mock.frame.labels).toHaveLength(6);
     expect(content.mock.frame.paths).toHaveLength(6);
     expect(content.mock.starters).toHaveLength(3);

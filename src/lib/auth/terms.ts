@@ -6,7 +6,7 @@ import { KO_BASE_SECTIONS, KO_EFFECTIVE, KO_GOVERNING_LAW } from "./terms-ko";
 // DRAFT pending legal review. Whenever this text materially changes, bump CLIENT_TERMS_VERSION in
 // ilovelawyer-api/src/constants/auth.constants.ts (and the copy below): the API records which
 // version each client account agreed to at signup.
-export const CLIENT_TERMS_VERSION = "client-2026-10.3";
+export const CLIENT_TERMS_VERSION = "client-2026-12-direct-pay";
 
 export interface TermsSection {
   number: string;
@@ -107,7 +107,7 @@ const BASE_SECTIONS: TermsSection[] = [
     title: "Requesting a Lawyer",
     paragraphs: [
       "Requesting a lawyer for a case is free. Verified lawyers review requests and decide whether to accept them. We can't promise that a lawyer will accept yours, or how quickly.",
-      "Lawyers on the Platform are independent professionals, not ilovelawyer employees. Their fees, if any, and the scope of their help are agreed between you and them. When a lawyer accepts, they can see the case details and documents you have shared in that case.",
+      "Lawyers on the Platform are independent professionals, not ilovelawyer employees. You agree their fees and the scope of their help with them. You pay them directly. ilovelawyer takes no part of their fee. When a lawyer accepts, they can see the case details and documents you have shared in that case.",
     ],
   },
   {

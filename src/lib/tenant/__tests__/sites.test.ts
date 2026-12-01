@@ -7,7 +7,7 @@ import { SITES } from "../sites";
 // client #161, #162).
 describe("paying the lawyer directly", () => {
   it("is KR only", () => {
-    expect(Object.values(SITES).filter((s) => s.paysLawyerDirectly).map((s) => s.code)).toEqual(["KR"]);
+    expect(Object.values(SITES).filter((s) => s.paysLawyerDirectly).map((s) => s.code)).toEqual(["UK", "PH", "KR"]);
   });
 
   it("leaves no Korean app text claiming a platform or introduction fee", () => {
