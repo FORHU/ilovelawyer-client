@@ -2,7 +2,7 @@ import { SUPPORT_EMAIL } from "./copy";
 import type { PrivacyNotice } from "./privacy";
 
 export const PRIVACY_PH: PrivacyNotice = {
-  version: "ph-client-interim-2026-12-02",
+  version: "ph-client-interim-2026-12-02-model-notice",
   title: "Privacy information for Philippine clients",
   description: "How the Philippine client workspace handles your account, documents and privacy requests.",
   updated: "Interim notice - Updated 2 December 2026",
@@ -31,7 +31,7 @@ export const PRIVACY_PH: PrivacyNotice = {
     },
     {
       title: "How documents are processed",
-      blocks: ["When your AI processing choices allow it, uploaded documents can be processed to extract text from scans, categorise files and organise case information. This is separate from the client intake chat. Cloud services can store the file, extract text from scans and use AI to organise its contents. OpenAI is the default AI provider. You can review your AI choices in Settings.", "Service providers may process information outside the Philippines. You can ask support about recipients, storage and safeguards for your records."],
+      blocks: ["When your AI processing choices allow it, uploaded documents can be processed to extract text from scans, categorise files and organise case information. This is separate from the client intake chat. Cloud services can store the file, extract text from scans and use AI to organise its contents. OpenAI is the default AI provider. Before DeepSeek can be enabled for Philippine clients, we publish an advance notice in the signed-in workspace. If DeepSeek is enabled and used, relevant case or document text may be sent to DeepSeek in China, subject to your AI processing choices. You can review your AI choices in Settings.", "Service providers may process information outside the Philippines. You can ask support about recipients, storage and safeguards for your records."],
     },
     {
       title: "Keeping your information",

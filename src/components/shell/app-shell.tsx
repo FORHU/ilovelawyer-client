@@ -21,6 +21,8 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useDevice } from "@/components/device/device-provider";
 import { SensitiveInfoModal } from "@/components/consent/sensitive-info-modal";
 import { OnboardingBar } from "@/components/onboarding/onboarding-bar";
+import { useSite } from "@/components/site/site-provider";
+import { PhAiModelNotice } from "./ph-ai-model-notice";
 import { AppHeader } from "./app-header";
 import { FirstCaseProvider, useFirstCase } from "./first-case";
 import { BottomTabBar, MobileTopBar, isImmersive } from "./mobile-nav";
@@ -50,6 +52,7 @@ function MobileBottom() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const site = useSite();
   const device = useDevice();
   const ready = useHydrated();
   const status = useSession((s) => s.status);
@@ -108,6 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
         {!mobile && <DesktopHeader />}
         {banner &&<SuccessBanner message={banner} onDismiss={() => setBanner("")} />}
+        {site.code === "PH" && user?.role === "USER" && <PhAiModelNotice key={user.id} userId={user.id} />}
         {children}
       </div>
       {mobile ? <MobileBottom /> : null}
