@@ -205,16 +205,16 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                   className={cn(select, "w-full pl-10")}
                 />
               </div>
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+              {!kr && <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("Sort")}
                 <select value={sort} onChange={(e) => setSort(e.target.value as LawyerSort)} className={select}>
-                  {LAWYER_SORTS.filter((s) => !kr || s.value !== "price").map((s) => (
+                  {LAWYER_SORTS.map((s) => (
                     <option key={s.value} value={s.value}>
                       {t(s.label)}
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
             </div>
 
             {error ? (

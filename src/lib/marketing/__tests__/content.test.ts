@@ -10,6 +10,12 @@ import { HOW_HEADING_TIMES, TERMINAL_CAPTION_COUNT } from "../how-timeline";
 import { heroImageSrc, matchProblem } from "../problems";
 import { siteLandingCopy } from "../site-landing";
 
+it("keeps ranking, paid placement and guaranteed outcome claims out of both Korean landing versions", () => {
+  for (const content of [KR_CONTENT, KR_EN_CONTENT]) {
+    expect(JSON.stringify(content)).not.toMatch(/\b(best lawyer|top[- ]rated|top[- ]ranked|featured lawyer|premium lawyer|guaranteed win)\b|최고의 변호사|1위 변호사|프리미엄 변호사|승소 보장/iu);
+  }
+});
+
 const publicFile = (src: string) => path.join(process.cwd(), "public", src);
 const sites: [string, LandingContent][] = [
   ["UK", UK_CONTENT],

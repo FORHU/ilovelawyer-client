@@ -14,6 +14,7 @@ import { useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-re
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { firstConsultationLabel, takesCase, useMarketplaceCase, type ClientLawyer } from "@/lib/lawyers/marketplace";
 
+import { KrRegistrationNote } from "./lawyer-parts";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 import { areasLabel } from "@/lib/types";
@@ -137,6 +138,7 @@ export function RequestPanel({
 
   return (
     <div id={id} className={cn("flex flex-col gap-4", className)}>
+      {kr && <KrRegistrationNote />}
       {!kr && <dl className="flex flex-col text-[15px]">
         <div className="flex justify-between py-2.5">
           <dt className="text-ink-2">{t("First consultation")}</dt>

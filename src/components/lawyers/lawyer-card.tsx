@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyers/marketplace";
-import { AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
+import { KrRegistrationNote, AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
 import { RequestLawyerModal } from "./request-lawyer-modal";
 
 import { useSite } from "@/components/site/site-provider";
@@ -31,7 +31,7 @@ export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 className="truncate text-base font-semibold">{lawyer.name}</h3>
           <p className="truncate text-[13px] text-ink-2">{place}</p>
-          <div className="h-[18px]">{lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}</div>
+          <div className="h-[18px]">{lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}</div>
         </div>
       </div>
       <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap text-[13px] text-ink-2">
@@ -58,6 +58,7 @@ export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
         <span className="text-xs text-ink-2">{t("First consultation")}</span>
         <span className="text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</span>
       </div>}
+      {kr && <KrRegistrationNote />}
       <div className="mt-auto flex items-center justify-end gap-2">
         <Link href={profile} className={cn(buttonClass("soft", "sm"), "no-underline hover:text-ink")}>
           {t("View profile")}

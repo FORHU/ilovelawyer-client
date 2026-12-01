@@ -49,7 +49,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
                 <h1 className="font-display text-[36px] leading-tight">{lawyer.name}</h1>
                 <p className="text-[15px] text-ink-2">{place}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
-                  {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}
+                  {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}
                   {lawyer.qualifiedJurisdictions.length > 0 && <span>{lawyer.qualifiedJurisdictions.join(", ")}</span>}
                   {lawyer.languages.length > 0 && <span>{lawyer.languages.join(", ")}</span>}
                 </div>
@@ -76,7 +76,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
               <p className="text-[13px] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
             </Section>}
 
-            <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
+            {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
               {lawyer.rating === null ? (
                 <p className="rounded-card border border-dashed border-line-input p-5 text-sm text-ink-2">{t("No reviews yet.")}</p>
               ) : (
@@ -109,7 +109,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
                   ))}
                 </>
               )}
-            </Section>
+            </Section>}
 
             <Section title={t("Credentials")}>
               <div className="grid gap-3 sm:grid-cols-3">

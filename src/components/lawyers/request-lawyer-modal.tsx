@@ -33,7 +33,7 @@ export function RequestLawyerModal({ lawyer, open, onClose }: { lawyer: ClientLa
               <p className="truncate text-[13px] text-ink-2">{place}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 <Rating rating={lawyer.rating} count={lawyer.reviewCount} />
-                {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}
+                {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}
               </div>
               <Link href={profile} onClick={onClose} className="self-start text-[13px] font-medium">
                 {t("View full profile")}
@@ -57,7 +57,7 @@ export function RequestLawyerModal({ lawyer, open, onClose }: { lawyer: ClientLa
               <p className="truncate text-[15px] font-semibold">{lawyer.name}</p>
               <p className="truncate text-[13px] text-ink-2">{place}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}
+                {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}
                 <Rating rating={lawyer.rating} count={lawyer.reviewCount} />
               </div>
             </div>

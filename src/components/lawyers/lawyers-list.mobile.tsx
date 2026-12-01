@@ -84,16 +84,16 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
               </span>
             )}
           </button>
-          <label className="min-w-0 flex-1">
+          {!kr && <label className="min-w-0 flex-1">
             <span className="sr-only">{t("Sort")}</span>
             <select value={v.sort} onChange={(e) => v.setSort(e.target.value as LawyerSort)} className={cn(field, "w-full truncate")}>
-              {LAWYER_SORTS.filter((s) => !kr || s.value !== "price").map((s) => (
+              {LAWYER_SORTS.map((s) => (
                 <option key={s.value} value={s.value}>
                   {t(s.label)}
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
         </div>
         {applied.length > 0 && (
           <ul aria-label={t("Filters in use")} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
