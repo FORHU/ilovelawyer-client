@@ -2,10 +2,10 @@ import { SUPPORT_EMAIL } from "./copy";
 import type { PrivacyNotice } from "./privacy";
 
 export const PRIVACY_PH: PrivacyNotice = {
-  version: "ph-client-interim-2026-12-01",
+  version: "ph-client-interim-2026-12-02",
   title: "Privacy information for Philippine clients",
   description: "How the Philippine client workspace handles your account, documents and privacy requests.",
-  updated: "Interim notice - Updated 1 December 2026",
+  updated: "Interim notice - Updated 2 December 2026",
   sections: [
     {
       title: "Using the Philippine workspace",
@@ -14,6 +14,20 @@ export const PRIVACY_PH: PrivacyNotice = {
     {
       title: "What you share",
       blocks: ["We use the name, email and sign-in details you provide to open and secure your account. Your case can contain notes, attachments and information about other people. Include only what you need for your case. If you connect Gmail, the service uses the permissions you grant to help you select messages to import.", "We use this information to run your workspace, provide the features you request, respond to support messages and keep accounts secure."],
+    },
+    {
+      title: "Cookies and browser storage",
+      blocks: [
+        "The Philippine site loads Google's sign-in script on the sign-in and sign-up screens and where you can connect Gmail. Opening those screens contacts Google even if you use email to sign in. The home, privacy, refunds and case list pages do not load that script. Cookies used by Google on its own services can vary with your browser settings and Google session.",
+        "Your browser also stores display preferences such as the theme. An unfinished case can leave draft text and attached files in this browser so you can return to it. Clearing site data can remove those local drafts.",
+      ],
+      table: {
+        headings: ["Site cookie", "When and why it is used"],
+        rows: [
+          ["refreshToken", "Set when you sign in. It lets the service renew your session. Page scripts cannot read it."],
+          ["hasSession", "Set with refreshToken. It tells the app that it can try to restore your session. Both cookies can persist across browser sessions when the service remembers your sign-in. Signing out clears them."],
+        ],
+      },
     },
     {
       title: "How documents are processed",
