@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteForHost } from "@/lib/tenant/resolve-host";
-import { canonicalUrl, isCanonicalHost, isProductionHost } from "./origins";
+import { canonicalUrl, isCanonicalHost } from "./origins";
 import { indexablePaths } from "./indexable";
 
 /** Never crawled on any host: private documents, the signed-in app and onboarding. Sign-in pages
@@ -8,16 +8,20 @@ import { indexablePaths } from "./indexable";
 export const PRIVATE_PATHS = ["/files/", "/cases", "/lawyers", "/settings", "/payments", "/start", "/api/"];
 
 /**
- * robots.txt for the host it's served on. Dev, staging and local hosts shut crawlers out entirely.
- * A production host lets them in except for PRIVATE_PATHS, and a site's canonical host also names
- * its sitemap (the apex doesn't: its pages point their canonical at the UK site's host).
+ * robots.txt for the host it's served on. Every host lets crawlers in except for PRIVATE_PATHS; only
+ * a site's canonical host names its sitemap (the apex's pages point their canonical at the UK site,
+ * and nothing on dev, staging or local is meant to be found).
+ *
+ * Dev and staging are not shut out with `Disallow: /` on purpose. Their pages say `noindex` (the
+ * meta tag, lib/seo/page-seo.ts, and the X-Robots-Tag header, next.config.ts), and a crawler can
+ * only read that on a page it may fetch. Blocked, a dev URL Google found before would stay in its
+ * results; allowed, Google reads the noindex and drops it.
+ * https://developers.google.com/search/docs/crawling-indexing/block-indexing
  */
 export function robotsFor(host: string | null | undefined): MetadataRoute.Robots {
-  if (!isProductionHost(host)) return { rules: { userAgent: "*", disallow: "/" } };
-  return {
-    rules: { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS },
-    ...(isCanonicalHost(host) ? { sitemap: canonicalUrl(siteForHost(host), "/sitemap.xml") } : {}),
-  };
+  const rules = { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS };
+  if (!isCanonicalHost(host)) return { rules };
+  return { rules, sitemap: canonicalUrl(siteForHost(host), "/sitemap.xml") };
 }
 
 /**

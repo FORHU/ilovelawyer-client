@@ -3,9 +3,11 @@ import { robotsFor, sitemapFor, PRIVATE_PATHS } from "../crawl";
 
 describe("robots.txt", () => {
   it.each(["uk-client-dev.ilovelawyer.com", "app-dev.ilovelawyer.com", "app.ilovelawyer.com", "localhost:3004", "kr-client.ilovelawyer.localhost:3004", null])(
-    "shuts every crawler out on %s",
+    "lets crawlers fetch %s's public pages, so they can read its noindex, and names no sitemap",
     (host) => {
-      expect(robotsFor(host)).toEqual({ rules: { userAgent: "*", disallow: "/" } });
+      const robots = robotsFor(host);
+      expect(robots).toEqual({ rules: { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS } });
+      expect(robots.rules).not.toMatchObject({ disallow: "/" });
     },
   );
 
