@@ -88,7 +88,7 @@ export const FAQS = [
   },
   {
     q: "Is my information safe?",
-    a: "Your connection to ilovelawyer is encrypted, and so are the documents you upload when we store them. We handle your data in line with UK data protection law. See our Privacy Policy.",
+    a: "Your connection to ilovelawyer is encrypted. We handle your data in line with UK data protection law. See our Privacy Policy.",
   },
 ];
 
