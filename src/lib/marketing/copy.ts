@@ -159,7 +159,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "Complaints",
     blocks: ["If you are unhappy, contact us first. You can also complain to the Information Commissioner's Office: ico.org.uk, 0303 123 1113."],
   },
-  { title: "Cookies", blocks: ["We use [essential cookies only / analytics with consent]. [Cookie banner and table needed: DECISION.]"] },
+  { title: "Cookies", blocks: ["We use [essential cookies only / analytics with consent]. [Cookie banner and table needed: DECISION.]", "Pages showing the Google sign-in or Gmail connect button load Google’s sign-in script to provide that feature. Pages without either button do not load that script."] },
   { title: "Changes", blocks: ["We'll tell you about material changes by email or notice in the app."] },
 ];
 

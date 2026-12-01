@@ -1,6 +1,8 @@
 "use client";
 
 import { useT } from "@/components/site/language-provider";
+import { useGoogleLogin } from "@react-oauth/google";
+import { GoogleAuthProvider } from "./google-auth-provider";
 
 // Mirrors ilovelawyer-app's placement: a secondary option below the primary submit button,
 // separated by an "OR" divider.
@@ -16,12 +18,24 @@ export function GoogleDivider() {
   );
 }
 
-export function GoogleButton({ onClick, pending }: { onClick: () => void; pending: boolean }) {
+interface GoogleButtonProps {
+  beforeLogin: () => void;
+  onToken: (token: string) => void;
+  onError: () => void;
+  pending: boolean;
+}
+
+export function GoogleButton(props: GoogleButtonProps) {
+  return <GoogleAuthProvider><GoogleSignIn {...props} /></GoogleAuthProvider>;
+}
+
+function GoogleSignIn({ beforeLogin, onToken, onError, pending }: GoogleButtonProps) {
   const t = useT();
+  const login = useGoogleLogin({ onSuccess: ({ access_token }) => onToken(access_token), onError });
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => { beforeLogin(); login(); }}
       disabled={pending}
       className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-line bg-transparent py-4 text-base text-ink transition-colors hover:border-gold disabled:cursor-not-allowed disabled:opacity-50"
     >

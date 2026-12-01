@@ -72,9 +72,11 @@ const topics: Record<Lang, LegalSection>[] = [
   },
   {
     ko: { title: "쿠키, 브라우저 저장소와 안전조치", blocks: [
+      "Google 로그인 버튼이나 Gmail 연결 버튼이 표시되는 화면에서는 해당 기능을 제공하기 위해 Google의 로그인 스크립트를 불러옵니다. 이 버튼이 없는 페이지에서는 해당 스크립트를 불러오지 않습니다.",
       "로그인과 인증에는 쿠키를 사용합니다. 언어 선택 쿠키는 최대 1년 동안 저장되며 화면 테마 등 일부 설정은 브라우저 저장소에 보관됩니다. 브라우저에서 쿠키를 삭제하거나 차단하면 로그인 상태 또는 언어 선택이 유지되지 않을 수 있습니다. 계정 인증과 사건별 접근 권한으로 자료에 대한 접근을 제한합니다.",
     ] },
     en: { title: "Cookies, browser storage and safeguards", blocks: [
+      "Pages showing the Google sign-in or Gmail connect button load Google’s sign-in script to provide that feature. Pages without either button do not load that script.",
       "Cookies support sign-in and authentication. The language preference cookie lasts up to one year. Some settings, such as the display theme, use browser storage. If you delete or block cookies, the service may lose your session or language choice. Account authentication and case-specific permissions restrict access to materials.",
     ] },
   },
