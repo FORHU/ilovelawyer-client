@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 /** The signed-in account, as ilovelawyer-api's /api/users/me (and the sign-in responses) return it. */
 export interface SessionUser {
+  privacyNoticeNeedsReview?: boolean;
   id: string;
   username: string;
   email: string;
