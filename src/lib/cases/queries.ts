@@ -1,5 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
 import type { Case, CaseDocument, CaseIntake } from "@/lib/types";
 import {
   archiveCase,
@@ -151,12 +152,20 @@ function useCaseRemovalMutation<T>(fn: (id: string) => Promise<T>) {
       queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
+      queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
     },
   });
 }
 
 export const useArchiveCaseMutation = () => useCaseRemovalMutation(archiveCase);
 export const useDeleteCaseMutation = () => useCaseRemovalMutation(deleteCase);
+export const useDeleteCaseNow = () => useCaseRemovalMutation(deleteCaseNow);
+export const useRestorePendingCase = () => useCaseRemovalMutation(restorePendingCase);
+
+export function usePendingCases() {
+  const userId = useUserId();
+  return useQuery({ queryKey: [...caseKeys.all(userId), "pending-deletion"], queryFn: pendingCases, enabled: !!userId });
+}
 export const useUnarchiveCaseMutation = () => useCaseRemovalMutation(unarchiveCase);
 
 export function useSendMessageMutation(caseId: string) {

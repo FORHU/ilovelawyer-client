@@ -68,6 +68,18 @@ export function deleteCase(id: string) {
   return apiFetch<void>(`/api/client/cases/${id}`, { method: "DELETE" });
 }
 
+export function deleteCaseNow(id: string) {
+  return apiFetch<void>(`/api/client/cases/${id}?now=true`, { method: "DELETE", body: JSON.stringify({ confirm: true }) });
+}
+
+export function pendingCases() {
+  return apiFetch<{ id: string; caseName: string; clientPurgeAt: string; clientPurgeStarted: boolean }[]>("/api/client/cases/pending-deletion");
+}
+
+export function restorePendingCase(id: string) {
+  return apiFetch<void>(`/api/client/cases/${id}/restore-deletion`, { method: "POST" });
+}
+
 export function listMessages(caseId: string) {
   return apiFetch<CaseMessages>(`/api/client/cases/${caseId}/messages`);
 }
