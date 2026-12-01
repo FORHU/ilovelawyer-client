@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 import { LawyerCard } from "./lawyer-card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,6 @@ import { ErrorBox } from "@/components/ui/banner";
 import { Eyebrow } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { LANGUAGE_FILTERS, LAWYER_SORTS, consultationScale, gbp, type LawyerSort } from "@/lib/lawyers/marketplace";
-import { useLawyerRequestForm } from "@/lib/lawyer-requests/api";
 import { UK_JURISDICTIONS, areaName, type UkJurisdiction } from "@/lib/types";
 import type { LawyersList } from "./use-lawyers-list";
 
@@ -45,12 +43,12 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 export function LawyersListDesktop({ v }: { v: LawyersList }) {
   const t = useT();
-  const { cases, areas, activeCase, followsCase, availability, filters, set, clear, pickCase, toggleLanguage, sort, setSort, shown, total, summary, activeFilters } = v;
+  const { areas, activeCase, followsCase, filters, set, clear, toggleLanguage, sort, setSort, shown, total, summary, activeFilters } = v;
   const { isLoading, isPlaceholderData, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = v;
   // Below lg the filters stack above the list, so they fold away until asked for.
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The parts of the UK and the UK's languages are the UK site's filters.
-  const { regionQuestion: ukSite, country, paysLawyerDirectly, code } = useSite();
+  const { regionQuestion: ukSite, country, code } = useSite();
   const kr = code === "KR";
   const scale = consultationScale();
 
@@ -71,47 +69,10 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
           <section className="flex flex-col gap-2 rounded-modal border border-line bg-surface p-6">
             <h2 className="text-base font-semibold">{t("Pick a lawyer yourself")}</h2>
             <p className="text-sm leading-[1.6] text-ink-2">
-              {kr ? t("Your request stays with the lawyer you choose.") : t("Browse below and request one. Only that lawyer gets your request for 24 hours. If they can’t take it up, it goes to other matching lawyers automatically.")}
+              {t("Your request stays with the lawyer you choose.")}
             </p>
           </section>
-          {!kr && <section className="flex flex-col gap-3 rounded-modal bg-navy-900 p-6 text-white">
-            <h2 className="text-base font-semibold">{t("Not sure? Let us match you")}</h2>
-            <p className="text-sm leading-[1.6] text-white/80">
-              {t("We send an anonymised summary to every matching lawyer. The first to review it sends you a quote.")}
-            </p>
-            {activeCase ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="match-case" className="text-[13px] text-white/80">
-                  {t("For")}
-                </label>
-                <select
-                  id="match-case"
-                  value={activeCase.id}
-                  onChange={(e) => pickCase(e.target.value)}
-                  className="h-10 min-w-0 max-w-[260px] flex-1 rounded-full border border-white/30 bg-transparent px-3.5 text-[13px] text-white outline-none"
-                >
-                  {cases.map((c) => (
-                    <option key={c.id} value={c.id} className="text-ink">
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!availability.canRequest}
-                  onClick={() => useLawyerRequestForm.getState().openFor(activeCase.id)}
-                  className="h-10 rounded-full bg-surface px-5 text-[13px] font-medium text-ink disabled:opacity-50"
-                >
-                  {t("Match me")}
-                </button>
-                {availability.reason && <p className="w-full text-xs leading-[1.5] text-white/80">{availability.reason}</p>}
-              </div>
-            ) : (
-              <Link href="/cases/new" className="self-start text-[13px] font-medium text-white underline hover:text-white">
-                {t("Start a case to get matched")}
-              </Link>
-            )}
-          </section>}
+
         </div>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
@@ -261,9 +222,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                   </Button>
                 )}
                 {!kr && <p className="text-[12.5px] leading-[1.6] text-ink-2">
-                  {(paysLawyerDirectly
-                ? t("Fees are set by each lawyer and you pay them directly; your actual price is in the quote they send. ilovelawyer doesn't take a fee. Ratings come from clients whose engagement has ended.")
-                : t("Fees are set by each lawyer and paid to them; your actual price is in the quote they send. Lawyers pay ilovelawyer a fee for each introduction. Ratings come from clients whose engagement has ended."))}
+                  {t("Agree legal fees directly with your lawyer. Ratings come from clients whose engagement has ended.")}
                 </p>}
               </>
             )}

@@ -24,8 +24,8 @@ export const HOW_OPENING_D = 0.7;
 export const HOW_HEADINGS: { text: string; at: [number, number, number, number]; over?: boolean }[] = [
   { text: "Start on your phone. Pick up on your desktop.", at: [1.42, 1.72, 1.95, 2.1] },
   { text: "Your case, briefed. Solicitors, ready.", at: [2.1, 2.3, 2.75, 2.9] },
-  { text: "Ask registered solicitors for a quote.", at: [3.0, 3.2, 3.65, 3.8] },
-  { text: "Choose your solicitor. We check their registration first.", at: [3.85, 4.05, 4.45, 4.6] },
+  { text: "Choose a registered solicitor and send a request.", at: [3.0, 3.2, 3.65, 3.8] },
+  { text: "Your solicitor reviews your request.", at: [3.85, 4.05, 4.45, 4.6] },
   { text: "Talk to your solicitor in one place.", at: [4.65, 4.85, 5.25, 5.4] },
   { text: "Upload a letter. See what it means.", at: [5.45, 5.65, 6.0, 6.15] },
   // Stays to the end: the terminal scrolls away with it, straight into the next section.

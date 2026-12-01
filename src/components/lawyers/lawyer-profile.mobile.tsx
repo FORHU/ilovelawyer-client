@@ -122,7 +122,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
         </Section>
 
         {!kr && <Section title={t("Fees")}>
-          <p className="text-[14px] leading-[1.55] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
+          <p className="text-[14px] leading-[1.55] text-ink-2">Agree any further fees directly with {name} before instructing them.</p>
         </Section>}
 
         {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>

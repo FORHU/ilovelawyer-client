@@ -156,8 +156,6 @@
   "Transcribing…": "받아쓰는 중…",
   "{credits} credits left · 1 per chat answer, free if stopped or failed. Case questions are free.": "크레딧 {credits}개 남음 · 채팅 답변당 1개, 중단되거나 실패하면 무료. 사건 질문은 무료예요.",
   "I’m not a lawyer and can’t give legal advice.": "저는 변호사가 아니며 법률 자문을 드릴 수 없어요.",
-  "Get a lawyer for this case": "이 사건을 맡을 변호사 찾기",
-  "We send a summary without your name to every matching lawyer. The first to pick it up checks for conflicts and sends you a quote.": "이름을 뺀 요약을 조건에 맞는 모든 변호사에게 보내요. 먼저 맡은 변호사가 이해충돌을 확인한 뒤 견적을 보내요.",
   "Legal questions go to your case’s Interview, not the guide.": "법률 질문은 가이드가 아니라 사건의 인터뷰에서 해 주세요.",
   "ilovelawyer isn’t a law firm. The AI puts your case in order. Advice comes from the lawyer you choose.": "ilovelawyer는 법무법인이 아니에요. AI는 사건 내용을 정리하고, 자문은 선택하신 변호사에게서 받아요.",
   "Tell us about a legal problem. We’ll help you put it in order, then you can find a lawyer if you want one.": "겪고 계신 법률 문제를 알려 주세요. 내용을 정리해 드리고, 원하시면 변호사도 찾을 수 있어요."

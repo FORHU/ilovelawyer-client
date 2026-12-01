@@ -263,7 +263,7 @@ function BudgetFieldMobile({ value, onChange, error }: { value: BudgetDraft; onC
           </div>
         )}
         <RadioCard compact selected={value.choice === ""} onSelect={() => onChange({ choice: "", own: "" })} title={t("Not sure")} />
-        <Hint>{t("Lawyers see this before they quote, so their quotes fit what you can spend. You can change it later.")}</Hint>
+        <Hint>{t("Your chosen lawyer can discuss what fits your budget. You can change it later.")}</Hint>
       </div>
       <div className="flex flex-col gap-2.5" role="radiogroup" aria-label={t("Which kind of fee would you prefer?")}>
         <WizardLabel>{t("Which kind of fee would you prefer?")}</WizardLabel>
@@ -281,7 +281,7 @@ export function StepBudgetMobile() {
   const lawyersOpen = useSite().clientRequests === "open";
   const t = useT();
   return (
-    <MobileStep title={msg("Your budget")} sub={msg("Optional. It helps lawyers decide whether to take your case and what to quote.")}>
+    <MobileStep title={msg("Your budget")} sub={msg("Optional. Share what you can spend with your chosen lawyer.")}>
       {lawyersOpen ? (
         <BudgetFieldMobile value={budget} onChange={setBudget} error={budgetErr} />
       ) : (

@@ -33,7 +33,7 @@ export const TRUST_CARDS = [
   },
   {
     title: "What solicitors can see",
-    body: "Before sharing, we show which solicitors receive which details and why. Solicitors first see an anonymised summary that leaves out names and documents. Up to three can take up your request, and each also sees the names of the people and organisations in your case, only to check for a conflict of interest. Only the solicitor you hire can read your case, its documents and your chat with the AI.",
+    body: "Before sending, we show what you will share with the solicitor you choose. They can review your summary and check for a conflict of interest. Once they approve your request, your solicitor can read your case, its documents and your chat with the AI.",
   },
   {
     title: "How ilovelawyer is paid",
@@ -60,11 +60,11 @@ export const FAQS = [
   },
   {
     q: "Do you check that solicitors are registered?",
-    a: "Yes. Before a solicitor can receive requests or send quotes, one of our team checks them against their regulator's register: the Solicitors Regulation Authority (SRA), the Law Society of Scotland or the Law Society of Northern Ireland. We confirm that the name matches, that they are currently practising, and which parts of the UK they are qualified in. If a solicitor changes those details, they can't take new requests until we have checked again. A registration check is not a recommendation or endorsement of a solicitor's services.",
+    a: "Yes. Before a solicitor can receive requests, one of our team checks them against their regulator's register: the Solicitors Regulation Authority (SRA), the Law Society of Scotland or the Law Society of Northern Ireland. We confirm that the name matches, that they are currently practising, and which parts of the UK they are qualified in. If a solicitor changes those details, they can't take new requests until we have checked again. A registration check is not a recommendation or endorsement of a solicitor's services.",
   },
   {
     q: "Do solicitors see my name?",
-    a: "They first see an anonymised summary that leaves out names and documents. Solicitors who take up your request also see the names of the people and organisations in your case, only to check for a conflict of interest. The solicitor you hire can read your case, its documents and your chat with the AI, and may keep a copy afterwards, as solicitors are required to keep their files.",
+    a: "They first see an anonymised summary that leaves out names and documents. The solicitor you choose can also see the names of the people and organisations in your case, only to check for a conflict of interest. The solicitor you hire can read your case, its documents and your chat with the AI, and may keep a copy afterwards, as solicitors are required to keep their files.",
   },
   {
     q: "How much does it cost?",
@@ -79,8 +79,8 @@ export const FAQS = [
     a: "Our Refunds Policy explains refunds for AI credit purchases, including your right to cancel within 14 days. For a refund of legal fees, contact the solicitor you paid.",
   },
   {
-    q: "What if I don't like any of the quotes?",
-    a: "You don't have to choose one, and you pay nothing for the quotes. Only a solicitor you hire can read your full case.",
+    q: "What if my solicitor cannot take my case?",
+    a: "You can choose another solicitor in the directory and send them a new request.",
   },
   {
     q: "What types of case do you handle?",
@@ -181,7 +181,7 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
     blocks: ["Unused credits can be refunded within 14 days of purchase. Credits that have been used cannot be refunded. [DECISION: whether credits expire and when.]"],
   },
   {
-    title: "5. Paying a solicitor's quote",
+    title: "5. Paying your solicitor",
     blocks: ["You pay your solicitor directly. Contact your solicitor about a refund of legal fees. If you need help with an earlier payment collected by ilovelawyer, contact our support team."],
   },
   {

@@ -12,7 +12,7 @@ import { SourceBadge } from "@/components/case/overview/source-badge";
 import { cn } from "@/lib/cn";
 import { deadlineStatus, urgentFirst } from "@/lib/cases/overview-urgency";
 import { useCaseQuery } from "@/lib/cases/queries";
-import { firstName, formatDateTime, formatDay, formatEventDate } from "@/lib/format";
+import { firstName, formatDay, formatEventDate } from "@/lib/format";
 import { useEligibilityQuery, useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { pickAnotherLawyer, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useChosenLawyerCard } from "@/lib/lawyers/use-chosen-lawyer-card";
@@ -345,34 +345,17 @@ export function NothingYet({ sections }: { sections: EmptySection[] }) {
  * so this guard would otherwise keep hiding the marketplace option long after the invite it's
  * hiding for has actually expired) — and isn't still answering its questions (the header's button
  * is offer enough until then). */
-export function GetLawyerCard({ caseId, fullWidth }: { caseId: string; fullWidth?: boolean }) {
+export function GetLawyerCard({ caseId }: { caseId: string }) {
   const { data: openRequest } = useOpenLawyerRequestQuery(caseId);
   const { data } = useEligibilityQuery(caseId);
   const { data: lawyerInvite } = useCaseLawyerInviteQuery(caseId);
   const site = useSite();
   const underway = useQuestionsUnderway(caseId, site.storyIntake === "open");
-  const t = useT();
   // A lawyer chosen first has their own card (ChosenLawyerCard), never a match beside it.
   const chosen = useChosenLawyer((s) => !!s.byCase[caseId]);
   if (chosen || openRequest || !data?.eligible || isInvitePending(lawyerInvite)) return null;
-  if (site.code === "KR") return <ChooseLawyerLink caseId={caseId} />;
-  if (underway) return null;
-  return (
-    <section className="flex flex-col gap-2.5 rounded-card bg-primary px-5 py-[18px] text-white">
-      <h3 className="font-display text-[19px]">{t("Get a lawyer for this case")}</h3>
-      <p className="text-[13px] text-[#d4d4d4]">
-        {t("We send a summary without your name to every matching lawyer. The first to pick it up checks for conflicts and sends you a quote.")}
-      </p>
-      <Button
-        variant="soft"
-        size={fullWidth ? "lg" : "md"}
-        className={cn("mt-1 !border-0", fullWidth ? "w-full" : "self-start")}
-        onClick={() => useLawyerRequestForm.getState().openFor(caseId)}
-      >
-        {t("Match me")}
-      </Button>
-    </section>
-  );
+  if (underway && site.code !== "KR") return null;
+  return <ChooseLawyerLink caseId={caseId} />;
 }
 
 /** The lawyer the client chose before the case existed (Find a lawyer, lib/lawyers/chosen-lawyer.ts),
@@ -418,9 +401,7 @@ export function ChosenLawyerCard({
           {t("Request sent to {name}", { name })}
         </h3>
         <p className="text-[13px] text-[#d4d4d4]">
-          {state.routingExpiresAt
-            ? t("{name} has until {date} to take it up. If they don’t, it goes to other verified lawyers who match.", { name, date: formatDateTime(state.routingExpiresAt) })
-            : t("Only {name} can take it up for the next 24 hours. If they can’t, it goes to other matching lawyers automatically.", { name })}
+          {t("Only {name} will receive this consultation request.", { name })}
         </p>
         {onOpenLawyer && (
           <Button variant="soft" size={size} className={cn("mt-1", primary)} onClick={onOpenLawyer}>
@@ -476,17 +457,14 @@ export function ChosenLawyerCard({
         <p className="text-[13px] text-[#d4d4d4]">
           {/* The UK's parts of the UK only on the UK: another site's lawyers take its whole country. */}
           {regionQuestion
-            ? t("Your case is about {area} in {place}, which {name} doesn't handle. We can match you with verified lawyers who do, or you can pick someone else.", {
+            ? t("Your case is about {area} in {place}, which {name} doesn't handle. Choose another lawyer from the directory.", {
                 area,
                 place: theCase?.ukJurisdiction ?? "",
                 name,
               })
-            : t("Your case is about {area}, which {name} doesn't handle. We can match you with verified lawyers who do, or you can pick someone else.", { area, name })}
+            : t("Your case is about {area}, which {name} doesn't handle. Choose another lawyer from the directory.", { area, name })}
         </p>
         <div className={actions}>
-          <Button variant="soft" size={size} className={primary} onClick={() => useLawyerRequestForm.getState().openFor(caseId)}>
-            {t("Let us match me")}
-          </Button>
           <button type="button" onClick={pickAnother} className={textLink}>
             {t("Pick another lawyer")}
           </button>
@@ -500,7 +478,7 @@ export function ChosenLawyerCard({
     <>
       <h3 className="font-display text-[19px]">{t("Your case is ready for {name}", { name })}</h3>
       <p className="text-[13px] text-[#d4d4d4]">
-        {t("Only {name} sees it at first. If they can't take it up within 24 hours, it goes to other verified lawyers who match.", { name })}
+        {t("Only {name} will receive this consultation request.", { name })}
       </p>
       <div className={actions}>
         <Button variant="soft" size={size} className={primary} onClick={() => useLawyerRequestForm.getState().openFor(caseId, { id: lawyer.id, name: lawyer.name })}>

@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
 import { ApiError } from "@/lib/api/fetch";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
-import { firstName, formatDateTime } from "@/lib/format";
+import { firstName } from "@/lib/format";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { toast } from "@/lib/toast";
@@ -30,25 +29,25 @@ import { useT } from "@/components/site/language-provider";
 export function LawyerRequestModal() {
   const caseId = useLawyerRequestForm((s) => s.caseId);
   const lawyer = useLawyerRequestForm((s) => s.lawyer);
-  const kr = useSite().code === "KR";
   const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
-  if (kr && caseId && !lawyer) {
+  if (!caseId) return null;
+  if (!lawyer) {
     return <Modal open onClose={close} title={t("Choose a lawyer for this consultation")}>
       <ChooseLawyerLink caseId={caseId} onChoose={close} />
     </Modal>;
   }
   // Keyed by case and lawyer, so each opening starts with an empty form.
-  return caseId ? <RequestForm key={`${caseId}:${lawyer?.id ?? ""}`} caseId={caseId} lawyer={lawyer} /> : null;
+  return <RequestForm key={`${caseId}:${lawyer.id}`} caseId={caseId} lawyer={lawyer} />;
 }
 
-function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawyer | null }) {
+function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawyer }) {
   const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
-  const pathname = usePathname();
-  const kr = useSite().code === "KR";
-  const consent = useConsentQuery(true, !!lawyer);
-  const name = lawyer ? (firstName(lawyer.name) ?? lawyer.name) : null;
+  const site = useSite().code;
+  const kr = site === "KR";
+  const consent = useConsentQuery(true, true);
+  const name = firstName(lawyer.name) ?? lawyer.name;
   const create = useCreateLawyerRequestMutation(caseId);
   const [note, setNote] = useState("");
   const [agreedVersion, setAgreedVersion] = useState<string | null>(null);
@@ -62,36 +61,20 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const [error, setError] = useState("");
 
   const submit = () => {
-    if (!wording || !agreed || create.isPending || (kr && !lawyer)) return;
+    if (!wording || !agreed || create.isPending) return;
     setError("");
     create.mutate(
       { note: note.trim(), consentVersion: wording.version,
-        ...(kr && wording.sharingVersion ? { sharing: { version: wording.sharingVersion, purposes: permissions.map((p) => p.purpose), names: names.split("\n").map((n) => n.trim()).filter(Boolean) } } : {}), ...(lawyer ? { lawyerId: lawyer.id } : {}) },
+        ...(kr && wording.sharingVersion ? { sharing: { version: wording.sharingVersion, purposes: permissions.map((p) => p.purpose), names: names.split("\n").map((n) => n.trim()).filter(Boolean) } } : {}), lawyerId: lawyer.id },
       {
-        onSuccess: (sent) => {
+        onSuccess: () => {
           close();
           // Sent: a lawyer chosen first for this case has had their turn, by name or not.
           useChosenLawyer.getState().forget(caseId);
-          // Sent from the case itself, its Lawyer tab already shows the request: no link back to it.
-          const link = pathname === `/cases/${caseId}` ? undefined : { href: `/cases/${caseId}`, label: t("Go to my case") };
-          if (kr && lawyer) {
-            toast.success(t("Request sent to {name}", { name: lawyer.name }), {
-              description: t("Follow the consultation request in your case."),
-              link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },
-            });
-          } else if (name) {
-            toast.success(t("Request sent to {name}", { name }), {
-              description: sent.routingExpiresAt
-                ? t("Only {name} can take it up, until {date}. If they can’t, it goes to other matching lawyers automatically.", { name, date: formatDateTime(sent.routingExpiresAt) })
-                : t("Only {name} can take it up for the next 24 hours. If they can’t, it goes to other matching lawyers automatically.", { name }),
-              link,
-            });
-          } else {
-            toast.success(t("We’re finding you a lawyer"), {
-              description: t("Your case goes to verified lawyers who match it. Up to 3 can send you a quote, and we’ll email you when one picks it up."),
-              link,
-            });
-          }
+          toast.success(t("Request sent to {name}", { name: lawyer.name }), {
+            description: t("Follow the consultation request in your case."),
+            link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },
+          });
         },
         onError: (err) => {
           if (err instanceof ApiError && err.code === "CONSENT_VERSION_STALE") {
@@ -104,12 +87,12 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           }
           // Asked by name: the API checks the lawyer again on send, which can say no even when the
           // case looked like a fit here (its type of issue was still being worked out).
-          if (name && err instanceof ApiError && err.code === "LAWYER_NOT_A_MATCH") {
+          if (err instanceof ApiError && err.code === "LAWYER_NOT_A_MATCH") {
             if (kr) { setError("이 변호사는 해당 분야의 상담을 받지 않습니다. 다른 변호사를 선택해 주세요."); return; }
-            setError(t("{name} doesn't take cases like this one. Close this and let us match you instead, or pick another lawyer.", { name }));
+            setError(t("{name} doesn't take cases like this one. Choose another lawyer from the directory.", { name }));
             return;
           }
-          if (name && err instanceof ApiError && err.code === "LAWYER_NOT_AVAILABLE") {
+          if (err instanceof ApiError && err.code === "LAWYER_NOT_AVAILABLE") {
             setError(t("{name} isn’t taking new requests right now", { name }));
             return;
           }
@@ -126,12 +109,8 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
       locked={create.isPending}
       // Wide enough that the note, the consent and the button fit on screen without scrolling.
       size="lg"
-      title={lawyer ? t("Request {name}", { name: lawyer.name }) : t("Get a lawyer")}
-      subtitle={
-        kr && lawyer ? t("Only {name} will receive this consultation request.", { name: lawyer.name }) : name
-          ? t("{name}, and only {name} at first, sees an anonymised version of your overview — your timeline, goals and questions — and can offer to take your case on.", { name })
-          : t("Verified lawyers see an anonymised version of your overview — your timeline, goals and questions — and can offer to take your case on.")
-      }
+      title={t("Request {name}", { name: lawyer.name })}
+      subtitle={t("Only {name} will receive this consultation request.", { name: lawyer.name })}
     >
       {!kr && <div className="flex flex-col gap-1.5">
         <label htmlFor="lawyer-note" className="text-xs font-semibold text-ink-2">
@@ -162,7 +141,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
 
       {wording && (
         <div className="flex flex-col gap-3 rounded-input border border-line bg-subtle px-4 py-[14px] text-[13px] leading-[1.6] text-ink-2">
-          {kr && lawyer && <strong>{t("Recipient: {name}", { name: lawyer.name })}</strong>}
+          {kr && <strong>{t("Recipient: {name}", { name: lawyer.name })}</strong>}
           <div className="whitespace-pre-line">{wording.consentText}</div>
           {wording.referralDisclosure && <div className="border-t border-line pt-3 font-medium text-ink">{wording.referralDisclosure}</div>}
         </div>

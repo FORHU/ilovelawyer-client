@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,6 @@ import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { ErrorBox } from "@/components/ui/banner";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
-import { useLawyerRequestForm } from "@/lib/lawyer-requests/api";
 import { LANGUAGE_FILTERS, LAWYER_SORTS, consultationScale, gbp, type LawyerSort } from "@/lib/lawyers/marketplace";
 import { UK_JURISDICTIONS, areaName as nameOfArea, type UkJurisdiction } from "@/lib/types";
 import { LawyerCardMobile } from "./lawyer-card.mobile";
@@ -35,7 +33,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
   const { activeCase, filters, set, clear, toggleLanguage, areas, areaName } = v;
   const [filtering, setFiltering] = useState(false);
   // The parts of the UK and the UK's languages are the UK site's filters.
-  const { regionQuestion: ukSite, paysLawyerDirectly, code } = useSite();
+  const { regionQuestion: ukSite, code } = useSite();
   const kr = code === "KR";
   const scale = consultationScale();
 
@@ -165,50 +163,10 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
               </Button>
             )}
 
-            {/* Matching is the alternative to picking, so it sits after the list, not in front of it. */}
-            {!kr && <section className="mt-2 flex flex-col gap-3 rounded-modal bg-navy-900 p-5 text-white">
-              <h2 className="text-[16px] font-semibold">{t("Not sure? Let us match you")}</h2>
-              <p className="text-[13.5px] leading-[1.55] text-white/80">
-                {t("We send an anonymised summary to every matching lawyer. The first to review it sends you a quote.")}
-              </p>
-              {activeCase ? (
-                <>
-                  <label className="flex flex-col gap-1.5 text-[12.5px] text-white/80">
-                    {t("For which case")}
-                    <select
-                      value={activeCase.id}
-                      onChange={(e) => v.pickCase(e.target.value)}
-                      className="h-11 w-full rounded-full border border-white/30 bg-transparent px-4 text-[14px] text-white outline-none"
-                    >
-                      {v.cases.map((c) => (
-                        <option key={c.id} value={c.id} className="text-ink">
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    disabled={!v.availability.canRequest}
-                    onClick={() => useLawyerRequestForm.getState().openFor(activeCase.id)}
-                    data-no-tap
-                    className="h-12 rounded-full bg-surface px-5 text-[14px] font-medium text-ink disabled:opacity-50"
-                  >
-                    {t("Match me")}
-                  </button>
-                  {v.availability.reason && <p className="text-[12.5px] leading-[1.5] text-white/80">{v.availability.reason}</p>}
-                </>
-              ) : (
-                <Link href="/cases/new" className="self-start text-[14px] font-medium text-white underline hover:text-white">
-                  {t("Start a case to get matched")}
-                </Link>
-              )}
-            </section>}
+
 
             {!kr && <p className="text-[12px] leading-[1.6] text-ink-2">
-              {(paysLawyerDirectly
-                ? t("Fees are set by each lawyer and you pay them directly; your actual price is in the quote they send. ilovelawyer doesn't take a fee. Ratings come from clients whose engagement has ended.")
-                : t("Fees are set by each lawyer and paid to them; your actual price is in the quote they send. Lawyers pay ilovelawyer a fee for each introduction. Ratings come from clients whose engagement has ended."))}
+              {t("Agree legal fees directly with your lawyer. Ratings come from clients whose engagement has ended.")}
             </p>}
           </>
         )}

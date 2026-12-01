@@ -360,7 +360,7 @@ export function BudgetField({ value, onChange, error }: { value: BudgetDraft; on
             )}
           </div>
         )}
-        <div className="text-xs text-muted">{t("Lawyers see this before they quote, so their quotes fit what you can spend. You can change it later.")}</div>
+        <div className="text-xs text-muted">{t("Your chosen lawyer can discuss what fits your budget. You can change it later.")}</div>
       </div>
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("Which kind of fee would you prefer?")}>
         <WizardLabel>{t("Which kind of fee would you prefer?")}</WizardLabel>
@@ -449,7 +449,7 @@ export function StepBudget() {
   const lawyersOpen = useSite().clientRequests === "open";
   const t = useT();
   return (
-    <Section numeral="III" title={msg("Your budget")} sub={msg("Optional. It helps lawyers decide whether to take your case and what to quote.")}>
+    <Section numeral="III" title={msg("Your budget")} sub={msg("Optional. Share what you can spend with your chosen lawyer.")}>
       {lawyersOpen ? (
         <BudgetField value={budget} onChange={setBudget} error={budgetErr} />
       ) : (

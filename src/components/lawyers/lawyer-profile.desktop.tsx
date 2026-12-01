@@ -73,7 +73,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
                 <span className="text-ink-2">{t("First consultation")}</span>
                 <span className="font-semibold">{firstConsultationLabel(lawyer)}</span>
               </div>
-              <p className="text-[13px] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
+              <p className="text-[13px] text-ink-2">Agree any further fees directly with {name} before instructing them.</p>
             </Section>}
 
             {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>

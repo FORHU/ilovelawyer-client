@@ -42,7 +42,7 @@ export interface LawyerRequestConsent {
   approvalPermissions?: { purpose: string; text: string }[];
   sharingVersion?: string;
   permissions?: { purpose: string; text: string }[];
-  workflow?: "KR_DIRECT" | "LEGACY";
+  workflow?: "KR_DIRECT" | "DIRECT" | "LEGACY";
   version: string;
   consentText: string;
   /** How ilovelawyer is paid: its platform fee comes out of what the lawyer receives, not on top. */
@@ -122,7 +122,7 @@ export interface PaymentStart {
 export interface LawyerRequest {
   approvalConsented?: boolean;
   /** Missing on older responses. Existing quote-based requests keep their original workflow. */
-  workflow?: "KR_DIRECT" | "LEGACY";
+  workflow?: "KR_DIRECT" | "DIRECT" | "LEGACY";
   id: string;
   caseId: string;
   status: ClientRequestStatus;

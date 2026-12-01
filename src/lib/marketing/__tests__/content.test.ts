@@ -38,6 +38,12 @@ describe("landingContentFor", () => {
     expect(landingContentFor("UK", "en")).toBe(UK_CONTENT);
   });
 
+  it("shows a named request and approval throughout the UK sample", () => {
+    const copy = JSON.stringify([UK_CONTENT.how.headings, UK_CONTENT.problems, UK_CONTENT.mock.frame.labels, UK_CONTENT.faq.items, UK_CONTENT.mock.quotes]);
+    expect(copy).not.toMatch(/send quotes|for a quote|compare the quotes|accept this quote|solicitors quote/i);
+    expect(UK_CONTENT.mock.quotes.heading).toMatch(/approved your request/);
+  });
+
   it("keeps the UK page's trust cards and questions exactly as the legal wording has them", () => {
     expect(UK_CONTENT.trust.cards).toBe(TRUST_CARDS);
     expect(UK_CONTENT.faq.items).toBe(FAQS);
@@ -54,8 +60,7 @@ describe.each(sites)("the %s page's shape", (_site, content) => {
     expect(content.paper.fill).toHaveLength(2);
     expect(content.paper.senders.length).toBeGreaterThanOrEqual(6);
     expect(content.paper.formCodes.length).toBeGreaterThanOrEqual(6);
-    // Three quotes to compare, or the one lawyer the client chose where the fee is agreed directly.
-    expect(content.mock.lawyers).toHaveLength(_site === "UK" ? 3 : 1);
+    expect(content.mock.lawyers).toHaveLength(1);
     expect(content.mock.frame.labels).toHaveLength(6);
     expect(content.mock.frame.paths).toHaveLength(6);
     expect(content.mock.starters).toHaveLength(3);
