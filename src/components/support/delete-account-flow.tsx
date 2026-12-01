@@ -28,7 +28,14 @@ const HEADINGS: Record<Step, string> = {
 /** "Delete my account", in the chat: the warning, a chance to download your data, a check that no
  * lawyer request is still open, your password (a password account only), and one last explicit
  * button. The delete button is the only red one, and appears only on the last step. */
-export function DeleteAccountFlow({ safetyCopy, onDone }: { safetyCopy: string[]; onDone: (result: ActionResult) => void }) {
+export function DeleteAccountFlow({ onDone }: { onDone: (result: ActionResult) => void }) {
+  const t = useT();
+  const site = useSite();
+  if (site.code !== "PH") return <p>{t("Self-service account closure is currently unavailable. Contact support for help with your account.")}</p>;
+  return <AvailableDeleteAccountFlow onDone={onDone} />;
+}
+
+function AvailableDeleteAccountFlow({ onDone }: { onDone: (result: ActionResult) => void }) {
   const check = useDeletionCheckQuery();
   const remove = useDeleteAccountMutation();
   const [step, setStep] = useState<Step>("WARN");
@@ -43,16 +50,7 @@ export function DeleteAccountFlow({ safetyCopy, onDone }: { safetyCopy: string[]
   }, [step]);
 
   const t = useT();
-  const kr = useSite().code === "KR";
   const hasPassword = check.data?.hasPassword ?? false;
-  const credits = check.data?.creditsRemaining ?? 0;
-  // The KR site refunds unused paid credits once the deletion is final (its Terms and Refunds Policy,
-  // #178); the other sites don't.
-  const creditNote = kr
-    ? credits === 1
-      ? t("You have {n} unused chat credit. Unused paid credits are refunded automatically to your original payment method once the deletion is final, after 30 days. Credits included free with a case aren't refunded.", { n: credits })
-      : t("You have {n} unused chat credits. Unused paid credits are refunded automatically to your original payment method once the deletion is final, after 30 days. Credits included free with a case aren't refunded.", { n: credits })
-    : `You have ${credits} unused Chat ${credits === 1 ? "Credit" : "Credits"}, and they won't be refunded.`;
 
   const cont = async () => {
     setBusy(true);
@@ -123,11 +121,7 @@ export function DeleteAccountFlow({ safetyCopy, onDone }: { safetyCopy: string[]
 
       {step === "WARN" && (
         <>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-[1.5] text-ink">
-            {safetyCopy.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          <p>{t("Your account is scheduled for deletion after 30 days. Signing in before then cancels the request. Financial records may be retained separately.")}</p>
           {downloaded && (
             <p role="status" className="rounded-card border border-success-line bg-success-bg px-3.5 py-2.5 text-[14px] leading-[1.5] text-success-ink">
               Your download has started.
@@ -174,7 +168,6 @@ export function DeleteAccountFlow({ safetyCopy, onDone }: { safetyCopy: string[]
         <>
           <p className="text-[14px] leading-[1.5] text-ink">
             {t("Your account will be deleted in 30 days. Until then, signing in again cancels it.")}
-            {credits > 0 && ` ${creditNote}`}
           </p>
           {step === "PASSWORD" && (
             <PasswordField id="support-delete-password" value={password} onChange={setPassword} error={error} hint="We ask for your password so nobody else can close your account." />

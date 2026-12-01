@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { ArrowUp, ChevronRight, LifeBuoy } from "lucide-react";
 import { ComposerButton, ComposerPill, QuickReplies, ReplyChip } from "@/components/mobile/chat";
 import { INTERACTIVE_ACTIONS, type ActionResult } from "@/lib/support/actions";
-import { FALLBACK_SAFETY_COPY } from "@/lib/support/deletion-flow";
 import { COPY, type ChatAction, type Prompt } from "@/lib/support/engine";
 import { isActiveThread } from "@/lib/support/ticket";
 import { useSupportThreadQuery } from "@/lib/support/ticket-queries";
@@ -110,8 +109,7 @@ function PromptView({ prompt, ctx }: { prompt: Prompt; ctx: PromptContext }) {
       const done = (result: ActionResult) => act({ type: "ACTION_RESULT", ...result });
       if (prompt.actionKey === "EXPORT_MY_DATA") return <ExportFlow onDone={done} />;
       if (prompt.actionKey === "OPEN_TICKET") return <TalkToPerson ctx={ctx} onOpened={() => done({ ok: true })} />;
-      const safetyCopy = content.actions.find((a) => a.key === "DELETE_MY_ACCOUNT")?.safetyCopy;
-      return <DeleteAccountFlow safetyCopy={safetyCopy?.length ? safetyCopy : FALLBACK_SAFETY_COPY} onDone={done} />;
+      return <DeleteAccountFlow onDone={done} />;
     }
     case "TALK":
       return <TalkToPerson ctx={ctx} />;

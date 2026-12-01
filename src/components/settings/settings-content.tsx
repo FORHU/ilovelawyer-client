@@ -90,8 +90,7 @@ export function sectionOf(slug: string | null): Section | undefined {
 function AccountTab() {
   const logout = useLogoutMutation();
   const t = useT();
-  // The KR site refunds unused paid credits once a closure is final (its Terms and Refunds Policy, #178).
-  const kr = useSite().code === "KR";
+  const canClose = useSite().code === "PH";
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-6 py-5">
@@ -106,12 +105,13 @@ function AccountTab() {
       <section className="flex flex-col items-start gap-3 rounded-card border border-error-line bg-surface px-6 py-5">
         <h2 className="text-[15px] font-semibold text-error-ink">{t("Close your account")}</h2>
         <p className="text-sm leading-[1.6] text-ink-2">
-          {kr
-            ? t("Deletes your cases, documents and AI history after 30 days. Signing in again before then cancels it. Open lawyer requests must be withdrawn or ended first. Unused paid chat credits are refunded automatically once the closure is final; credits included free with a case aren’t.")
-            : t("Deletes your cases, documents and AI history after 30 days. Signing in again before then cancels it. Open lawyer requests must be withdrawn or ended first, and unused chat credits aren’t refunded.")}
+          {canClose
+            ? t("Your account is scheduled for deletion after 30 days. Signing in before then cancels the request. Financial records may be retained separately.")
+            : t("Self-service account closure is currently unavailable. Contact support for help with your account.")}
         </p>
         <Button
           variant="danger"
+          disabled={!canClose}
           size="md"
           onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN", startFlowId: DELETE_ACCOUNT_FLOW_ID })}
         >
