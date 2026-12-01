@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyers/marketplace";
-import { AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
+import { KrRegistrationNote, AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
 import { RequestLawyerModal } from "./request-lawyer-modal";
 
 import { useSite } from "@/components/site/site-provider";
@@ -36,7 +36,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
           <p className="truncate text-[13px] text-ink-2">{place}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <Rating rating={lawyer.rating} count={lawyer.reviewCount} />
-            {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}
+            {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}
           </div>
         </div>
       </div>
@@ -55,6 +55,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
           <span className="text-[12px] text-ink-2">{t("First consultation")}</span>
           <span className="truncate text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</span>
         </div>}
+        {kr && <KrRegistrationNote />}
         {/* Above the stretched profile link, so it takes its own taps. */}
         <Button variant="dark" size="lg" className="relative z-10 shrink-0" onClick={() => setRequesting(true)} data-no-tap>
           {t("Request")}

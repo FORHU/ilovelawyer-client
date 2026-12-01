@@ -2,6 +2,7 @@ import { ShieldCheck, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { initialsOf } from "@/components/ui/misc";
 import type { LawyerRegulator } from "@/lib/lawyers/marketplace";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 import { currentLocale } from "@/lib/i18n/translate";
@@ -24,8 +25,9 @@ export function LawyerAvatar({ lawyer, size = 48 }: { lawyer: { name: string; to
 
 /** "SRA verified": `regulator` is the API's code (SRA, LSS, LSNI), the regulator's full name, or a KR
  * lawyer's "Korean Bar Association". */
-export function VerifiedBadge({ regulator }: { regulator: string }) {
+export function VerifiedBadge({ regulator, verifiedAt }: { regulator: string; verifiedAt: string | null }) {
   const t = useT();
+  if (useSite().code === "KR" && (!verifiedAt || regulator !== "Korean Bar Association")) return null;
   const short =
     regulator === "Korean Bar Association"
       ? t("Korean Bar Association")
@@ -42,8 +44,14 @@ export function VerifiedBadge({ regulator }: { regulator: string }) {
   );
 }
 
+export function KrRegistrationNote() {
+  const t = useT();
+  return <p className="text-xs text-ink-2">{t("A registration check does not recommend the lawyer or guarantee an outcome.")}</p>;
+}
+
 export function Rating({ rating, count }: { rating: number | null; count: number }) {
   const t = useT();
+  if (useSite().code === "KR") return null;
   if (rating === null || count === 0) return <span className="text-[13px] text-ink-2">{t("No reviews yet")}</span>;
   return (
     <span className="inline-flex items-center gap-1 text-[13px]">

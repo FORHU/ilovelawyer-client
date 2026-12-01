@@ -9,7 +9,7 @@ import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { Eyebrow } from "@/components/ui/misc";
 import { formatDay, firstName } from "@/lib/format";
 import { firstConsultationLabel, toneFor, type ClientLawyerProfile } from "@/lib/lawyers/marketplace";
-import { AreaChip, LawyerAvatar, REGULATORS, Stars, VerifiedBadge, monthOf } from "./lawyer-parts";
+import { KrRegistrationNote, AreaChip, LawyerAvatar, REGULATORS, Stars, VerifiedBadge, monthOf } from "./lawyer-parts";
 import { RequestPanel } from "./request-panel";
 
 import { useSite } from "@/components/site/site-provider";
@@ -70,11 +70,11 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
-            {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} />}
+            {lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}
             {lawyer.qualifiedJurisdictions.length > 0 && <span>{lawyer.qualifiedJurisdictions.join(", ")}</span>}
             {lawyer.languages.length > 0 && <span>{lawyer.languages.join(", ")}</span>}
           </div>
-          <dl className="grid grid-cols-2 divide-x divide-line rounded-card border border-line bg-subtle">
+          {!kr && <dl className="grid grid-cols-2 divide-x divide-line rounded-card border border-line bg-subtle">
             <div className="flex flex-col gap-0.5 px-4 py-3">
               <dt className="text-[12px] text-ink-2">{t("Rating")}</dt>
               <dd className="flex items-center gap-1 text-[15px] font-semibold">
@@ -89,11 +89,11 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
                 )}
               </dd>
             </div>
-            {!kr && <div className="flex flex-col gap-0.5 px-4 py-3">
+            <div className="flex flex-col gap-0.5 px-4 py-3">
               <dt className="text-[12px] text-ink-2">{t("First consultation")}</dt>
               <dd className="text-[15px] font-semibold">{firstConsultationLabel(lawyer)}</dd>
-            </div>}
-          </dl>
+            </div>
+          </dl>}
           {!lawyer.available && <p className="text-[13px] font-medium text-ink-2">{t("Not taking new requests right now")}</p>}
         </header>
 
@@ -125,7 +125,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
           <p className="text-[14px] leading-[1.55] text-ink-2">Every other fee is in the quote {name} sends after reading your case, before you pay anything.</p>
         </Section>}
 
-        <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
+        {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
           {lawyer.rating === null ? (
             <p className="rounded-card border border-dashed border-line-input p-4 text-[14px] text-ink-2">{t("No reviews yet.")}</p>
           ) : (
@@ -163,7 +163,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
               )}
             </>
           )}
-        </Section>
+        </Section>}
 
         <Section title={t("Credentials")}>
           <dl className="overflow-hidden rounded-card border border-line">
@@ -183,6 +183,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
           <span className="text-[12px] text-ink-2">{t("First consultation")}</span>
           <span className="truncate text-[16px] font-semibold">{firstConsultationLabel(lawyer)}</span>
         </div>}
+        {kr && <KrRegistrationNote />}
         <Button variant="dark" size="xl" className="ml-auto min-w-0 flex-1 !text-[14px]" onClick={() => setRequesting(true)} data-no-tap>
           <span className="truncate">{t("Request {name}", { name: kr ? lawyer.name : name })}</span>
         </Button>
