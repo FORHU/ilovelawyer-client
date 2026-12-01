@@ -146,9 +146,8 @@ const BASE_SECTIONS: TermsSection[] = [
 // DRAFT pending review by Korean counsel.
 const KR_EN_PARAGRAPHS: Record<string, string[]> = {
   "Section 04": [
-    "Creating a case is free, and each new case includes a number of chat credits, shown before you create it. Each question you ask the AI uses one credit. You can buy more credits for a case at any time, at the price shown before you pay. Prices may change, but never for a payment you have already made.",
-    "Credits belong to the case they were bought for and can't be moved to another case. They can't be exchanged for cash, except for refunds under the Refunds Policy and Section 09. Attaching documents and requesting a lawyer don't use credits.",
-    "Refunds follow the refund policy shown at checkout and any rights you have under consumer law.",
+    "Creating a case is free. Each new case includes 50 free chat credits. Each question you ask the AI uses one credit. Paid client credit packs are unavailable in Korea. Attaching documents and requesting a lawyer are free, including when you have used all your chat credits.",
+    "Previously purchased credits remain tied to the case they were bought for. The Refunds Policy, Section 09 and your rights under consumer law continue to apply to those purchases.",
   ],
   "Section 07": [
     "You keep ownership of everything you upload. You give us permission to store and process it only to run the Platform for you, including the AI processing described above.",
