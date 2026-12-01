@@ -110,6 +110,7 @@ export const OPERATOR_NOTE = `ilovelawyer is operated by ${COMPANY.name}, a Dela
 export interface LegalSection {
   title: string;
   blocks: (string | string[])[];
+  table?: { headings: [string, string]; rows: [string, string][] };
 }
 
 export const PRIVACY_SECTIONS: LegalSection[] = [

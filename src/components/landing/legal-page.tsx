@@ -168,6 +168,19 @@ function LegalArticle({ sections }: { sections: LegalSection[] }) {
               </p>
             ),
           )}
+          {s.table && (
+            <table className="w-full border-collapse text-left text-base">
+              <thead><tr>{s.table.headings.map((heading) => (
+                <th key={heading} scope="col" className="border-b p-2">{heading}</th>
+              ))}</tr></thead>
+              <tbody>{s.table.rows.map(([name, purpose]) => (
+                <tr key={name}>
+                  <th scope="row" className="border-b p-2 align-top font-medium">{name}</th>
+                  <td className="border-b p-2">{purpose}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
         </section>
       ))}
     </article>
