@@ -3,6 +3,7 @@ import { LegalPage } from "@/components/landing/legal-page";
 import { getClientTerms } from "@/lib/auth/terms";
 import { termsToLegalSections } from "@/lib/marketing/copy";
 import { termsSeo } from "@/lib/marketing/legal-pages";
+import { ogImages } from "@/lib/seo/og";
 import { publicPageSeo } from "@/lib/seo/page-seo";
 import { requestHost } from "@/lib/seo/server";
 import { serverSiteAndLang } from "@/lib/tenant/server-site";
@@ -12,8 +13,17 @@ import { serverSiteAndLang } from "@/lib/tenant/server-site";
 export async function generateMetadata(): Promise<Metadata> {
   const { site, lang } = await serverSiteAndLang();
   const { title, description } = termsSeo(site, lang);
-  const { robots, alternates, url } = publicPageSeo(await requestHost(), site, "/terms");
-  return { title, description, robots, alternates, openGraph: { title, description, type: "website", siteName: "ilovelawyer", url } };
+  const host = await requestHost();
+  const { robots, alternates, url } = publicPageSeo(host, site, "/terms");
+  const images = ogImages(host, site, title);
+  return {
+    title,
+    description,
+    robots,
+    alternates,
+    openGraph: { title, description, type: "website", siteName: "ilovelawyer", url, images: images.openGraph },
+    twitter: { card: "summary_large_image", title, description, images: images.twitter },
+  };
 }
 
 // The same source as the sign-up dialog, so the two can't drift apart. The site's own governing law:

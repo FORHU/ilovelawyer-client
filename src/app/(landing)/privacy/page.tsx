@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { privacySiteForHost } from "@/lib/tenant/resolve-host";
 import { langFor, readLangCookie } from "@/lib/i18n/language";
+import { ogImages } from "@/lib/seo/og";
 import { publicPageSeo } from "@/lib/seo/page-seo";
 
 async function requestNotice() {
@@ -21,7 +22,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `${page.title} | ilovelawyer`;
   const { description } = page;
   const { robots, alternates, url } = publicPageSeo(host, site, "/privacy");
-  return { title, description, robots, alternates, openGraph: { title, description, type: "website", siteName: "ilovelawyer", url } };
+  const images = ogImages(host, site, title);
+  return {
+    title,
+    description,
+    robots,
+    alternates,
+    openGraph: { title, description, type: "website", siteName: "ilovelawyer", url, images: images.openGraph },
+    twitter: { card: "summary_large_image", title, description, images: images.twitter },
+  };
 }
 
 // Reads the request's host, like /terms and /refunds (the landing layout's Suspense covers it).
