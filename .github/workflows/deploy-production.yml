@@ -1,0 +1,297 @@
+name: Deploy Production
+
+# FORHU/ilovelawyer-client → the ilovelawyer production host,
+# i-0a9a91eafe89b59bb (54.254.111.215), serving
+#   https://uk-client.ilovelawyer.com
+#   https://ph-client.ilovelawyer.com
+#   https://kr-client.ilovelawyer.com
+#
+# This is the client for USERS; uk/ph/kr.ilovelawyer.com are the lawyer-facing
+# app and stay on the ilovelawyer-app container.
+#
+# The production counterpart of deploy-dev.yml, which deploys the same image to
+# the shared dev host. Everything structural is deliberately identical — the
+# divergences are listed here rather than left to be discovered:
+#
+#   - Dispatch only, no push trigger. Dev tracks main because falling behind is
+#     the worse failure there; production does not deploy because somebody
+#     merged. The api and app production workflows made the same choice, and for
+#     the same reason: two workflows racing to deploy one commit to two hosts is
+#     how a brand ends up half-migrated.
+#   - Its own host. Production no longer shares the dev box, so the container is
+#     `ilovelawyer-client` with no -dev suffix: nothing to collide with.
+#   - Image tags carry no `dev-` prefix, matching the api and app.
+#   - MERGED_ENV lives under /opt/ilovelawyer, not /opt/forhu-dev. That path does
+#     not exist on this host and the deploy dies on the redirect if you use it.
+#
+# ONE IMAGE, THREE HOSTNAMES
+#   NEXT_PUBLIC_* is inlined by `next build`, so an image is pinned to the values
+#   it was built with. That is fine for the three *-client hostnames because they
+#   share one API origin (https://api.ilovelawyer.com) and one set of lawyer-app
+#   URLs; the per-site behaviour is chosen at runtime from the request's host, in
+#   src/lib/tenant/client-tenant.ts. Do not add a per-market build.
+#
+# BEFORE THE FIRST RUN
+#   1. The `production` environment must hold these. Secrets:
+#        NEXT_PUBLIC_API_URL             https://api.ilovelawyer.com
+#        NEXT_PUBLIC_GOOGLE_CLIENT_ID    the production OAuth web client
+#      Variables (plain URLs, nothing to hide):
+#        NEXT_PUBLIC_LAWYER_APP_URL_UK   https://uk.ilovelawyer.com
+#        NEXT_PUBLIC_LAWYER_APP_URL_PH   https://ph.ilovelawyer.com
+#        NEXT_PUBLIC_LAWYER_APP_URL_KR   https://kr.ilovelawyer.com
+#      The deploy stops if any of them is empty — they compile and ship fine when
+#      blank, then fail with nothing in any log.
+#   2. Optional secret NEXT_PUBLIC_TURNSTILE_SITE_KEY, Cloudflare Turnstile's
+#      public site key for the signed-out support form. Without it the form shows
+#      no check and the API (NODE_ENV=production) refuses those tickets, so this
+#      warns rather than fails. The widget's allowed hostnames in Cloudflare must
+#      include the three *-client.ilovelawyer.com hosts — the dev key lists the
+#      *-client-dev ones and will not work here.
+#   3. The six site origins must be in the API's CLIENT_URL, or the browser
+#      blocks every non-auth call. Set 2026-12-01.
+#   4. The Caddy vhost on the host already routes the three *-client hostnames to
+#      127.0.0.1:4036 and /api/* to the API on 4034.
+#   5. Repository variable AWS_DEV_DEPLOY_ROLE_ARN =
+#        arn:aws:iam::617163942417:role/forhu-deploy
+#      and that role must be allowed to ssm:SendCommand to this instance — it is
+#      scoped to an explicit instance list, not a wildcard.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        # No default: repos in this org disagree on a default branch name, and a
+        # hardcoded one fetches a branch that may not exist, failing in checkout
+        # before anything is built. Blank falls back to github.ref_name.
+        description: "Branch, tag or SHA to deploy (blank = the branch you ran this from)"
+        required: false
+
+# Shared with the other ilovelawyer production workflows: they deploy to the
+# same host, and the same `docker image prune -af` would pull the rug from under
+# a build running beside it.
+concurrency:
+  group: ilovelawyer-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-1
+  ACCOUNT_ID: "617163942417"
+  INSTANCE_ID: i-0a9a91eafe89b59bb
+  ECR_REPOSITORY: ilovelawyer-client
+  CONTAINER: ilovelawyer-client
+  NETWORK: ilovelawyer-prod
+  HOST_PORT: "4036"
+  APP_PORT: "3002"
+  ENV_PARAM: /forhu-dev/ilovelawyer-prod-client/env
+  MERGED_ENV: /opt/ilovelawyer/ilovelawyer-client.env
+
+jobs:
+  deploy:
+    name: Build and deploy (ilovelawyer client production)
+    # Native arm64: the host is Graviton. An image built on ubuntu-latest is
+    # amd64, pulls cleanly, then dies with "exec format error". Do not
+    # cross-build under QEMU — Node builds take hours and look hung.
+    runs-on: ubuntu-24.04-arm
+    environment: production
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref_name }}
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEV_DEPLOY_ROLE_ARN || 'arn:aws:iam::617163942417:role/forhu-deploy' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Resolve image tag
+        id: tag
+        run: |
+          # No dev- prefix: this is the production tag in the shared ECR
+          # repository, and deploy-dev.yml prefixes its own so the two can never
+          # be mistaken for each other.
+          echo "tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "registry=${{ env.ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region "${{ env.AWS_REGION }}" \
+            | docker login --username AWS --password-stdin "${{ steps.tag.outputs.registry }}"
+
+      # The values from GitHub, as the image's .env.staging — the file
+      # `next build` reads NEXT_PUBLIC_* from (next.config.ts loads it), inlining
+      # them into the bundle. It must exist before the image is built: the
+      # builder stage's `COPY . .` carries it in. Passing these to `docker run -e`
+      # instead would leave the bundle calling localhost from the user's browser,
+      # with nothing in any log.
+      #
+      # The filename stays .env.staging even in production — that is what
+      # next.config.ts loads, and renaming it here would silently build with
+      # nothing set.
+      - name: Write web env file
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_LAWYER_APP_URL_UK: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_UK }}
+          NEXT_PUBLIC_LAWYER_APP_URL_PH: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_PH }}
+          NEXT_PUBLIC_LAWYER_APP_URL_KR: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_KR }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          # Each of these compiles and deploys when empty, then fails with nothing
+          # in any log. Fail here instead. An empty NEXT_PUBLIC_API_URL left
+          # /files/<token> — which calls the API from the server, where a relative
+          # URL can't be fetched — unable to open any document; an empty
+          # NEXT_PUBLIC_LAWYER_APP_URL_UK/_PH/_KR sends that site's lawyers to the
+          # local default, e.g. http://kr.ilovelawyer.local:3002
+          # (src/lib/tenant/client-tenant.ts: one lawyer app per site).
+          for name in NEXT_PUBLIC_API_URL NEXT_PUBLIC_LAWYER_APP_URL_UK NEXT_PUBLIC_LAWYER_APP_URL_PH NEXT_PUBLIC_LAWYER_APP_URL_KR NEXT_PUBLIC_GOOGLE_CLIENT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::${name} is empty. Add it to the 'production' environment."
+              exit 1
+            fi
+          done
+
+          # A dev URL reaching production is not a build failure, so nothing else
+          # would catch it: the bundle ships and points users at the dev stack.
+          case "${NEXT_PUBLIC_API_URL}${NEXT_PUBLIC_LAWYER_APP_URL_UK}${NEXT_PUBLIC_LAWYER_APP_URL_PH}${NEXT_PUBLIC_LAWYER_APP_URL_KR}" in
+            *-dev.ilovelawyer.com*|*localhost*)
+              echo "::error::A dev or localhost URL is set in the 'production' environment. Production builds must point at the production hostnames."
+              exit 1 ;;
+          esac
+
+          cat > "${{ github.workspace }}/.env.staging" << EOF
+          NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+          NEXT_PUBLIC_LAWYER_APP_URL_UK=${NEXT_PUBLIC_LAWYER_APP_URL_UK}
+          NEXT_PUBLIC_LAWYER_APP_URL_PH=${NEXT_PUBLIC_LAWYER_APP_URL_PH}
+          NEXT_PUBLIC_LAWYER_APP_URL_KR=${NEXT_PUBLIC_LAWYER_APP_URL_KR}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+          EOF
+          # Optional: written only when set, since an empty value would still read as configured.
+          if [ -n "${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}" >> "${{ github.workspace }}/.env.staging"
+          else
+            echo "::warning::NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set: signed-out support tickets will be refused. Add it as a 'production' environment secret."
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # No build-args: the values are in .env.staging, written above.
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: linux/arm64
+          provenance: false
+          tags: ${{ steps.tag.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.tag.outputs.tag }}
+
+      # This project's env, as MERGED_ENV on the host. Anything unset is omitted
+      # rather than written empty: an empty value looks configured and silently
+      # disables whatever reads it.
+      - name: Publish project env to Parameter Store
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_LAWYER_APP_URL_UK: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_UK }}
+          NEXT_PUBLIC_LAWYER_APP_URL_PH: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_PH }}
+          NEXT_PUBLIC_LAWYER_APP_URL_KR: ${{ vars.NEXT_PUBLIC_LAWYER_APP_URL_KR }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          # The NEXT_PUBLIC_* values are the same secrets the build inlined from
+          # .env.staging, so the host file shows what this deploy was built with.
+          # They are a record, not settings: the app uses the inlined copy, so
+          # editing them here and restarting changes nothing. Change the value in
+          # the `production` environment and redeploy instead. PORT/HOSTNAME come
+          # from the Dockerfile.
+          {
+            printf 'NODE_ENV=production\n'
+            for name in NEXT_PUBLIC_API_URL NEXT_PUBLIC_LAWYER_APP_URL_UK NEXT_PUBLIC_LAWYER_APP_URL_PH NEXT_PUBLIC_LAWYER_APP_URL_KR NEXT_PUBLIC_GOOGLE_CLIENT_ID NEXT_PUBLIC_TURNSTILE_SITE_KEY; do
+              if [ -n "${!name:-}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
+            done
+          } > env.tmp
+
+          aws ssm put-parameter \
+            --name "${{ env.ENV_PARAM }}" \
+            --type SecureString --overwrite \
+            --value "file://env.tmp" \
+            --region "${{ env.AWS_REGION }}" > /dev/null
+          rm -f env.tmp
+
+      - name: Deploy via SSM
+        id: send
+        env:
+          REGISTRY: ${{ steps.tag.outputs.registry }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          IMAGE="${REGISTRY}/${{ env.ECR_REPOSITORY }}:${TAG}"
+
+          # MERGED_ENV is ENV_PARAM alone: nothing in the client needs the
+          # database, Redis or the host credentials, so it is not given them.
+          # PORT and HOSTNAME come from the Dockerfile.
+          #
+          # mkdir -p before the redirect: on a host that has never run this, the
+          # directory may not exist and `set -e` turns that into a bare
+          # "No such file or directory" with no indication of which path.
+          COMMANDS=(
+            "set -euo pipefail"
+            "mkdir -p $(dirname ${{ env.MERGED_ENV }})"
+            "aws ssm get-parameter --name ${{ env.ENV_PARAM }} --with-decryption --region ${{ env.AWS_REGION }} --query Parameter.Value --output text > ${{ env.MERGED_ENV }}"
+            "chmod 600 ${{ env.MERGED_ENV }}"
+            "aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${REGISTRY}"
+            "docker container prune -f || true"
+            "docker image prune -af || true"
+            "docker pull --platform linux/arm64 ${IMAGE}"
+            "docker rm -f ${{ env.CONTAINER }} 2>/dev/null || true"
+            "docker run -d --name ${{ env.CONTAINER }} --restart unless-stopped --platform linux/arm64 --network ${{ env.NETWORK }} --env-file ${{ env.MERGED_ENV }} -p 127.0.0.1:${{ env.HOST_PORT }}:${{ env.APP_PORT }} ${IMAGE}"
+          )
+
+          # jq builds the JSON, so a quote inside any command cannot break it.
+          PARAMS=$(printf '%s\n' "${COMMANDS[@]}" | jq -R . | jq -sc '{commands: .}')
+
+          CMD_ID=$(aws ssm send-command \
+            --region "${{ env.AWS_REGION }}" \
+            --instance-ids "${{ env.INSTANCE_ID }}" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${{ env.CONTAINER }} ${TAG}" \
+            --timeout-seconds 900 \
+            --parameters "${PARAMS}" \
+            --query Command.CommandId --output text)
+
+          echo "command_id=$CMD_ID" >> "$GITHUB_OUTPUT"
+          echo "SSM command: $CMD_ID"
+
+      - name: Wait for the deploy
+        run: |
+          set -uo pipefail
+          STATUS=Pending
+          for i in $(seq 1 90); do
+            STATUS=$(aws ssm get-command-invocation \
+              --region "${{ env.AWS_REGION }}" \
+              --command-id "${{ steps.send.outputs.command_id }}" \
+              --instance-id "${{ env.INSTANCE_ID }}" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            echo "status: $STATUS"
+            case "$STATUS" in Success|Failed|Cancelled|TimedOut) break ;; esac
+            sleep 10
+          done
+
+          aws ssm get-command-invocation \
+            --region "${{ env.AWS_REGION }}" \
+            --command-id "${{ steps.send.outputs.command_id }}" \
+            --instance-id "${{ env.INSTANCE_ID }}" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+
+          [ "$STATUS" = "Success" ] || { echo "::error::deploy $STATUS"; exit 1; }
