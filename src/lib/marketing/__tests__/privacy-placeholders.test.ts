@@ -27,7 +27,7 @@ it.each(["[ICO NUMBER]", "[DPO: to be appointed]", "[", "]"])(
     const values = ["title", "description", "updated", "heading", "paragraph", "list item", "column", "name", "purpose"]
       .map((label) => `${label} ${marker}`);
     const [title, description, updated, heading, paragraph, item, column, name, purpose] = values;
-    const notice = {
+    const notice: PrivacyNotice = {
       title, description, updated, version: "published",
       sections: [{ title: heading, blocks: [paragraph, [item]], table: {
         headings: [column, "Purpose"], rows: [[name, purpose]],
