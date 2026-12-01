@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveClientSite, siteForHost } from "../resolve-host";
+import { privacySiteForHost, resolveClientSite, siteForHost } from "../resolve-host";
 
 describe("resolveClientSite", () => {
   it("maps each local client host to its site, with or without the port", () => {
@@ -38,5 +38,17 @@ describe("siteForHost", () => {
 
   it("shows a site's own host as that site", () => {
     expect(siteForHost("kr-client.ilovelawyer.localhost:3004")).toBe("KR");
+  });
+});
+
+describe("privacySiteForHost", () => {
+  it("isolates the notices while preserving the original UK client URLs", () => {
+    expect(privacySiteForHost("ph-client.ilovelawyer.com")).toBe("PH");
+    expect(privacySiteForHost("kr-client-dev.ilovelawyer.com")).toBe("KR");
+    expect(privacySiteForHost("www.ilovelawyer.com")).toBe("UK");
+    expect(privacySiteForHost("app.ilovelawyer.com")).toBe("UK");
+    expect(privacySiteForHost("uk-client.ilovelawyer.com.example.org")).toBeNull();
+    expect(privacySiteForHost("constructor")).toBeNull();
+    expect(privacySiteForHost(null)).toBeNull();
   });
 });

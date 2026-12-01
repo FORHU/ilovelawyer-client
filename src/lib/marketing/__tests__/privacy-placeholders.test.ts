@@ -13,9 +13,7 @@ function fieldsWithBrackets(notice: PrivacyNotice): string[] {
 describe.each(["UK", "PH"] as const)("%s privacy notice", (site) => {
   for (const lang of ["en", "ko"] as const) {
     const notice = privacyFor(site, lang);
-    // The existing UK draft is held for sign-off. All other rendered text, including
-    // PH's preparing page, runs through the check even before the final notice is released.
-    it.skipIf(site === "UK" && notice.version === "uk-draft")(
+    it(
       `has no placeholders in the ${lang} page or metadata`,
       () => expect(fieldsWithBrackets(notice)).toEqual([]),
     );
