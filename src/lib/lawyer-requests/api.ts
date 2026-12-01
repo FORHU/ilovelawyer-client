@@ -37,7 +37,11 @@ export interface LawyerRequestEligibility {
 }
 
 /** What the client agrees to. The wording is a draft until a solicitor has reviewed it. */
+export interface KrSharing { version: string; purposes: string[]; names: string[] }
 export interface LawyerRequestConsent {
+  approvalPermissions?: { purpose: string; text: string }[];
+  sharingVersion?: string;
+  permissions?: { purpose: string; text: string }[];
   workflow?: "KR_DIRECT" | "LEGACY";
   version: string;
   consentText: string;
@@ -116,6 +120,7 @@ export interface PaymentStart {
 
 /** LawyerRequestForClient in the contract. */
 export interface LawyerRequest {
+  approvalConsented?: boolean;
   /** Missing on older responses. Existing quote-based requests keep their original workflow. */
   workflow?: "KR_DIRECT" | "LEGACY";
   id: string;
@@ -208,7 +213,7 @@ export function getConsent(direct = false) {
 }
 
 /** With `lawyerId`, only that lawyer is offered it for 24 hours; then it goes to every matching lawyer. */
-export function createLawyerRequest(input: { caseId: string; note: string; consentVersion: string; consentAccepted: true; lawyerId?: string }) {
+export function createLawyerRequest(input: { caseId: string; note: string; consentVersion: string; consentAccepted: true; sharing?: KrSharing; lawyerId?: string }) {
   return requestFrom(post<LawyerRequest>("/api/client/lawyer-requests", input));
 }
 
@@ -378,11 +383,21 @@ export function useCreateLawyerRequestMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (input: { note: string; consentVersion: string; lawyerId?: string }) => createLawyerRequest({ caseId, ...input, consentAccepted: true }),
+    mutationFn: (input: { note: string; consentVersion: string; sharing?: KrSharing; lawyerId?: string }) => createLawyerRequest({ caseId, ...input, consentAccepted: true }),
     // The new request is the case's open one from now: shown right away, before the refetch, so
     // nothing in between offers a lawyer as if none was asked (the form's own onSuccess runs after
     // this, and drops a lawyer chosen first).
     onSuccess: (sent) => seedOpenRequest(queryClient, userId, caseId, sent),
+    onSettled: () => invalidateLawyerRequests(queryClient, userId, caseId),
+  });
+}
+
+export function useApprovalConsents(caseId: string) {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; lawyerId: string; version: string; purposes: string[] }) => post<LawyerRequest>(`/api/client/lawyer-requests/${id}/approval-consents`, body),
+    onSuccess: (row) => seedOpenRequest(queryClient, userId, caseId, row),
     onSettled: () => invalidateLawyerRequests(queryClient, userId, caseId),
   });
 }

@@ -28,6 +28,7 @@ export type SensitiveInfoStatus = "granted" | "withdrawn" | "not_set";
 function statusOf(list: ConsentState[] | undefined): SensitiveInfoStatus | undefined {
   const state = list?.find((c) => c.purpose === "SENSITIVE_INFO");
   // An older text still counts: the API keeps allowing it, and asking again waits for a text change.
+  if (list?.some((c) => c.purpose === "OVERSEAS_TRANSFER_AI") && state?.outdated) return "not_set";
   return state?.status ?? (list ? "not_set" : undefined);
 }
 
@@ -38,13 +39,13 @@ export function useSensitiveInfoStatus(): SensitiveInfoStatus | undefined {
 
 /** Grants or withdraws it. A grant releases the documents the API held back, so the cases are
  * read again. `source` says where the answer was given. */
-export function useSetSensitiveInfoMutation() {
+export function useSetSensitiveInfoMutation(purpose: "SENSITIVE_INFO" | "OVERSEAS_TRANSFER_AI" = "SENSITIVE_INFO") {
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
   return useMutation({
     // "first_login": the new-client flow's privacy step (components/onboarding/privacy-step.tsx).
     mutationFn: ({ granted, source }: { granted: boolean; source: "case_step" | "settings" | "first_login" }) =>
-      apiFetch<ConsentState[]>("/api/consents/SENSITIVE_INFO", { method: "PUT", body: JSON.stringify({ granted, source }) }),
+      apiFetch<ConsentState[]>(`/api/consents/${purpose}`, { method: "PUT", body: JSON.stringify({ granted, source }) }),
     onSuccess: (list, { granted }) => {
       queryClient.setQueryData(consentKeys.all(userId), list);
       if (granted) void queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
@@ -55,7 +56,7 @@ export function useSetSensitiveInfoMutation() {
 /** The API refused because sensitive information hasn't been agreed to: re-read the answer, which
  * brings the step back the next time the client sends. */
 export function isSensitiveInfoConsentError(err: unknown): boolean {
-  return err instanceof ApiError && err.code === "CONSENT_REQUIRED" && err.body?.purpose === "SENSITIVE_INFO";
+  return err instanceof ApiError && err.code === "CONSENT_REQUIRED" && ["SENSITIVE_INFO", "OVERSEAS_TRANSFER_AI"].includes(String(err.body?.purpose));
 }
 
 // ---- The step itself ----------------------------------------------------------------------------
@@ -103,6 +104,8 @@ export function useSensitiveInfoGate() {
     try {
       const list = await queryClient.fetchQuery({ queryKey: consentKeys.all(userId), queryFn: fetchConsents, staleTime: CONSENTS_STALE_MS });
       status = statusOf(list);
+      const transfer = list.find((c) => c.purpose === "OVERSEAS_TRANSFER_AI");
+      if (status === "granted" && transfer) status = transfer.outdated ? "not_set" : transfer.status;
     } catch {
       return true;
     }

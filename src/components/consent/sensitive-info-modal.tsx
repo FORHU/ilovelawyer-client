@@ -1,5 +1,8 @@
 "use client";
 
+import { KrAiChoices } from "./kr-ai-choices";
+import { useSite } from "@/components/site/site-provider";
+import { useConsents } from "@/lib/consent/consents";
 import Link from "next/link";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -31,6 +34,12 @@ export function SensitiveInfoModal() {
   const set = useSetSensitiveInfoMutation();
   const t = useT();
 
+  const site = useSite();
+  const consents = useConsents();
+  if (site.code === "KR") {
+    const allowed = ["SENSITIVE_INFO", "OVERSEAS_TRANSFER_AI"].every((p) => consents.data?.some((c) => c.purpose === p && c.status === "granted" && !c.outdated));
+    return <Modal open={open} onClose={() => close(false)} title="AI 기능 사용 동의"><KrAiChoices source="case_step" /><Button onClick={() => close(allowed)}>계속</Button></Modal>;
+  }
   const answer = (granted: boolean) => {
     set.mutate({ granted, source: "case_step" }, { onSuccess: () => close(granted) });
   };

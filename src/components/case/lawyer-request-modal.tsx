@@ -8,6 +8,7 @@ import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
 import { firstName, formatDateTime } from "@/lib/format";
+import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { toast } from "@/lib/toast";
 import {
@@ -52,14 +53,20 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const [note, setNote] = useState("");
   const [agreedVersion, setAgreedVersion] = useState<string | null>(null);
   const wording = kr && consent.data?.workflow !== "KR_DIRECT" ? undefined : consent.data;
-  const agreed = !!wording && wording.version === agreedVersion;
+  const profile = useLawyerQuery(kr ? lawyer?.id ?? "" : "");
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const [names, setNames] = useState("");
+  const permissions = wording?.permissions ?? [];
+  const keyFor = (purpose: string) => `${wording?.sharingVersion}:${purpose}`;
+  const agreed = kr ? Boolean(profile.data?.id === lawyer?.id && profile.data?.registrationNumber && wording?.sharingVersion && permissions.length && permissions.every((p) => choices[keyFor(p.purpose)])) : !!wording && wording.version === agreedVersion;
   const [error, setError] = useState("");
 
   const submit = () => {
     if (!wording || !agreed || create.isPending || (kr && !lawyer)) return;
     setError("");
     create.mutate(
-      { note: note.trim(), consentVersion: wording.version, ...(lawyer ? { lawyerId: lawyer.id } : {}) },
+      { note: note.trim(), consentVersion: wording.version,
+        ...(kr && wording.sharingVersion ? { sharing: { version: wording.sharingVersion, purposes: permissions.map((p) => p.purpose), names: names.split("\n").map((n) => n.trim()).filter(Boolean) } } : {}), ...(lawyer ? { lawyerId: lawyer.id } : {}) },
       {
         onSuccess: (sent) => {
           close();
@@ -90,6 +97,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           if (err instanceof ApiError && err.code === "CONSENT_VERSION_STALE") {
             // The wording changed while the form was open: show the new text and ask again.
             setAgreedVersion(null);
+            setChoices({});
             void consent.refetch();
             setError(t("The consent wording has just been updated. Please read it again."));
             return;
@@ -97,6 +105,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           // Asked by name: the API checks the lawyer again on send, which can say no even when the
           // case looked like a fit here (its type of issue was still being worked out).
           if (name && err instanceof ApiError && err.code === "LAWYER_NOT_A_MATCH") {
+            if (kr) { setError("이 변호사는 해당 분야의 상담을 받지 않습니다. 다른 변호사를 선택해 주세요."); return; }
             setError(t("{name} doesn't take cases like this one. Close this and let us match you instead, or pick another lawyer.", { name }));
             return;
           }
@@ -159,7 +168,11 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         </div>
       )}
 
-      <button
+      {kr ? <fieldset className="grid gap-3">
+        <legend>{lawyer?.name} · {profile.data?.firmName ?? "개인 사무소"} · 등록번호 {profile.data?.registrationNumber ?? "확인 중"}</legend>
+        <label>이해충돌 확인용 이름 (선택 사항, 한 줄에 한 명)<textarea className="block w-full border" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} /></label>
+        {permissions.map(({ purpose, text }) => <label key={keyFor(purpose)} className="flex gap-2"><input type="checkbox" checked={!!choices[keyFor(purpose)]} onChange={(e) => setChoices({ ...choices, [keyFor(purpose)]: e.target.checked })} />{lawyer?.name} 변호사에게 {text}</label>)}
+      </fieldset> : <button
         type="button"
         role="checkbox"
         aria-checked={agreed}
@@ -171,7 +184,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           {agreed && <span className="absolute inset-0.5 bg-ink" />}
         </span>
         <span className="text-[13px] text-ink">{t("I agree to share my case this way.")}</span>
-      </button>
+      </button>}
 
       {error && <ErrorBox message={error} />}
 
