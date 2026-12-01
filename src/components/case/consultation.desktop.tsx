@@ -5,6 +5,7 @@ import { ArrowUpRight, FileText, Mic, Paperclip, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { AiMark } from "@/components/ui/misc";
 import { PromptChip } from "@/components/ui/chip";
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
@@ -253,6 +254,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               })}
             </div>
           )}
+          <ResidentNumberWarning />
           <form
             onSubmit={(e) => {
               e.preventDefault();

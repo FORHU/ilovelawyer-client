@@ -5,6 +5,7 @@ import { Check, FileText, Plus, UploadCloud, X } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { inputClass, TextInput, WizardLabel } from "@/components/ui/input";
 import { RadioCard } from "@/components/ui/radio-card";
 import { budgetCurrency, budgetRanges, FEE_PREFERENCES, budgetFromDraft, formatBudget, ownAmountError, type BudgetDraft } from "@/lib/cases/budget";
@@ -305,6 +306,7 @@ export function StepDocumentsMobile() {
 
   return (
     <MobileStep title={msg("Add your documents")} sub={kr ? msg("You can attach supporting documents or leave this step empty.") : msg("Contracts, messages, notices, receipts. The AI reads them to answer your questions. Optional.")}>
+      <ResidentNumberWarning />
       <dl className="rounded-input border border-line bg-subtle px-4">
         {summary.map(([label, text]) => (
           <div key={label} className="border-b border-line py-2.5 last:border-b-0">

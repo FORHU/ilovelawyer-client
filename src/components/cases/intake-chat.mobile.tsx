@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowUp, FilePlus2, FileText, Loader2, Mic, Paperclip, Pencil, Sparkles, Square, X } from "lucide-react";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { inputClass, WizardLabel } from "@/components/ui/input";
 import { ChatBar, ChatScreen, ComposerButton, ComposerPill, QuickReplies, ReplyChip } from "@/components/mobile/chat";
 import { cn } from "@/lib/cn";
@@ -61,6 +62,7 @@ export function IntakeChatMobile({ creating, error, onCreate, onEditDetails, has
 
   const composer = (
     <>
+      {c.canAttach && <ResidentNumberWarning />}
       {rejected.length > 0 && (
         <div role="alert" className="mb-2 px-1 text-[13px] text-error">
           {rejected.join(" ")}

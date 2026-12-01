@@ -5,6 +5,7 @@ import { FileText, Plus, UploadCloud, X } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { inputClass, TextArea, TextInput, WizardLabel } from "@/components/ui/input";
 import { RadioCard } from "@/components/ui/radio-card";
 import { Eyebrow } from "@/components/ui/misc";
@@ -508,6 +509,7 @@ export function StepDocuments() {
           <span className="text-right">{formatBudget(budgetFromDraft(budget))}</span>
         </div>}
       </div>
+      <ResidentNumberWarning />
       <FilePicker onPick={add}>
         {(open) => (
           <button

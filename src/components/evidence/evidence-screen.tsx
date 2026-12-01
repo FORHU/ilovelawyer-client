@@ -6,6 +6,7 @@ import { Camera, Check, FileText, Image as ImageIcon, Loader2, Lock, Mail, Mic, 
 import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen } from "@/components/mobile/chat";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { useDevice } from "@/components/device/device-provider";
 import { useT } from "@/components/site/language-provider";
 import { cn } from "@/lib/cn";
@@ -85,6 +86,7 @@ function Collect({ e }: { e: EvidenceController }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-6">
+      <ResidentNumberWarning />
       <p className="flex items-center gap-2 text-[13.5px] text-ink-2">
         <Lock size={14} className="shrink-0" aria-hidden="true" />
         {t("Only you can see these until you choose a lawyer.")}

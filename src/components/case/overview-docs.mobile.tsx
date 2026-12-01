@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowUpDown, Mail, RotateCw, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
 import { ChatBar } from "@/components/mobile/chat";
@@ -37,6 +38,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
       {opener.modal}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="flex flex-col gap-3.5 px-4 pb-6 pt-4">
+          <ResidentNumberWarning />
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-[24px] font-normal tracking-[-0.02em]">{t("Documents")}</h2>
             <span className="text-[13px] leading-[1.45] text-ink-2">
