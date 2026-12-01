@@ -12,12 +12,12 @@ type Props = Pick<HeroModel, "headline" | "search" | "reduced"> & { style: CSSPr
 
 /** The hero's centre: the headline that swaps with the selected problem, the search box and the CTA. */
 export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ headline, search, reduced, style }, ref) {
-  const { hero, problems, startProblem } = useLandingContent();
+  const { hero, problems, startProblem, checklist } = useLandingContent();
   const HEADLINES = useMemo(
     () => [{ key: NO_HEADLINE, lines: hero.defaultHeadline as string[] }, ...problems.map((p, i) => ({ key: i, lines: twoLines(p.h) }))],
     [hero.defaultHeadline, problems],
   );
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLDivElement>(null);
   const shown = useRef<number | null>(null);
 
   useGSAP(
@@ -54,7 +54,8 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
 
   return (
     <div ref={ref} className="pointer-events-none absolute z-300 flex flex-col items-center gap-4 text-center" style={style}>
-      <h1
+      <div
+        role="group"
         ref={heading}
         aria-label={label}
         className="font-archivo relative -my-[.13em] grid overflow-hidden px-[.04em] pb-[.12em] pt-[.14em] text-[clamp(28px,3.4vw,58px)] font-[250] leading-none tracking-[-0.045em] [text-shadow:0_2px_24px_rgba(0,0,0,.5)]"
@@ -74,7 +75,7 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
             ))}
           </span>
         ))}
-      </h1>
+      </div>
 
       <form role="search" onSubmit={search.onSubmit} className="pointer-events-auto flex w-[min(440px,100%)] flex-col items-center gap-2.5">
         <div className="relative flex w-full items-center">
@@ -112,9 +113,10 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
         )}
       </form>
 
-      <p className="m-0 max-w-[420px] text-pretty text-[17px] leading-normal [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
-        {hero.tagline}
-      </p>
+      <div className="m-0 max-w-[420px] text-pretty text-[17px] leading-normal [text-shadow:0_1px_10px_rgba(0,0,0,.6)]">
+        <h1 className="m-0 inline text-[inherit] font-medium">{hero.consultationHeading}</h1>{" "}
+        <a href="#consultation-checklist" className="pointer-events-auto text-white underline! underline-offset-3">{checklist.link}</a>
+      </div>
       <Link
         href="/signup"
         data-btn

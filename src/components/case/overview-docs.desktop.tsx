@@ -10,8 +10,11 @@ import { describeLimits } from "@/lib/cases/limits";
 import { cn } from "@/lib/cn";
 import { FILTERS, SORTS, type SortKey } from "@/lib/documents/filter-sort";
 import { formatBytes } from "@/lib/format";
-import type { CaseDocument } from "@/lib/types";
+import type { CaseDocument, MissingEvidenceItem } from "@/lib/types";
 import { DocumentRow, KindBadge, TableHead, UploadingRow, documentMeta } from "./document-row";
+import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
+import { documentSyncLabel, gapForDocument } from "@/lib/documents/evidence-gaps";
 import type { DocumentsProps } from "./overview-docs";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
@@ -22,6 +25,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
     query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, picked, totalBytes, hasAny, registerRow,
+    intake, missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
@@ -55,7 +59,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
                 placeholder={t("Search documents")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-[38px] w-[220px] rounded-full border border-line-input bg-white pl-[38px] pr-3.5 text-[13px] outline-none focus-visible:border-gold"
+                className="h-[38px] w-[220px] rounded-full border border-line-input bg-surface pl-[38px] pr-3.5 text-[13px] outline-none focus-visible:border-gold"
               />
             </label>
             <label className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
@@ -63,7 +67,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortKey)}
-                className="h-[38px] rounded-full border border-line-input bg-white px-2.5 text-[13px] text-ink"
+                className="h-[38px] rounded-full border border-line-input bg-surface px-2.5 text-[13px] text-ink"
               >
                 {SORTS.map((s) => (
                   <option key={s.key} value={s.key}>
@@ -110,6 +114,11 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
           )}
         </FilePicker>
 
+        <DocumentSuggestions
+          caseId={c.id}
+          fallback={<EvidenceSuggestionBanner gap={nextGap} message={missingEvidence?.suggestion?.message ?? null} onUpload={uploadForGap} />}
+        />
+
         {leftOver.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-card border border-error-line bg-error-bg px-4 py-3">
             <div className="min-w-[200px] flex-1 text-[13px] leading-[1.5] text-error-ink">
@@ -145,7 +154,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
                     data-no-tap
                     className={cn(
                       "h-8 rounded-full border px-3.5 text-[12.5px] font-medium",
-                      on ? "border-ink bg-ink text-white" : "border-line-input bg-white text-ink hover:border-line-hover",
+                      on ? "border-ink bg-ink text-white" : "border-line-input bg-surface text-ink hover:border-line-hover",
                     )}
                   >
                     {t(f.label)} <span className="opacity-70">{c.documents.filter(tests[f.key]).length}</span>
@@ -155,7 +164,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
             </div>
 
             <div className="flex flex-wrap items-start gap-5">
-              <div className="min-w-0 flex-[999_1_520px] overflow-hidden rounded-card border border-line bg-white">
+              <div className="min-w-0 flex-[999_1_520px] overflow-hidden rounded-card border border-line bg-surface">
                 <TableHead />
                 {visible.map((d) => (
                   <DocumentRow
@@ -182,6 +191,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
                 <DocumentPanel
                   d={selected}
                   cites={citations.get(selected.id) ?? []}
+                  resolvedGap={gapForDocument(selected, missingEvidence?.gaps)}
                   onOpen={() => opener.open(selected.id)}
                   opening={opener.openingId === selected.id}
                   openError={opener.errorFor(selected.id)}
@@ -201,6 +211,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
 function DocumentPanel({
   d,
   cites,
+  resolvedGap,
   onOpen,
   opening,
   openError,
@@ -209,6 +220,8 @@ function DocumentPanel({
 }: {
   d: CaseDocument;
   cites: { label: string }[];
+  /** #159: the CaseMissingEvidence gap this document resolved, if any. */
+  resolvedGap: MissingEvidenceItem | null;
   onOpen: () => void;
   opening: boolean;
   openError?: string;
@@ -224,14 +237,21 @@ function DocumentPanel({
         : t("Nothing in your overview comes from this file yet.");
 
   return (
-    <aside aria-label={t("Selected document")} className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-card border border-line bg-white p-[18px]">
+    <aside aria-label={t("Selected document")} className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-card border border-line bg-surface p-[18px]">
       <div className="flex items-center gap-3">
         <KindBadge name={d.name} size="lg" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="break-words font-semibold">{d.name}</span>
-          <span className="text-xs text-ink-2">{documentMeta(d)}</span>
+          <span className="text-xs text-ink-2">
+            {documentMeta(d)} · {documentSyncLabel(d)}
+          </span>
         </div>
       </div>
+      {resolvedGap && (
+        <div className="rounded-xl bg-chip px-3 py-2.5 text-xs text-ink-2">
+          Resolves: <span className="text-ink">{resolvedGap.label}</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="soft" size="sm" onClick={onOpen} disabled={opening} className="!h-[34px] !px-3.5 !text-[12.5px]">
           <Eye size={14} aria-hidden />
@@ -260,7 +280,7 @@ function DocumentPanel({
         )}
       </div>
 
-      <div className="flex gap-2 rounded-xl bg-chip px-3 py-2.5 text-xs text-[#4a4a4a]">
+      <div className="flex gap-2 rounded-xl bg-chip px-3 py-2.5 text-xs text-ink-soft">
         <Lock size={14} aria-hidden className="mt-px shrink-0" />
         <span>{t("Only you can see this file. A lawyer sees it once you confirm them — before that, they only see an anonymised summary.")}</span>
       </div>

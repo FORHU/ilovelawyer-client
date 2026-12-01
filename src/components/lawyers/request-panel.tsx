@@ -16,6 +16,7 @@ import { firstConsultationLabel, takesCase, useMarketplaceCase, type ClientLawye
 
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
+import { areasLabel } from "@/lib/types";
 /** Why the request button is off, in words, with the step that fixes it when there is one. */
 interface BlockedReason {
   title: string;
@@ -67,11 +68,12 @@ export function RequestPanel({
   const theCase = cases.find((c) => c.id === caseId) ?? null;
   const availability = useCaseAvailability(caseId);
   const { data: open } = useOpenLawyerRequestQuery(caseId ?? "");
-  const name = firstName(lawyer.name) ?? lawyer.name;
   const available = lawyer.available ?? true;
 
   const sentToThem = open && open.caseId === caseId && open.requestedLawyer?.id === lawyer.id ? open : null;
-  const { regionQuestion } = useSite();
+  const { regionQuestion, code } = useSite();
+  const kr = code === "KR";
+  const name = kr ? lawyer.name : (firstName(lawyer.name) ?? lawyer.name);
   const fits = !!theCase && takesCase(lawyer, theCase);
   const canAsk = !!caseId && availability.canRequest && available && fits;
 
@@ -83,7 +85,7 @@ export function RequestPanel({
     if (!userId) return;
     useChosenLawyer.getState().choose(lawyer, userId);
     onLeave?.();
-    router.push("/cases/new");
+    router.push(kr ? "/cases/new?mode=form" : "/cases/new");
   };
 
   const openForm = (named: boolean) => {
@@ -99,7 +101,7 @@ export function RequestPanel({
     const holder = open?.requestedOnly && open.requestedLawyer ? (firstName(open.requestedLawyer.name) ?? open.requestedLawyer.name) : null;
     blocked = {
       title: t("This case already has a request open"),
-      body: `${holder ? t("“{title}” is with {name} right now.", { title: theCase.title, name: holder }) : t("“{title}” has been sent to matching lawyers already.", { title: theCase.title })} ${t("A case can only have one request at a time. To ask {name} instead, withdraw that request from the case’s Lawyer tab first.", { name })}`,
+      body: kr ? t("Open your case to check the current consultation request.") : `${holder ? t("“{title}” is with {name} right now.", { title: theCase.title, name: holder }) : t("“{title}” has been sent to matching lawyers already.", { title: theCase.title })} ${t("A case can only have one request at a time. To ask {name} instead, withdraw that request from the case’s Lawyer tab first.", { name })}`,
       link: { href: `/cases/${theCase.id}`, label: t("Open the case’s Lawyer tab") },
     };
   } else if (theCase && availability.code) {
@@ -119,15 +121,15 @@ export function RequestPanel({
   } else if (!available) {
     blocked = {
       title: t("{name} isn’t taking new requests right now", { name }),
-      body: t("They may be busy or away. You can still let us match you with other verified lawyers who handle cases like yours."),
+      body: kr ? t("Choose another available lawyer.") : t("They may be busy or away. You can still let us match you with other verified lawyers who handle cases like yours."),
     };
   } else if (theCase && availability.canRequest && !fits) {
-    const caseAreas = theCase.areas.map((a) => a.name).join(", ") || t("its type of issue");
+    const caseAreas = areasLabel(theCase.areas) || t("its type of issue");
     const handles = lawyer.practiceAreas.join(", ") || t("other areas");
     blocked = {
       title: t("{name} doesn’t take cases like this one", { name }),
       // The UK's parts of the UK only on the UK: another site's lawyers take its whole country.
-      body: regionQuestion
+      body: kr ? t("Choose a lawyer who handles this type of case.") : regionQuestion
         ? `“${theCase.title}” is about ${caseAreas} in ${theCase.ukJurisdiction ?? "outside the UK"}. ${name} handles ${handles} in ${lawyer.qualifiedJurisdictions.join(", ") || "other parts of the UK"}. Choose another case, or let us match you with a lawyer who fits.`
         : t("“{title}” is about {areas}. {name} handles {handles}. Choose another case, or let us match you with a lawyer who fits.", { title: theCase.title, areas: caseAreas, name, handles }),
     };
@@ -135,12 +137,12 @@ export function RequestPanel({
 
   return (
     <div id={id} className={cn("flex flex-col gap-4", className)}>
-      <dl className="flex flex-col text-[15px]">
+      {!kr && <dl className="flex flex-col text-[15px]">
         <div className="flex justify-between py-2.5">
           <dt className="text-ink-2">{t("First consultation")}</dt>
           <dd className="font-semibold">{firstConsultationLabel(lawyer)}</dd>
         </div>
-      </dl>
+      </dl>}
 
       {cases.length === 0 ? (
         <div className="flex flex-col gap-2.5">
@@ -161,7 +163,7 @@ export function RequestPanel({
               id={`request-case-${lawyer.id}`}
               value={caseId ?? ""}
               onChange={(e) => setChosen(e.target.value)}
-              className="h-11 rounded-input border border-line-input bg-white px-3.5 text-sm text-ink outline-none focus:border-ink-2"
+              className="h-11 rounded-input border border-line-input bg-surface px-3.5 text-sm text-ink outline-none focus:border-ink-2"
             >
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -182,15 +184,15 @@ export function RequestPanel({
                 <span className="flex size-6 items-center justify-center rounded-full bg-success-bg text-success-ink">
                   <Check size={14} aria-hidden />
                 </span>
-                {sentToThem.requestedOnly ? t("Sent to {name}", { name }) : t("Sent to {name} and other lawyers", { name })}
+                {sentToThem.workflow === "KR_DIRECT" || sentToThem.requestedOnly ? t("Sent to {name}", { name }) : t("Sent to {name} and other lawyers", { name })}
               </div>
               <p className="text-[13px] leading-[1.6] text-ink-2">
-                {sentToThem.requestedOnly && sentToThem.routingExpiresAt
+                {sentToThem.workflow === "KR_DIRECT" ? t("Open your case to check the current consultation request.") : sentToThem.requestedOnly && sentToThem.routingExpiresAt
                   ? t("{name} has until {date} to take it up. If they don’t, it goes to other verified lawyers who match.", { name, date: formatDateTime(sentToThem.routingExpiresAt) })
                   : t("{name} couldn’t take it up in time, so other verified lawyers who match can now send you a quote.", { name })}
               </p>
               <Link
-                href={`/cases/${sentToThem.caseId}`}
+                href={sentToThem.workflow === "KR_DIRECT" ? `/cases/${sentToThem.caseId}?tab=lawyer` : `/cases/${sentToThem.caseId}`}
                 onClick={onLeave}
                 className={cn(buttonClass("dark", "sm"), "self-start text-white no-underline hover:text-white")}
               >
@@ -203,15 +205,15 @@ export function RequestPanel({
               <Button variant="dark" size="xl" className="w-full !text-[14px]" disabled={!canAsk} onClick={() => openForm(true)}>
                 {t("Request {name}", { name })}
               </Button>
-              <Button variant="soft" size="lg" className="w-full" disabled={!availability.canRequest} onClick={() => openForm(false)}>
+              {!kr && <Button variant="soft" size="lg" className="w-full" disabled={!availability.canRequest} onClick={() => openForm(false)}>
                 {t("Let us match me instead")}
-              </Button>
+              </Button>}
             </>
           )}
         </>
       )}
       <p className="text-[12.5px] leading-[1.6] text-ink-2">
-        {t("Only {name} gets this request at first. They’ll check for conflicts and can send you a quote. If they pass, or don’t take it up within 24 hours, it goes to other verified lawyers who match.", { name })}
+        {kr ? t("Only {name} will receive this consultation request.", { name: lawyer.name }) : t("Only {name} gets this request at first. They’ll check for conflicts and can send you a quote. If they pass, or don’t take it up within 24 hours, it goes to other verified lawyers who match.", { name })}
       </p>
     </div>
   );

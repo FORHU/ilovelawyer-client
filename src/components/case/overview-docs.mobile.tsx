@@ -13,6 +13,8 @@ import { FILTERS, SORTS } from "@/lib/documents/filter-sort";
 import { formatBytes } from "@/lib/format";
 import { DocumentCardMobile } from "./document-card.mobile";
 import { UploadingRow } from "./document-row";
+import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import type { DocumentsProps } from "./overview-docs";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
@@ -23,7 +25,7 @@ import { useSite } from "@/components/site/site-provider";
 export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, filter, setFilter, sort, setSort, query, setQuery,
-    add, retry, usedCount, tests, needle, visible, totalBytes, hasAny, registerRow,
+    add, retry, usedCount, tests, needle, visible, totalBytes, hasAny, registerRow, missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
   const [sorting, setSorting] = useState(false);
   const [gmailOpen, setGmailOpen] = useState(false);
@@ -43,6 +45,11 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
               {aiOpen && ` · ${t("the AI reads each one and cites it in your overview")}`}
             </span>
           </div>
+
+          <DocumentSuggestions
+            caseId={c.id}
+            fallback={<EvidenceSuggestionBanner gap={nextGap} message={missingEvidence?.suggestion?.message ?? null} onUpload={uploadForGap} />}
+          />
 
           {leftOver.length > 0 && (
             <div className="flex flex-col gap-3 rounded-card border border-error-line bg-error-bg px-4 py-3">
@@ -80,7 +87,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                     placeholder={t("Search documents")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="h-11 w-full rounded-full border border-line-input bg-white pl-10 pr-3.5 outline-none focus-visible:border-gold"
+                    className="h-11 w-full rounded-full border border-line-input bg-surface pl-10 pr-3.5 outline-none focus-visible:border-gold"
                   />
                 </label>
                 <button
@@ -88,7 +95,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                   onClick={() => setSorting(true)}
                   aria-label={t("Sort: {sort}", { sort: t(SORTS.find((s) => s.key === sort)?.label ?? "") })}
                   data-no-tap
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line-input bg-white text-ink-2 active:bg-chip"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line-input bg-surface text-ink-2 active:bg-chip"
                 >
                   <ArrowUpDown size={18} aria-hidden="true" />
                 </button>
@@ -106,7 +113,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                       data-no-tap
                       className={cn(
                         "min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[14px] font-medium",
-                        on ? "border-ink bg-ink text-white" : "border-line-input bg-white text-ink active:bg-chip",
+                        on ? "border-ink bg-ink text-white" : "border-line-input bg-surface text-ink active:bg-chip",
                       )}
                     >
                       {t(f.label)} <span className="opacity-70">{c.documents.filter(tests[f.key]).length}</span>
@@ -132,7 +139,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                   />
                 ))}
                 {filter === "all" && !needle && uploading.length > 0 && (
-                  <div className="overflow-hidden rounded-card border border-line bg-white">
+                  <div className="overflow-hidden rounded-card border border-line bg-surface">
                     {uploading.map((file, i) => (
                       <UploadingRow key={`${file.name}-${i}`} file={file} />
                     ))}

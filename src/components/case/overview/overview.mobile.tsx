@@ -4,6 +4,8 @@ import { ErrorBox } from "@/components/ui/banner";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { CaseDetails } from "@/components/case/overview/case-details";
 import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
+import { DownloadSummaryButton } from "./download-summary";
+import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
 import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
 import { useOverview } from "./use-overview";
@@ -12,8 +14,8 @@ import { useSite } from "@/components/site/site-provider";
 
 /** The phone's Overview: one column, in the order a client acts on it. Where the case stands, then
  * what is still needed and the dates coming up, then what to double-check; the longer record
- * (summary, timeline, facts, people, goals, questions) follows, then the case details and the
- * way to get a lawyer. */
+ * (summary, timeline, facts, people, goals, questions) follows, then the case details, the
+ * way to get a lawyer and the case summary download. */
 export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: OverviewProps) {
   const { intake, error, running, updatePending, updateError, onUpdate } = useOverview(c);
   const t = useT();
@@ -23,7 +25,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
     return error ? <div className="p-5 text-[15px] text-ink-2">{t("Couldn't load your overview.")}</div> : null;
   }
 
-  const { summary, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
+  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
     intake,
     !!running,
     { onOpenChat, onOpenDocument },
@@ -46,6 +48,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
             {deadlines}
             {doubleCheck}
             {summary}
+            {caseDraft}
             {timeline}
             {facts}
             {people}
@@ -54,6 +57,8 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
             {empties.length > 0 && <NothingYet sections={empties} />}
             <CaseDetails c={c} defaultOpen={!intake.generatedAt && intake.status !== "RUNNING"} />
             <GetLawyerCard caseId={c.id} fullWidth />
+            <InviteOwnLawyerCard caseId={c.id} />
+            <DownloadSummaryButton c={c} size="lg" />
             <p className="text-[12.5px] leading-[1.5] text-ink-2">
               This is what we&apos;ve gathered from you so far, to help a lawyer get up to speed quickly. It isn&apos;t legal advice.
             </p>

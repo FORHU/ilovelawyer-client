@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { DocumentPreviewModal } from "./document-preview-modal";
 import type { CaseDocument, DocumentStatus } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
+import { useSensitiveInfoStatus } from "@/lib/consent/sensitive-info";
 import { msg } from "@/lib/i18n/msg";
 import { tr, type T } from "@/lib/i18n/translate";
 
@@ -34,6 +35,16 @@ export const DOCUMENT_STATUS: Record<DocumentStatus, { text: string; className: 
   FAILED: { text: msg("Couldn't read"), className: "bg-error-bg text-error-ink" },
 };
 
+/** The status to show for a document. One still waiting to be read is held back, not slow, when the
+ * client hasn't agreed to the AI reading sensitive information (#173): it is read once they do. */
+export function useDocumentStatus(d: CaseDocument) {
+  const consent = useSensitiveInfoStatus();
+  if (d.status === "PENDING" && (consent === "withdrawn" || consent === "not_set")) {
+    return { text: msg("Waiting for your agreement"), className: "bg-chip text-ink-2" };
+  }
+  return DOCUMENT_STATUS[d.status];
+}
+
 /** "Used in 2 items", "Not used yet", or `none` while it isn't ready. */
 export function usedLabel(t: T, usedIn: number, ready: boolean, none: string) {
   if (usedIn > 0) return usedIn === 1 ? t("Used in {n} item", { n: 1 }) : t("Used in {n} items", { n: usedIn });
@@ -44,10 +55,10 @@ type Kind = "PDF" | "DOC" | "XLS" | "IMG" | "TXT";
 
 const KIND_STYLE: Record<Kind, string> = {
   PDF: "bg-error-bg text-error-ink",
-  DOC: "bg-[#eef3fb] text-[#1d4f91]",
+  DOC: "bg-info-bg text-info-ink",
   XLS: "bg-success-bg text-success-ink",
   IMG: "bg-success-bg text-success-ink",
-  TXT: "bg-chip text-[#4a4a4a]",
+  TXT: "bg-chip text-ink-soft",
 };
 
 /** What a file is, from its extension, for the badge beside its name. */
@@ -148,7 +159,7 @@ export function DocumentRow({
   }, [confirming]);
 
   const t = useT();
-  const status = DOCUMENT_STATUS[d.status];
+  const status = useDocumentStatus(d);
   const error = remove.error ?? retry.error;
   const used = usedLabel(t, usedIn, d.status === "READY", "—");
 
@@ -162,7 +173,7 @@ export function DocumentRow({
       ref={rowRef}
       className={cn(
         "flex flex-col gap-2.5 border-b border-line px-[18px] py-3 text-sm transition-colors last:border-b-0",
-        selected ? "bg-chip shadow-[inset_3px_0_0_var(--color-gold)]" : "bg-white",
+        selected ? "bg-chip shadow-[inset_3px_0_0_var(--color-gold)]" : "bg-surface",
       )}
     >
       <div className={ROW_GRID}>

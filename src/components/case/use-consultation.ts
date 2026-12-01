@@ -10,10 +10,15 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { useRefreshConsents } from "@/lib/consent/consents";
+import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
+import { tr } from "@/lib/i18n/translate";
 import { useDictation } from "@/lib/voice/use-dictation";
 import { useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useSocketConnected } from "@/lib/socket";
-import type { Case, ChatMessage } from "@/lib/types";
+import { useQuestionsUnderway } from "@/lib/cases/questions";
+import { useSite } from "@/components/site/site-provider";
+import type { Case, ChatMessage, IntakeGap } from "@/lib/types";
 
 export const PROMPTS = [
   "Tell you what happened",
@@ -38,6 +43,10 @@ export function useConsultation(c: Case) {
   const remove = useDeleteMessageMutation(c.id);
   // The reply arrives over the socket, so while it's down the wait is the connection's, not the AI's.
   const connected = useSocketConnected();
+  // Sensitive information is agreed to before anything reaches the AI (#173).
+  const ensureAgreed = useSensitiveInfoGate();
+  const refreshConsents = useRefreshConsents();
+  const asking = useRef(false);
 
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
@@ -63,7 +72,17 @@ export function useConsultation(c: Case) {
   // resets it for the next answer).
   const pendingId = pendingTurnId(messages);
   const canStop = thinking && !!pendingId && !cancel.isPending && !cancel.isSuccess;
-  const missing = intake?.missing.length ?? 0;
+  // #157: the Overview's open gaps, in full (not just the count) — kept here as the list rather
+  // than re-deriving it in each view, and alongside `missing` for the places that only need the
+  // number (the banner text is unchanged).
+  const missingGaps: IntakeGap[] = intake?.missing ?? [];
+  // While the questions are under way, their count is the one shown (questions banner): the AI's
+  // own list of gaps would be a second, different number.
+  const questionsUnderway = useQuestionsUnderway(c.id, useSite().storyIntake === "open");
+  const missing = questionsUnderway ? 0 : missingGaps.length;
+  // #158: the current question's suggested replies, if CW sent any — only meaningful on the
+  // latest AI turn while waiting for an answer, never while a reply is in flight.
+  const suggestions = !thinking ? (latestAnswer?.suggestions ?? []) : [];
   // A just-dropped/pasted file is attached right away but may still be reading; sending before
   // that finishes would just bounce off the API's READY check.
   const attachmentPending = attachedIds.some((id) => documentById.get(id)?.status === "PENDING");
@@ -91,9 +110,26 @@ export function useConsultation(c: Case) {
 
   const removeAttached = (id: string) => setAttachedIds((prev) => prev.filter((x) => x !== id));
 
-  const send = (raw: string) => {
+  // #157: puts a missing-gap's question in the composer to answer it, rather than sending it
+  // straight away — it's a prompt for what to say, not an answer on the client's behalf.
+  const askAbout = (gap: IntakeGap) => {
+    setInput(gap.question);
+    textareaRef.current?.focus();
+  };
+
+  const send = async (raw: string) => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || credits <= 0 || attachmentPending) return;
+    if ((!text && sendableAttachedIds.length === 0) || thinking || credits <= 0 || attachmentPending || asking.current) return;
+    // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
+    // it asks again after a decline too; what was typed stays in the box until they have.
+    asking.current = true;
+    const agreed = await ensureAgreed({ askAgain: true }).finally(() => {
+      asking.current = false;
+    });
+    if (!agreed) {
+      setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use."));
+      return;
+    }
     const documentIds = sendableAttachedIds;
     // Restored in full on error below, including a failed attachment that was still showing as
     // its own chip — not just what was actually sendable.
@@ -118,6 +154,12 @@ export function useConsultation(c: Case) {
         onError: (err) => {
           setInput(text);
           setAttachedIds(allAttachedIds);
+          if (isSensitiveInfoConsentError(err)) {
+            // The API says it hasn't been agreed to: read the answer again, so the next send asks.
+            void refreshConsents();
+            setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
+            return;
+          }
           setNotice(err instanceof Error ? err.message : "Couldn't send that. Try again.");
         },
       },
@@ -147,9 +189,12 @@ export function useConsultation(c: Case) {
 
   const canDelete = (m: ChatMessage) => canDeleteMessage(m, thinking);
 
-  const attach = (files: File[]) => {
+  const attach = async (files: File[]) => {
     if (!files.length) return;
     setNotice("");
+    // Asked once, before the first file would reach the AI. Without agreeing the file is still added;
+    // it waits, unread, until they do.
+    await ensureAgreed();
     upload.mutate(files, {
       onSuccess: ({ added, failed }) => {
         const parts: string[] = [];
@@ -199,9 +244,9 @@ export function useConsultation(c: Case) {
   return {
     credits, openRequest, loadError, sendMessage, upload, connected,
     input, setInput, notice, attachedIds, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, out, lastFailed, latestAnswer, missing,
+    messages, documentById, thinking, out, lastFailed, latestAnswer, missing, missingGaps, suggestions,
     attachmentPending, failedAttachedIds, sendableAttachedIds,
-    removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste,
+    removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop,
     confirmingId, setConfirmingId, removeMessage, deleting: remove.isPending, canDelete,
   };

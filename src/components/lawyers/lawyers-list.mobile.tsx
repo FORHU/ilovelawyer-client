@@ -11,13 +11,13 @@ import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
 import { useLawyerRequestForm } from "@/lib/lawyer-requests/api";
 import { LANGUAGE_FILTERS, LAWYER_SORTS, consultationScale, gbp, type LawyerSort } from "@/lib/lawyers/marketplace";
-import { UK_JURISDICTIONS, type UkJurisdiction } from "@/lib/types";
+import { UK_JURISDICTIONS, areaName as nameOfArea, type UkJurisdiction } from "@/lib/types";
 import { LawyerCardMobile } from "./lawyer-card.mobile";
 import type { LawyersList } from "./use-lawyers-list";
 
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
-const field = "h-11 rounded-full border border-line-input bg-white px-4 text-[14px] text-ink outline-none focus:border-ink-2";
+const field = "h-11 rounded-full border border-line-input bg-surface px-4 text-[14px] text-ink outline-none focus:border-ink-2";
 
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,7 +35,8 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
   const { activeCase, filters, set, clear, toggleLanguage, areas, areaName } = v;
   const [filtering, setFiltering] = useState(false);
   // The parts of the UK and the UK's languages are the UK site's filters.
-  const { regionQuestion: ukSite } = useSite();
+  const { regionQuestion: ukSite, paysLawyerDirectly, code } = useSite();
+  const kr = code === "KR";
   const scale = consultationScale();
 
   // What is narrowing the list, each with the one tap that removes it.
@@ -50,10 +51,10 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
     <PullToRefresh>
       <div className="px-4 pb-2 pt-4">
         <h1 className="font-display text-[28px] leading-tight">{t("Find a lawyer")}</h1>
-        <p className="mt-1 text-[14px] leading-[1.5] text-ink-2">{ukSite ? t("Verified solicitors. Every fee is set by the lawyer and shown before you ask.") : t("Verified lawyers. Every fee is set by the lawyer and shown before you ask.")}</p>
+        <p className="mt-1 text-[14px] leading-[1.5] text-ink-2">{kr ? t("Browse verified lawyers and choose who receives your request.") : ukSite ? t("Verified solicitors. Every fee is set by the lawyer and shown before you ask.") : t("Verified lawyers. Every fee is set by the lawyer and shown before you ask.")}</p>
       </div>
 
-      <div className="sticky top-0 z-10 flex flex-col gap-2.5 border-b border-line bg-white px-4 pb-3 pt-2">
+      <div className="sticky top-0 z-10 flex flex-col gap-2.5 border-b border-line bg-surface px-4 pb-3 pt-2">
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden="true" />
           <input
@@ -72,7 +73,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
             onClick={() => setFiltering(true)}
             aria-haspopup="dialog"
             data-no-tap
-            className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line-input bg-white px-4 text-[14px] font-medium text-ink active:bg-chip"
+            className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line-input bg-surface px-4 text-[14px] font-medium text-ink active:bg-chip"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
             {t("Filters")}
@@ -86,7 +87,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
           <label className="min-w-0 flex-1">
             <span className="sr-only">{t("Sort")}</span>
             <select value={v.sort} onChange={(e) => v.setSort(e.target.value as LawyerSort)} className={cn(field, "w-full truncate")}>
-              {LAWYER_SORTS.map((s) => (
+              {LAWYER_SORTS.filter((s) => !kr || s.value !== "price").map((s) => (
                 <option key={s.value} value={s.value}>
                   {t(s.label)}
                 </option>
@@ -165,7 +166,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
             )}
 
             {/* Matching is the alternative to picking, so it sits after the list, not in front of it. */}
-            <section className="mt-2 flex flex-col gap-3 rounded-modal bg-navy-900 p-5 text-white">
+            {!kr && <section className="mt-2 flex flex-col gap-3 rounded-modal bg-navy-900 p-5 text-white">
               <h2 className="text-[16px] font-semibold">{t("Not sure? Let us match you")}</h2>
               <p className="text-[13.5px] leading-[1.55] text-white/80">
                 {t("We send an anonymised summary to every matching lawyer. The first to review it sends you a quote.")}
@@ -191,7 +192,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
                     disabled={!v.availability.canRequest}
                     onClick={() => useLawyerRequestForm.getState().openFor(activeCase.id)}
                     data-no-tap
-                    className="h-12 rounded-full bg-white px-5 text-[14px] font-medium text-ink disabled:opacity-50"
+                    className="h-12 rounded-full bg-surface px-5 text-[14px] font-medium text-ink disabled:opacity-50"
                   >
                     {t("Match me")}
                   </button>
@@ -202,11 +203,13 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
                   {t("Start a case to get matched")}
                 </Link>
               )}
-            </section>
+            </section>}
 
-            <p className="text-[12px] leading-[1.6] text-ink-2">
-              {t("Fees are set by each lawyer and paid to them; your actual price is in the quote they send. Lawyers pay ilovelawyer a fee for each introduction. Ratings come from clients whose engagement has ended.")}
-            </p>
+            {!kr && <p className="text-[12px] leading-[1.6] text-ink-2">
+              {(paysLawyerDirectly
+                ? t("Fees are set by each lawyer and you pay them directly; your actual price is in the quote they send. ilovelawyer doesn't take a fee. Ratings come from clients whose engagement has ended.")
+                : t("Fees are set by each lawyer and paid to them; your actual price is in the quote they send. Lawyers pay ilovelawyer a fee for each introduction. Ratings come from clients whose engagement has ended."))}
+            </p>}
           </>
         )}
       </div>
@@ -220,7 +223,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
               </Chip>
               {areas.map((a) => (
                 <Chip key={a.code} selected={filters.area === a.code} onClick={() => set({ area: a.code })} className="min-h-11">
-                  {a.name}
+                  {nameOfArea(a.name)}
                 </Chip>
               ))}
             </div>
@@ -239,7 +242,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
               </div>
             </FilterGroup>
           )}
-          <FilterGroup title={t("First consultation up to")}>
+          {!kr && <FilterGroup title={t("First consultation up to")}>
             <input
               type="range"
               min={0}
@@ -251,7 +254,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
               className="h-11 w-full accent-gold"
             />
             <span className="text-[14px] text-ink-2">{filters.maxConsultation >= scale.max ? t("Any fee") : gbp(filters.maxConsultation)}</span>
-          </FilterGroup>
+          </FilterGroup>}
           {ukSite && (
             <FilterGroup title={t("Speaks")}>
               <div className="flex flex-wrap gap-2">
@@ -265,7 +268,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
           )}
         </div>
         {/* Filters apply as they are chosen, so this just closes the sheet on the result. */}
-        <div className="sticky bottom-0 mt-3 flex gap-2 border-t border-line bg-white px-3 pb-1 pt-3">
+        <div className="sticky bottom-0 mt-3 flex gap-2 border-t border-line bg-surface px-3 pb-1 pt-3">
           <Button variant="soft" size="lg" className="flex-1" onClick={clear}>
             {t("Clear all")}
           </Button>

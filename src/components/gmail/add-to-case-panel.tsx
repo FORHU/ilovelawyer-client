@@ -51,7 +51,8 @@ function Option({
  * Pictures shown inside the email (logos, signatures) aren't offered; attachments of a type a
  * case can't take are shown but can't be ticked. Mount with a `key` per message.
  */
-export function AddToCasePanel({ caseId, message }: { caseId: string; message: GmailMessage }) {
+/** `suggestionId`: opened from an evidence suggestion ("Messages from your manager"), which the email then fills. */
+export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: string; message: GmailMessage; suggestionId?: string }) {
   const { data: limits } = useLimitsQuery();
   const supported = new Set(offeredExtensions(limits));
   const files = message.attachments.filter((a) => !a.inline);
@@ -74,12 +75,12 @@ export function AddToCasePanel({ caseId, message }: { caseId: string; message: G
       return next;
     });
 
-  const add = () => importMutation.mutate({ messageId: message.id, includeEmail, attachmentPartIds: chosen.map((a) => a.partId) });
+  const add = () => importMutation.mutate({ messageId: message.id, includeEmail, attachmentPartIds: chosen.map((a) => a.partId), missingEvidenceId: suggestionId });
 
   if (importMutation.isSuccess) {
     const added = importMutation.data.documents;
     return (
-      <section className="flex flex-col gap-2 rounded-card border border-line bg-white px-4 py-3.5">
+      <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3.5">
         <p className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
           <CheckCircle2 size={16} aria-hidden className="shrink-0 text-success" />
           {added.length === 1 ? t("Added {n} document to this case", { n: 1 }) : t("Added {n} documents to this case", { n: added.length })}
@@ -102,7 +103,7 @@ export function AddToCasePanel({ caseId, message }: { caseId: string; message: G
         <h4 className="text-[13px] font-semibold text-ink">{t("Add to this case")}</h4>
         <p className="text-[12px] leading-[1.5] text-ink-2">{t("Only what you tick is copied into the case, each as its own document.")}</p>
       </div>
-      <div className="flex flex-col divide-y divide-line rounded-card border border-line bg-white">
+      <div className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
         <Option
           checked={includeEmail}
           onChange={setIncludeEmail}
