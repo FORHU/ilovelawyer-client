@@ -1,3 +1,4 @@
+import { msg } from "@/lib/i18n/msg";
 import { ApiError } from "@/lib/api/fetch";
 import type { SupportBlockingRequest, SupportDeletionCheck } from "./types";
 
@@ -7,12 +8,7 @@ import type { SupportBlockingRequest, SupportDeletionCheck } from "./types";
  * renamed it, the chat says it can't carry on and offers a person. */
 export const DELETE_ACCOUNT_FLOW_ID = "delete-account";
 
-/** Shown when the content has no safety copy of its own for the action. */
-export const FALLBACK_SAFETY_COPY = [
-  "Your account will be deleted in 30 days. Signing in again before then cancels the deletion.",
-  "Any unused Chat Credits are lost and are not refunded.",
-  "If you have an open lawyer request, you need to withdraw it or end it first.",
-];
+export const ACCOUNT_CLOSURE_NOTICE = msg("Your account is scheduled for deletion after 30 days. Signing in before then cancels the request. Financial records may be retained separately.");
 
 /** What the client sees next once the check is back: the open requests, or (for a password account)
  * the password, or (for a Google account) just the final confirmation. */
