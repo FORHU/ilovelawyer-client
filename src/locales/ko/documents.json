@@ -1,4 +1,5 @@
 {
+  "Remove resident registration numbers before uploading. We mask them in extracted text and AI chat, but your original file is stored as uploaded.": "업로드 전에 주민등록번호를 지워 주세요. 추출한 텍스트와 AI 채팅에서는 번호를 가리지만 원본 파일은 업로드한 그대로 저장됩니다.",
   "1 file didn't upload when your case was created: {names}.": "사건을 만들 때 파일 1개가 업로드되지 않았습니다: {names}.",
   "All": "전체",
   "Cited in your overview": "개요에서 인용됨",

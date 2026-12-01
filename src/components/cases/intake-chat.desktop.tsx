@@ -6,6 +6,7 @@ import { PromptChip } from "@/components/ui/chip";
 import { ErrorBox } from "@/components/ui/banner";
 import { DropOverlay } from "@/components/ui/drop-overlay";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { inputClass, WizardLabel } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import type { IntakeMessage } from "@/lib/cases/use-intake-chat";
@@ -69,6 +70,7 @@ export function IntakeChatDesktop({ creating, error, onCreate, onEditDetails, ha
 
   const composer = (
     <>
+          {canAttach && <ResidentNumberWarning />}
           {rejected.length > 0 && (
             <div role="alert" className="mb-2 text-[13px] text-error">
               {rejected.join(" ")}

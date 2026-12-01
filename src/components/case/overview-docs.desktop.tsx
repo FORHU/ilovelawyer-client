@@ -5,6 +5,7 @@ import { Eye, Lock, Mail, RotateCw, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropOverlay } from "@/components/ui/drop-overlay";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { describeLimits } from "@/lib/cases/limits";
 import { cn } from "@/lib/cn";
@@ -41,6 +42,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
       {dragging && <DropOverlay label={t("Drop to upload")} />}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[18px] px-4 pb-14 pt-7 md:px-10">
+        <ResidentNumberWarning />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-[26px] font-normal tracking-[-0.02em]">{t("Documents")}</h2>

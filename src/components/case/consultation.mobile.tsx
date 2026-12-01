@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { AiMark } from "@/components/ui/misc";
 import { PromptChip } from "@/components/ui/chip";
 import { TypingDots } from "@/components/ui/typing-dots";
@@ -152,6 +153,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
       )}
 
       <ChatBar>
+        <ResidentNumberWarning />
         {/* Starters sit right above the composer, small, in a row that scrolls sideways. */}
         {messages.length === 0 && !thinking && (
           <div role="group" aria-label="Ways to start" className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
