@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useCaseAreasQuery } from "@/lib/cases/case-areas";
 import { useSite } from "@/components/site/site-provider";
+import { useT } from "@/components/site/language-provider";
+import { msg } from "@/lib/i18n/msg";
 import type { DraftChat } from "@/lib/cases/drafts";
 import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { type IntakeDraft, useIntakeChat } from "@/lib/cases/use-intake-chat";
-import { useDictation } from "@/lib/voice/use-dictation";
+import { appendSpoken } from "@/lib/voice/live-dictation";
+import { useLiveDictation } from "@/lib/voice/use-live-dictation";
 import type { CaseRegion } from "@/lib/types";
 import { UK_JURISDICTIONS } from "@/lib/types";
 import { useFileDrop } from "@/lib/use-file-drop";
@@ -17,7 +20,7 @@ export type IntakeChatProps = {
   creating: boolean;
   error: string;
   /** The client's very first message — goes straight to the real case, no scripted Q&A first.
-   * Also what a spoken first message becomes once transcribed — there's no separate voice path. */
+   * A spoken one lands in the composer first and is sent like a typed one — no separate voice path. */
   onFirstMessage: (text: string, files: File[]) => void;
   onCreate: (draft: IntakeDraft, files: File[]) => void;
   onEditDetails: (draft: IntakeDraft, files: File[]) => void;
@@ -37,19 +40,20 @@ export type IntakeViewProps = IntakeChatProps & { controller: IntakeController }
 
 export const REGIONS: { value: CaseRegion; label: string }[] = [
   ...UK_JURISDICTIONS.map((j) => ({ value: j, label: j })),
-  { value: "OUTSIDE_UK", label: "Outside the UK" },
+  { value: "OUTSIDE_UK", label: msg("Outside the UK") },
 ];
 
-export const STARTERS = ["I lost my job", "A problem with my landlord", "Someone owes me money"];
+/** Translation keys: shown, and sent as the first message, through t() in the client's language. */
+export const STARTERS = [msg("I lost my job"), msg("A problem with my landlord"), msg("Someone owes me money")];
 
 const PLACEHOLDER = {
-  start: "Tell me what's going on…",
-  want: "Type your answer…",
-  where: "Type a town or city…",
-  others: "Type a name or company…",
-  more: "Add anything else…",
-  check: "Add anything else…",
-  choice: "Choose an option above",
+  start: msg("Tell me what's going on…"),
+  want: msg("Type your answer…"),
+  where: msg("Type a town or city…"),
+  others: msg("Type a name or company…"),
+  more: msg("Add anything else…"),
+  check: msg("Add anything else…"),
+  choice: msg("Choose an option above"),
 } as const;
 
 /** Everything the case-creation chat does, shared by its desktop and mobile views: the
@@ -59,6 +63,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   const areasQuery = useCaseAreasQuery();
   const areas = areasQuery.data ?? [];
   const { regionQuestion } = useSite();
+  const t = useT();
   const chat = useIntakeChat({ areas, initial: initial?.chat, initialFiles: initial?.files, regionQuestion });
   const { messages, step, typing, files, draft, askedSteps } = chat;
   const { data: limits } = useLimitsQuery();
@@ -77,10 +82,25 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   useEffect(() => {
     if (!typing) onChange?.({ chat: { messages, step, draft, asked: askedSteps(), text }, files });
   }, [messages, step, draft, text, files, typing, askedSteps, onChange]);
-  // The mic (shown only on the empty, pre-first-message screen) records, transcribes, and sends
-  // straight away — a spoken first message goes to onFirstMessage exactly like a typed one, never
-  // into `chat`'s own scripted Q&A.
-  const recorder = useDictation({ onText: (text) => submitFirst(text) });
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The mic (shown only on the empty, pre-first-message screen) streams what the client says and
+  // shows the words as they come. Once stopped, the words go into the composer after anything
+  // already typed, to read over and edit; sending is still the client's tap, and then a spoken
+  // first message goes to onFirstMessage exactly like a typed one.
+  const [spokenAt, setSpokenAt] = useState(0);
+  const recorder = useLiveDictation({
+    onText: (spoken) => {
+      setText((typed) => appendSpoken(typed, spoken));
+      setSpokenAt((n) => n + 1);
+    },
+  });
+  // Back in the composer after speaking, with the cursor after the words, ready to edit or send.
+  useEffect(() => {
+    const el = box.current;
+    if (!spokenAt || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [spokenAt]);
   const [rejected, setRejected] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -147,7 +167,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   const { dragging, dragProps } = useFileDrop(addFiles, !canAttach);
 
   const choiceStep = step === "region" || step === "side";
-  const placeholder = choiceStep ? PLACEHOLDER.choice : PLACEHOLDER[step];
+  const placeholder = t(choiceStep ? PLACEHOLDER.choice : PLACEHOLDER[step]);
   const areaNames = draft.areas
     .map((c) => areas.find((a) => a.code === c)?.name)
     .filter(Boolean)
@@ -157,7 +177,6 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   const regionMissing = regionQuestion && !draft.region;
 
   // Grows with what's typed, up to a cap, like the composers people already know.
-  const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;

@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/fetch";
+import { apiFetch, apiFetchBlob } from "@/lib/api/fetch";
 import type { ClientBudget } from "@/lib/cases/budget";
 import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
 
@@ -77,12 +77,53 @@ export function getIntake(caseId: string) {
   return apiFetch<CaseIntake>(`/api/client/cases/${caseId}/intake`);
 }
 
+/** What POST /cases/story answers: the new case, the story's message, and the intake, RUNNING while
+ * the AI reads the story (poll getIntake until it isn't). */
+export interface StoryStarted {
+  case: Case;
+  messageId: string;
+  intake: CaseIntake;
+}
+
+/** The story-first way in: makes a case from what the client told us and starts reading it. No
+ * chat credit is spent. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
+export function startStory(text: string) {
+  return post<StoryStarted>("/api/client/cases/story", { text });
+}
+
+/** One fact picked out of the story ("Date" "Mar 3, 2026"), shown as a chip while it's read. */
+export interface StoryFact {
+  label: string;
+  value: string;
+}
+
+/** The story's key facts, for the screen while the full reading runs: one small AI call, nothing
+ * stored. An empty list when the AI couldn't pick any out. */
+export function getStoryFacts(caseId: string) {
+  return post<{ facts: StoryFact[] }>(`/api/client/cases/${caseId}/story/facts`, {});
+}
+
+/** "Something's not right": the client's fix, read together with the story. 409 INTAKE_RUNNING while
+ * the story is still being read. */
+export function correctStory(caseId: string, text: string) {
+  return post<{ messageId: string; intake: CaseIntake }>(`/api/client/cases/${caseId}/story`, { text });
+}
+
 /** Update the intake by hand. Two quick requests start one job: the response is always the
  * current state, running or not. The intake also refreshes on its own — after a chat reply,
  * a document finishing, or an edit to the case details — so this is only for "I just told it
  * something and want the overview caught up right now". */
 export function refreshIntake(caseId: string) {
   return post<CaseIntake>(`/api/client/cases/${caseId}/intake/refresh`, {});
+}
+
+/** The case summary PDF, or (format: "zip") that same PDF plus every file the client uploaded to the
+ * case ("Download case files"): built by the API from the stored intake — never an AI refresh, never
+ * a credit. The response is the file itself (nothing is stored), its labels in `lang`; the filename
+ * comes from Content-Disposition. An empty intake is 409 INTAKE_EMPTY, one still being prepared 409
+ * INTAKE_RUNNING. */
+export function exportCaseSummary(caseId: string, lang: "en" | "ko", format: "pdf" | "zip" = "pdf") {
+  return apiFetchBlob(`/api/client/cases/${caseId}/export?format=${format}&lang=${lang}`);
 }
 
 /** The answer is written in the background; listMessages shows it when it's done. `documentIds`
@@ -128,7 +169,9 @@ function contentTypeOf(file: File) {
 
 /** Uploads one file to the case: the API signs an S3 URL, the browser PUTs the file straight to
  * S3, then the API records it on the case and starts reading it. */
-export async function uploadDocument(caseId: string, file: File): Promise<CaseDocument> {
+/** `missingEvidenceId` set only when this upload is the client's direct answer to a suggested
+ * evidence gap (#159's "fill this gap" action) — an explicit link, never an AI guess. */
+export async function uploadDocument(caseId: string, file: File, missingEvidenceId?: string): Promise<CaseDocument> {
   const contentType = contentTypeOf(file);
   const { uploadUrl, key } = await post<{ uploadUrl: string; key: string }>(`/api/client/cases/${caseId}/documents/presign`, {
     filename: file.name,
@@ -142,5 +185,5 @@ export async function uploadDocument(caseId: string, file: File): Promise<CaseDo
   });
   if (put && !put.ok) console.error(`Upload of ${file.name} to S3 failed with ${put.status}`);
   if (!put?.ok) throw new Error(`Couldn't upload ${file.name}. Try again.`);
-  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size });
+  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size, missingEvidenceId });
 }

@@ -120,7 +120,7 @@ function SearchView({
             placeholder={t("Name, email address or words, e.g. landlord deposit")}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            className="h-[42px] w-full rounded-full border border-line-input bg-white pl-[38px] pr-3.5 text-[14px] outline-none focus-visible:border-gold"
+            className="h-[42px] w-full rounded-full border border-line-input bg-surface pl-[38px] pr-3.5 text-[14px] outline-none focus-visible:border-gold"
           />
         </label>
         <Button type="submit" variant="dark" className="!h-[42px] !px-5">
@@ -150,7 +150,7 @@ function SearchView({
       ) : rows.length === 0 && !search.error ? (
         <p className="py-6 text-center text-[13px] text-ink-2">{t("No emails match. Try fewer words or turn off a filter.")}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-white">
+        <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
           {rows.map((row) => (
             <MessageRow key={row.id} row={row} onOpen={onOpen} />
           ))}
@@ -212,13 +212,13 @@ function AttachmentRow({ messageId, attachment }: { messageId: string; attachmen
   );
 }
 
-function MessageDetails({ caseId, message }: { caseId: string; message: GmailMessage }) {
+function MessageDetails({ caseId, message, suggestionId }: { caseId: string; message: GmailMessage; suggestionId?: string }) {
   const files = [...message.attachments].sort((a, b) => Number(a.inline) - Number(b.inline));
   const t = useT();
   return (
     <div className="flex flex-col gap-4">
       <h3 className="font-display text-[22px] leading-[1.25] tracking-[-0.01em] text-ink">{message.subject || t("(no subject)")}</h3>
-      <dl className="flex flex-col gap-1 rounded-card border border-line bg-white px-4 py-3">
+      <dl className="flex flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3">
         <HeaderRow label={msg("From")} value={message.from} />
         <HeaderRow label={msg("To")} value={message.to} />
         {message.cc && <HeaderRow label={msg("Cc")} value={message.cc} />}
@@ -231,19 +231,19 @@ function MessageDetails({ caseId, message }: { caseId: string; message: GmailMes
           <h4 className="text-[13px] font-semibold text-ink">
             {files.length === 1 ? t("{n} attachment", { n: 1 }) : t("{n} attachments", { n: files.length })}
           </h4>
-          <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-white">
+          <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
             {files.map((a) => (
               <AttachmentRow key={a.partId} messageId={message.id} attachment={a} />
             ))}
           </ul>
         </section>
       )}
-      <AddToCasePanel caseId={caseId} message={message} />
+      <AddToCasePanel caseId={caseId} message={message} suggestionId={suggestionId} />
     </div>
   );
 }
 
-function MessageView({ caseId, id, onBack }: { caseId: string; id: string; onBack: () => void }) {
+function MessageView({ caseId, id, onBack, suggestionId }: { caseId: string; id: string; onBack: () => void; suggestionId?: string }) {
   const { data, error, isPending } = useGmailMessage(id);
   const t = useT();
   return (
@@ -258,7 +258,7 @@ function MessageView({ caseId, id, onBack }: { caseId: string; id: string; onBac
         <p className="py-6 text-center text-[13px] text-ink-2">{t("Opening email…")}</p>
       ) : (
         // Keyed by email so "Show images", the ticks and "Added" never carry over to the next one.
-        <MessageDetails key={data.id} caseId={caseId} message={data} />
+        <MessageDetails key={data.id} caseId={caseId} message={data} suggestionId={suggestionId} />
       )}
     </div>
   );
@@ -270,7 +270,8 @@ function MessageView({ caseId, id, onBack }: { caseId: string; id: string; onBac
  * email (as a PDF) and chosen attachments to the case (#986/#987). A centred panel on web, a
  * bottom sheet on a phone (Modal).
  */
-export function GmailImportModal({ caseId, open, onClose }: { caseId: string; open: boolean; onClose: () => void }) {
+/** `suggestionId`: opened from an evidence suggestion, which the email added then fills. */
+export function GmailImportModal({ caseId, open, onClose, suggestionId }: { caseId: string; open: boolean; onClose: () => void; suggestionId?: string }) {
   const connected = useSession((s) => !!s.user?.gmailConnected);
   const gmailEmail = useSession((s) => s.user?.gmailEmail);
   const consented = useEmailImportConsent();
@@ -320,7 +321,7 @@ export function GmailImportModal({ caseId, open, onClose }: { caseId: string; op
       ) : !consented ? (
         <ConsentGate />
       ) : openId ? (
-        <MessageView caseId={caseId} id={openId} onBack={() => setOpenId(null)} />
+        <MessageView caseId={caseId} id={openId} onBack={() => setOpenId(null)} suggestionId={suggestionId} />
       ) : showSuggestions ? (
         <SuggestionsView suggest={suggest} onBack={() => setShowSuggestions(false)} onOpen={setOpenId} />
       ) : (

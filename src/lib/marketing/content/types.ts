@@ -165,7 +165,14 @@ export interface TrustCard {
   body: string;
 }
 
+export interface ConsultationChecklistCopy {
+  link: string;
+  heading: string;
+  items: { title: string; body: string }[];
+}
+
 export interface LandingContent {
+  checklist: ConsultationChecklistCopy;
   /** The <html lang>. */
   htmlLang: string;
   meta: { title: string; description: string; ogLocale: string; siteName: string };
@@ -179,7 +186,7 @@ export interface LandingContent {
     searchFocusPlaceholder: string;
     submitLabel: string;
     noMatch: string;
-    tagline: string;
+    consultationHeading: string;
     cta: string;
     disclaimer: string;
     play: string;

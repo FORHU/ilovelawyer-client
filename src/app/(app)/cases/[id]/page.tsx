@@ -7,6 +7,8 @@ import { Consultation } from "@/components/case/consultation";
 import { LawyerTab } from "@/components/case/lawyer-tab";
 import { Documents } from "@/components/case/overview-docs";
 import { Overview } from "@/components/case/overview/overview";
+import { QuestionsBanner } from "@/components/questions/questions-banner";
+import { EvidenceBanner } from "@/components/evidence/evidence-banner";
 import { Tabs, type TabDef } from "@/components/case/tabs";
 import { ApiError } from "@/lib/api/fetch";
 import { firstName } from "@/lib/format";
@@ -64,12 +66,14 @@ function Case() {
     { id: "chat", label: t("Interview") },
     { id: "overview", label: t("Overview") },
     { id: "docs", label: t("Documents"), count: c.documents.length },
-    ...(request ? [{ id: "lawyer", label: t("Lawyer"), status: lawyerTabStatus(request.status, firstName(request.lawyer?.name)) }] : []),
+    ...(request ? [{ id: "lawyer", label: t("Lawyer"), status: lawyerTabStatus(request.status, firstName(request.lawyer?.name), request.workflow) }] : []),
   ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <CaseHeader c={c} />
+      <QuestionsBanner caseId={c.id} />
+      <EvidenceBanner caseId={c.id} />
       <Tabs tabs={tabs} active={active} onChange={setTab} />
       {active === "chat" && <Consultation c={c} />}
       {active === "overview" && (

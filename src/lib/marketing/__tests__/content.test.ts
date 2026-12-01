@@ -3,15 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { landingContentFor, type LandingContent } from "../content";
 import { KR_CONTENT } from "../content/kr";
+import { KR_EN_CONTENT } from "../content/kr-en";
 import { UK_CONTENT } from "../content/uk";
-import { copyParts, FAQS, TRUST_CARDS } from "../copy";
+import { COMPANY, copyParts, FAQS, PRIVACY_SECTIONS, SUPPORT_EMAIL, TRUST_CARDS } from "../copy";
 import { HOW_HEADING_TIMES, TERMINAL_CAPTION_COUNT } from "../how-timeline";
 import { heroImageSrc, matchProblem } from "../problems";
+import { siteLandingCopy } from "../site-landing";
 
 const publicFile = (src: string) => path.join(process.cwd(), "public", src);
 const sites: [string, LandingContent][] = [
   ["UK", UK_CONTENT],
   ["KR", KR_CONTENT],
+  ["KR in English", KR_EN_CONTENT],
 ];
 
 describe("landingContentFor", () => {
@@ -19,6 +22,14 @@ describe("landingContentFor", () => {
     expect(landingContentFor("KR")).toBe(KR_CONTENT);
     expect(landingContentFor("UK")).toBe(UK_CONTENT);
     expect(landingContentFor("PH")).toBe(UK_CONTENT);
+  });
+
+  it("gives the Korean site Korean, or English when the visitor switched, and every other site English", () => {
+    expect(landingContentFor("KR", "ko")).toBe(KR_CONTENT);
+    expect(landingContentFor("KR", "en")).toBe(KR_EN_CONTENT);
+    expect(landingContentFor("KR")).toBe(KR_CONTENT);
+    expect(landingContentFor("UK", "ko")).toBe(UK_CONTENT);
+    expect(landingContentFor("UK", "en")).toBe(UK_CONTENT);
   });
 
   it("keeps the UK page's trust cards and questions exactly as the legal wording has them", () => {
@@ -69,6 +80,29 @@ describe.each(sites)("the %s page's shape", (_site, content) => {
   });
 });
 
+describe("consultation preparation on the client sites", () => {
+  const ph = siteLandingCopy("PH", "en")!;
+  const cases = [
+    [ph.seo, ph.checklist, "Philippines", "June 3", "receipt", "fees"],
+    [UK_CONTENT.meta, UK_CONTENT.checklist, "solicitor", "6 May", "tenancy agreement", "cost"],
+    [KR_CONTENT.meta, KR_CONTENT.checklist, "변호사", "5월 6일", "임대차계약서", "비용"],
+    [KR_EN_CONTENT.meta, KR_EN_CONTENT.checklist, "Korea", "6 May", "lease", "cost"],
+  ] as const;
+
+  it.each(cases)("uses the market's wording and illustrates dates, documents and questions", (meta, checklist, market, date, document, fee) => {
+    expect(`${meta.title} ${meta.description}`).toContain(market);
+    expect(checklist.items).toHaveLength(3);
+    expect(checklist.items[0].body).toContain(date);
+    expect(checklist.items[1].body).toContain(document);
+    expect(checklist.items[2].body).toContain(fee);
+  });
+
+  it("keeps lawyer access coming soon in the Philippine search description and feature list", () => {
+    expect(ph.seo.description).toMatch(/lawyer access.*coming soon/i);
+    expect(ph.features.find((feature) => /lawyers/i.test(feature.title))?.soon).toBe(true);
+  });
+});
+
 describe("the Korean page", () => {
   const labelFor = (q: string) => KR_CONTENT.problems[matchProblem(q, KR_CONTENT.problems)]?.label;
 
@@ -114,10 +148,14 @@ describe("the Korean page", () => {
     expect(KR_CONTENT.mock.quotes.directFee).toBeTruthy();
   });
 
-  it("leaves its open decisions as placeholders that show as chips", () => {
-    const placeholders = copyParts(KR_CONTENT.trust.cards[0].body).filter((p) => p.kind === "placeholder");
-    expect(placeholders.length).toBeGreaterThan(0);
-    expect(copyParts(KR_CONTENT.footer.legalNote ?? "").some((p) => p.kind === "placeholder")).toBe(true);
+  it("names no platform fee, introduction fee or UK amount anywhere on the page, in Korean or English (client #161)", () => {
+    const everything = JSON.stringify([KR_CONTENT, KR_EN_CONTENT]);
+    for (const claim of ["15%", "15 %", "£", "플랫폼 수수료", "소개 수수료", "소개비"]) expect(everything, claim).not.toContain(claim);
+    expect(everything).not.toMatch(/platform fee|introduction fee|referral fee/i);
+  });
+
+  it("still shows a [bracketed] decision as a chip, should one be added before launch", () => {
+    expect(copyParts("문장 [확정 후 기재] 문장").some((p) => p.kind === "placeholder")).toBe(true);
   });
 
   it("links the Korean names of the policies", () => {
@@ -128,5 +166,141 @@ describe("the Korean page", () => {
   it("dates its sample papers the way the design does", () => {
     expect(KR_CONTENT.paper.date(0)).toBe("2026년 10월 1일");
     expect(UK_CONTENT.paper.date(0)).toBe("0 October 2026");
+  });
+});
+
+describe("the KR page's launch-blocking wording", () => {
+  const all = JSON.stringify(KR_CONTENT);
+
+  it("has no quote or matching language (Attorney-at-Law Act Art. 34)", () => {
+    expect(all).not.toContain("견적");
+  });
+
+  it("doesn't call the summary anonymous, or say a lawyer is waiting (#180)", () => {
+    // The facts can identify the client, and no lawyer is ready until one accepts.
+    expect(all).not.toContain("익명");
+    expect(all).not.toContain("변호사는 준비");
+  });
+
+  it("has no placeholders left to go live", () => {
+    expect(all).not.toContain("확정 후 기재");
+    for (const chip of ["[상호]", "[번호]", "[주소]", "[이름]"]) expect(all).not.toContain(chip);
+  });
+});
+
+describe("the KR footer's operator details (confirmed 20–23 Nov 2026)", () => {
+  const note = KR_CONTENT.footer.legalNote ?? "";
+
+  it("names FORHU Inc. with its registration, representative and address", () => {
+    for (const fact of ["FORHU Inc.", "File No. 10371682", "Jungkwan Shin", "30 Wall Street, 8th Floor, New York, NY 10005, USA"]) {
+      expect(note).toContain(fact);
+    }
+  });
+
+  it("shows the Korean business registration number (#179)", () => {
+    expect(note).toContain("사업자등록번호: 18-4-62010-476646");
+  });
+
+  it("gives the customer contact, and not the UK site's old address", () => {
+    expect(KR_CONTENT.footer.supportEmail).toBe("ilovelawyer@forhu.ai");
+    expect(note).toContain("ilovelawyer@forhu.ai");
+    expect(JSON.stringify(KR_CONTENT)).not.toContain("forhu.com");
+  });
+});
+
+describe("the operator's details on every site (confirmed 20–23 Nov 2026)", () => {
+  const facts = ["FORHU Inc.", "10371682", "Jungkwan Shin", "30 Wall Street, 8th Floor, New York, NY 10005, USA", "ilovelawyer@forhu.ai"];
+
+  it("uses one customer contact, and not the old help address", () => {
+    expect(SUPPORT_EMAIL).toBe("ilovelawyer@forhu.ai");
+    for (const [site, content] of sites) expect(content.footer.supportEmail, site).toBe(SUPPORT_EMAIL);
+  });
+
+  it("names the operator in the UK footer", () => {
+    for (const fact of facts) expect(UK_CONTENT.footer.legalNote, fact).toContain(fact);
+  });
+
+  it("names the operator in the Philippine footer", () => {
+    const ph = siteLandingCopy("PH", "en");
+    for (const fact of facts) expect(ph?.legalNote, fact).toContain(fact);
+  });
+
+  it("shows the Korean business registration number on the Korean site only (#179)", () => {
+    expect(UK_CONTENT.footer.legalNote).not.toContain(COMPANY.krBusinessNo);
+    expect(siteLandingCopy("PH", "en")?.legalNote).not.toContain(COMPANY.krBusinessNo);
+  });
+
+  it("names the operator as the UK Privacy Policy's controller, with no company placeholder left", () => {
+    const who = PRIVACY_SECTIONS.find((s) => s.title === "Who we are")?.blocks.join(" ") ?? "";
+    for (const fact of facts) expect(who, fact).toContain(fact);
+    const policy = JSON.stringify(PRIVACY_SECTIONS);
+    for (const gone of ["[Company name]", "[England and Wales]", "[privacy email]", "[number]", "[address]"]) expect(policy).not.toContain(gone);
+  });
+});
+
+describe("the Korean site in English", () => {
+  // What a visitor reads: every string value, but not the keys (the mock's are named `quotes`) and not
+  // the problems' search keywords, which stay bilingual on purpose so a Korean query still finds a card.
+  const strings = (node: unknown, key = ""): string[] => {
+    if (typeof node === "string") return key === "keywords" ? [] : [node];
+    if (Array.isArray(node)) return node.flatMap((n) => strings(n, key));
+    if (node && typeof node === "object") return Object.entries(node).flatMap(([k, v]) => strings(v, k === "keywords" ? k : ""));
+    return [];
+  };
+  const shown = strings(KR_EN_CONTENT).join(" | ");
+
+  it("says its language", () => {
+    expect(KR_EN_CONTENT.htmlLang).toBe("en");
+    expect(KR_EN_CONTENT.meta.ogLocale).toBe("en_US");
+  });
+
+  it("has no quote or matching language (Attorney-at-Law Act Art. 34), as the Korean page has none", () => {
+    expect(shown).not.toMatch(/\b(quote|quotes|quoted|quoting|estimate|estimates|bid|bids)\b/i);
+    expect(shown).not.toContain("견적");
+  });
+
+  it("has no placeholders left to go live, and no Korean text left untranslated", () => {
+    expect(shown).not.toMatch(/\[[^\[\]]+\]/);
+    expect(shown).not.toMatch(/[\u3131-\u318E\uAC00-\uD7A3]/);
+  });
+
+  it("doesn't call the summary anonymous, or say a lawyer is waiting (#180)", () => {
+    expect(shown).not.toMatch(/anonymi[sz]/i);
+    expect(shown).not.toMatch(/lawyer is ready/i);
+  });
+
+  it("makes no promise the Korean page doesn't, and no fee beyond the lawyer's own", () => {
+    expect(shown).not.toMatch(/platform fee|referral fee|3 lawyers|up to three/i);
+    expect(KR_EN_CONTENT.mock.quotes.directFee).toBeTruthy();
+    expect(KR_EN_CONTENT.mock.lawyers).toHaveLength(1);
+  });
+
+  it("carries the generative-AI notice and the operator's details", () => {
+    expect(KR_EN_CONTENT.hero.disclaimer).toContain("generative AI");
+    expect(KR_EN_CONTENT.footer.disclaimer).toBe(KR_EN_CONTENT.hero.disclaimer);
+    for (const fact of ["FORHU Inc.", "10371682", "Jungkwan Shin", "30 Wall Street, 8th Floor, New York, NY 10005, USA", "Business registration number: 18-4-62010-476646", "ilovelawyer@forhu.ai"]) {
+      expect(KR_EN_CONTENT.footer.legalNote, fact).toContain(fact);
+    }
+  });
+
+  it("covers the same problems, photos and FAQ topics as the Korean page", () => {
+    expect(KR_EN_CONTENT.problems.map((p) => p.slug)).toEqual(KR_CONTENT.problems.map((p) => p.slug));
+    expect(KR_EN_CONTENT.problems.map((p) => [p.fx, p.fy, p.width, p.height])).toEqual(KR_CONTENT.problems.map((p) => [p.fx, p.fy, p.width, p.height]));
+    expect(KR_EN_CONTENT.faq.items).toHaveLength(KR_CONTENT.faq.items.length);
+    expect(KR_EN_CONTENT.trust.cards).toHaveLength(KR_CONTENT.trust.cards.length);
+    expect(KR_EN_CONTENT.fees?.cards).toHaveLength(KR_CONTENT.fees!.cards.length);
+    expect(KR_EN_CONTENT.how.headings).toHaveLength(KR_CONTENT.how.headings.length);
+  });
+
+  it("finds the problem an English search describes, and still a Korean one", () => {
+    const labelFor = (q: string) => KR_EN_CONTENT.problems[matchProblem(q, KR_EN_CONTENT.problems)]?.label;
+    expect(labelFor("my landlord won't return my deposit")).toBe("Jeonse deposit return");
+    expect(labelFor("police summons")).toBe("Police summons");
+    expect(labelFor("퇴직금")).toBe("Severance pay");
+  });
+
+  it("links the policies it names", () => {
+    expect(copyParts(KR_EN_CONTENT.faq.items.at(-1)!.a)).toContainEqual({ kind: "link", text: "Privacy Policy", href: "/privacy" });
+    expect(copyParts(KR_EN_CONTENT.faq.items.find((i) => i.q === "Can I get a refund?")!.a)).toContainEqual({ kind: "link", text: "Refunds Policy", href: "/refunds" });
   });
 });

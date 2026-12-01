@@ -3,6 +3,8 @@
 import { ErrorBox } from "@/components/ui/banner";
 import { CaseDetails } from "@/components/case/overview/case-details";
 import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
+import { DownloadSummaryButton } from "./download-summary";
+import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
 import { buildSections, GetLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
 import { useOverview } from "./use-overview";
@@ -18,7 +20,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps
     return error ? <div className="p-6 text-sm text-ink-2">{t("Couldn't load your overview.")}</div> : null;
   }
 
-  const { summary, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
+  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
     intake,
     !!running,
     { onOpenChat, onOpenDocument },
@@ -36,6 +38,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps
           <div className="flex flex-wrap items-start gap-6">
             <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5">
               {summary}
+              {caseDraft}
               {timeline}
               {facts}
               {people}
@@ -48,11 +51,13 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps
             </div>
 
             <aside aria-label="Next steps" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+              <DownloadSummaryButton c={c} />
               {stillNeeded}
               {doubleCheck}
               {deadlines}
               <CaseDetails c={c} defaultOpen={!intake.generatedAt && intake.status !== "RUNNING"} />
               <GetLawyerCard caseId={c.id} />
+              <InviteOwnLawyerCard caseId={c.id} />
             </aside>
           </div>
         ) : (

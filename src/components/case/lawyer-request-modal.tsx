@@ -18,6 +18,8 @@ import {
   type RequestedLawyer,
 } from "@/lib/lawyer-requests/api";
 
+import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 /** The request form: a note for the lawyer, then the consent (the anonymised summary, names only
  * for the conflict check, the lawyer keeping a copy) and the referral-fee disclosure, which the
@@ -27,6 +29,14 @@ import { useT } from "@/components/site/language-provider";
 export function LawyerRequestModal() {
   const caseId = useLawyerRequestForm((s) => s.caseId);
   const lawyer = useLawyerRequestForm((s) => s.lawyer);
+  const kr = useSite().code === "KR";
+  const t = useT();
+  const close = useLawyerRequestForm((s) => s.close);
+  if (kr && caseId && !lawyer) {
+    return <Modal open onClose={close} title={t("Choose a lawyer for this consultation")}>
+      <ChooseLawyerLink caseId={caseId} onChoose={close} />
+    </Modal>;
+  }
   // Keyed by case and lawyer, so each opening starts with an empty form.
   return caseId ? <RequestForm key={`${caseId}:${lawyer?.id ?? ""}`} caseId={caseId} lawyer={lawyer} /> : null;
 }
@@ -35,18 +45,21 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
   const pathname = usePathname();
+  const kr = useSite().code === "KR";
   const consent = useConsentQuery(true, !!lawyer);
   const name = lawyer ? (firstName(lawyer.name) ?? lawyer.name) : null;
   const create = useCreateLawyerRequestMutation(caseId);
   const [note, setNote] = useState("");
-  const [agreed, setAgreed] = useState(false);
+  const [agreedVersion, setAgreedVersion] = useState<string | null>(null);
+  const wording = kr && consent.data?.workflow !== "KR_DIRECT" ? undefined : consent.data;
+  const agreed = !!wording && wording.version === agreedVersion;
   const [error, setError] = useState("");
 
   const submit = () => {
-    if (!consent.data || !agreed || create.isPending) return;
+    if (!wording || !agreed || create.isPending || (kr && !lawyer)) return;
     setError("");
     create.mutate(
-      { note: note.trim(), consentVersion: consent.data.version, ...(lawyer ? { lawyerId: lawyer.id } : {}) },
+      { note: note.trim(), consentVersion: wording.version, ...(lawyer ? { lawyerId: lawyer.id } : {}) },
       {
         onSuccess: (sent) => {
           close();
@@ -54,7 +67,12 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           useChosenLawyer.getState().forget(caseId);
           // Sent from the case itself, its Lawyer tab already shows the request: no link back to it.
           const link = pathname === `/cases/${caseId}` ? undefined : { href: `/cases/${caseId}`, label: t("Go to my case") };
-          if (name) {
+          if (kr && lawyer) {
+            toast.success(t("Request sent to {name}", { name: lawyer.name }), {
+              description: t("Follow the consultation request in your case."),
+              link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },
+            });
+          } else if (name) {
             toast.success(t("Request sent to {name}", { name }), {
               description: sent.routingExpiresAt
                 ? t("Only {name} can take it up, until {date}. If they can’t, it goes to other matching lawyers automatically.", { name, date: formatDateTime(sent.routingExpiresAt) })
@@ -71,7 +89,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         onError: (err) => {
           if (err instanceof ApiError && err.code === "CONSENT_VERSION_STALE") {
             // The wording changed while the form was open: show the new text and ask again.
-            setAgreed(false);
+            setAgreedVersion(null);
             void consent.refetch();
             setError(t("The consent wording has just been updated. Please read it again."));
             return;
@@ -91,12 +109,12 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
       size="lg"
       title={lawyer ? t("Request {name}", { name: lawyer.name }) : t("Get a lawyer")}
       subtitle={
-        name
+        kr && lawyer ? t("Only {name} will receive this consultation request.", { name: lawyer.name }) : name
           ? t("{name}, and only {name} at first, sees an anonymised version of your overview — your timeline, goals and questions — and can offer to take your case on.", { name })
           : t("Verified lawyers see an anonymised version of your overview — your timeline, goals and questions — and can offer to take your case on.")
       }
     >
-      <div className="flex flex-col gap-1.5">
+      {!kr && <div className="flex flex-col gap-1.5">
         <label htmlFor="lawyer-note" className="text-xs font-semibold text-ink-2">
           {name ? t("Note to {name} (optional)", { name }) : t("Note to the lawyer (optional)")}
         </label>
@@ -107,14 +125,14 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           rows={4}
           placeholder={t("Anything a lawyer should know first. For example, you'd prefer a fixed fee, or there's a deadline coming up.")}
           onChange={(e) => setNote(e.target.value)}
-          className="w-full resize-none rounded-input border border-line-input bg-white px-[14px] py-3 text-[15px] leading-[1.5] text-ink outline-none transition-colors focus:border-ink-2"
+          className="w-full resize-none rounded-input border border-line-input bg-surface px-[14px] py-3 text-[15px] leading-[1.5] text-ink outline-none transition-colors focus:border-ink-2"
         />
         <div className="text-right text-xs text-muted">
           {note.length}/{LAWYER_NOTE_MAX_LENGTH}
         </div>
-      </div>
+      </div>}
 
-      {consent.error && (
+      {(consent.error || (consent.data && !wording)) && (
         <div className="flex flex-col gap-2">
           <ErrorBox message={t("Couldn't load the consent wording.")} />
           <Button variant="outline" size="sm" onClick={() => void consent.refetch()}>
@@ -123,10 +141,11 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         </div>
       )}
 
-      {consent.data && (
+      {wording && (
         <div className="flex flex-col gap-3 rounded-input border border-line bg-subtle px-4 py-[14px] text-[13px] leading-[1.6] text-ink-2">
-          <div className="whitespace-pre-line">{consent.data.consentText}</div>
-          <div className="border-t border-line pt-3 font-medium text-ink">{consent.data.referralDisclosure}</div>
+          {kr && lawyer && <strong>{t("Recipient: {name}", { name: lawyer.name })}</strong>}
+          <div className="whitespace-pre-line">{wording.consentText}</div>
+          {wording.referralDisclosure && <div className="border-t border-line pt-3 font-medium text-ink">{wording.referralDisclosure}</div>}
         </div>
       )}
 
@@ -134,11 +153,11 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         type="button"
         role="checkbox"
         aria-checked={agreed}
-        disabled={!consent.data}
-        onClick={() => setAgreed(!agreed)}
+        disabled={!wording}
+        onClick={() => setAgreedVersion(agreed ? null : (wording?.version ?? null))}
         className="group flex cursor-pointer items-start gap-2.5 border-0 bg-transparent p-0 text-left disabled:cursor-default disabled:opacity-60"
       >
-        <span className={cn("relative mt-0.5 size-4 shrink-0 border-2 bg-white transition-colors", agreed ? "border-ink" : "border-line group-hover:border-gold")}>
+        <span className={cn("relative mt-0.5 size-4 shrink-0 border-2 bg-surface transition-colors", agreed ? "border-ink" : "border-line group-hover:border-gold")}>
           {agreed && <span className="absolute inset-0.5 bg-ink" />}
         </span>
         <span className="text-[13px] text-ink">{t("I agree to share my case this way.")}</span>
@@ -146,7 +165,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
 
       {error && <ErrorBox message={error} />}
 
-      <Button size="xl" className="w-full disabled:!opacity-60" disabled={!agreed || !consent.data || create.isPending} onClick={submit}>
+      <Button size="xl" className="w-full disabled:!opacity-60" disabled={!agreed || !wording || create.isPending} onClick={submit}>
         {create.isPending ? t("Sending…") : error && error !== t("The consent wording has just been updated. Please read it again.") ? t("Try again") : t("Send request")}
       </Button>
     </Modal>

@@ -192,7 +192,7 @@ function NewCaseDesktop() {
       </div>
       <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col justify-center gap-7 px-6 pb-24 pt-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className="font-display text-[44px] font-normal leading-tight tracking-[-0.02em]">{mock.newCaseTitle}</h1>
+          <h3 className="font-display text-[44px] font-normal leading-tight tracking-[-0.02em]">{mock.newCaseTitle}</h3>
           <p className="max-w-[540px] text-[15px] leading-[1.55] text-ink-2">{mock.newCaseBody}</p>
         </div>
         <div className="flex flex-col gap-3">
@@ -458,7 +458,7 @@ function NewCasePhone({ chat }: { chat: HowChat }) {
         </span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-6 text-center">
-        <h1 className="font-display text-balance text-[30px] font-normal leading-[1.1] tracking-[-0.02em]">{mock.newCaseTitle}</h1>
+        <h3 className="font-display text-balance text-[30px] font-normal leading-[1.1] tracking-[-0.02em]">{mock.newCaseTitle}</h3>
         <p className="mt-2.5 max-w-[320px] text-[15px] leading-normal text-ink-2">{mock.newCaseBodyPhone}</p>
         <span className="mt-4 flex min-h-11 items-center text-[14px] font-medium text-ink-2 underline underline-offset-4">{mock.fillFormPhone}</span>
       </div>

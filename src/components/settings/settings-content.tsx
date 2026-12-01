@@ -4,13 +4,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
+import { SensitiveInfoPoints } from "@/components/consent/sensitive-info-modal";
 import { useLogoutMutation } from "@/lib/auth/mutations";
 import { useSession } from "@/lib/auth/session";
+import { useSensitiveInfoStatus, useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import { useDisconnectGmailMutation } from "@/lib/gmail/queries";
 import { setLanguage, useLanguage, useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { RadioCard } from "@/components/ui/radio-card";
 import { LANG_LABELS } from "@/lib/i18n/translate";
 import { msg } from "@/lib/i18n/msg";
+import { THEME_CHOICES, useTheme, useThemeChoice } from "@/lib/theme";
 import { DELETE_ACCOUNT_FLOW_ID } from "@/lib/support/deletion-flow";
 import { useSupport } from "@/lib/support/store";
 
@@ -26,6 +30,7 @@ export const SECTIONS = [
   { slug: "ai-use", label: msg("AI use") },
   { slug: "connected-accounts", label: msg("Connected accounts") },
   { slug: "language", label: msg("Language") },
+  { slug: "appearance", label: msg("Appearance") },
   { slug: "terms", label: msg("Terms & privacy") },
   { slug: "account", label: msg("Account") },
 ] as const;
@@ -42,7 +47,7 @@ export function useSections(): Section[] {
 function LanguageTab() {
   const { lang, offered, t } = useLanguage();
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-line bg-white px-6 py-5">
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface px-6 py-5">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-[15px] font-semibold">{t("Language")}</h2>
         <p className="text-sm text-ink-2">{t("The language ilovelawyer shows on this device.")}</p>
@@ -50,6 +55,27 @@ function LanguageTab() {
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("Language")}>
         {offered.map((l) => (
           <RadioCard key={l} compact selected={lang === l} onSelect={() => setLanguage(l)} title={LANG_LABELS[l]} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Light, dark, or whatever the device uses (lib/theme.ts). Kept on this device, like the header's
+ * toggle, which sets the same choice. */
+function AppearanceTab() {
+  const setChoice = useTheme((s) => s.setChoice);
+  const choice = useThemeChoice();
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface px-6 py-5">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-[15px] font-semibold">{t("Appearance")}</h2>
+        <p className="text-sm text-ink-2">{t("How ilovelawyer looks on this device.")}</p>
+      </div>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("Appearance")}>
+        {THEME_CHOICES.map(({ value, label }) => (
+          <RadioCard key={value} compact selected={choice === value} onSelect={() => setChoice(value)} title={t(label)} />
         ))}
       </div>
     </section>
@@ -64,9 +90,11 @@ export function sectionOf(slug: string | null): Section | undefined {
 function AccountTab() {
   const logout = useLogoutMutation();
   const t = useT();
+  // The KR site refunds unused paid credits once a closure is final (its Terms and Refunds Policy, #178).
+  const kr = useSite().code === "KR";
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-6 py-5">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-6 py-5">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-[15px] font-semibold">{t("Sign out")}</h2>
           <p className="text-sm text-ink-2">{t("Ends your session on this device.")}</p>
@@ -75,10 +103,12 @@ function AccountTab() {
           {logout.isPending ? t("Signing out…") : t("Sign out")}
         </Button>
       </section>
-      <section className="flex flex-col items-start gap-3 rounded-card border border-error-line bg-white px-6 py-5">
+      <section className="flex flex-col items-start gap-3 rounded-card border border-error-line bg-surface px-6 py-5">
         <h2 className="text-[15px] font-semibold text-error-ink">{t("Close your account")}</h2>
         <p className="text-sm leading-[1.6] text-ink-2">
-          {t("Deletes your cases, documents and AI history after 30 days. Signing in again before then cancels it. Open lawyer requests must be withdrawn or ended first, and unused chat credits aren’t refunded.")}
+          {kr
+            ? t("Deletes your cases, documents and AI history after 30 days. Signing in again before then cancels it. Open lawyer requests must be withdrawn or ended first. Unused paid chat credits are refunded automatically once the closure is final; credits included free with a case aren’t.")
+            : t("Deletes your cases, documents and AI history after 30 days. Signing in again before then cancels it. Open lawyer requests must be withdrawn or ended first, and unused chat credits aren’t refunded.")}
         </p>
         <Button
           variant="danger"
@@ -87,6 +117,74 @@ function AccountTab() {
         >
           {t("Close account…")}
         </Button>
+      </section>
+    </div>
+  );
+}
+
+/** The client's agreement to the AI reading sensitive information in their cases (#173): what it
+ * covers, and a switch to give or withdraw it. Withdrawing stops the AI reading the case from then
+ * on (it can still be created, and documents still uploaded), so it asks first; agreeing again
+ * needs no warning. */
+function AiUseTab() {
+  const status = useSensitiveInfoStatus();
+  const set = useSetSensitiveInfoMutation();
+  const [confirming, setConfirming] = useState(false);
+  const t = useT();
+  const on = status === "granted";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col gap-4 rounded-card border border-line bg-surface px-6 py-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-[15px] font-semibold">{t("Sensitive information")}</h2>
+            <p className="text-sm leading-[1.6] text-ink-2">
+              {on
+                ? t("You’ve agreed. The AI can read your messages and documents, including any sensitive information in them.")
+                : status === "withdrawn"
+                  ? t("You haven’t agreed. The AI doesn’t read your messages or documents, so the chat isn’t available.")
+                  : t("You haven’t answered yet. We’ll ask before the AI first reads your case.")}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label={t("Sensitive information")}
+            disabled={status === undefined || set.isPending}
+            onClick={() => {
+              set.reset();
+              if (on) setConfirming(true);
+              else set.mutate({ granted: true, source: "settings" });
+            }}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${on ? "bg-gold" : "bg-line-input"}`}
+          >
+            <span className={`absolute left-0 top-0.5 size-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+          </button>
+        </div>
+        {confirming && (
+          <div className="flex flex-col gap-3 rounded-input border border-line bg-subtle px-4 py-3.5">
+            <p className="text-sm text-ink">
+              {t("Withdraw your agreement? The AI will stop reading your messages and documents, so the chat won’t be available until you agree again. Your cases and documents stay as they are.")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={set.isPending}
+                onClick={() => set.mutate({ granted: false, source: "settings" }, { onSuccess: () => setConfirming(false) })}
+              >
+                {set.isPending ? t("Saving…") : t("Withdraw my agreement")}
+              </Button>
+              <Button variant="soft" size="sm" disabled={set.isPending} onClick={() => setConfirming(false)}>
+                {t("Keep my agreement")}
+              </Button>
+            </div>
+          </div>
+        )}
+        {set.isError && <ErrorBox message={t("Couldn’t save your answer. Try again.")} />}
+        <SensitiveInfoPoints />
       </section>
     </div>
   );
@@ -103,7 +201,7 @@ function ConnectedAccountsTab() {
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-4 rounded-card border border-line bg-white px-6 py-5">
+      <section className="flex flex-col gap-4 rounded-card border border-line bg-surface px-6 py-5">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-[15px] font-semibold">Gmail</h2>
           <p className="text-sm leading-[1.6] text-ink-2">
@@ -148,8 +246,10 @@ function ConnectedAccountsTab() {
 export function SettingsContent({ section }: { section: Section }) {
   const t = useT();
   if (section.slug === "account") return <AccountTab />;
+  if (section.slug === "ai-use") return <AiUseTab />;
   if (section.slug === "connected-accounts") return <ConnectedAccountsTab />;
   if (section.slug === "language") return <LanguageTab />;
+  if (section.slug === "appearance") return <AppearanceTab />;
   return (
     <div className="rounded-card border border-dashed border-line-input px-6 py-8 text-sm text-ink-2">
       {t("{section} settings are coming soon.", { section: t(section.label) })}

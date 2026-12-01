@@ -34,6 +34,7 @@ import {
 } from "@/lib/auth/mutations";
 import { isPasswordValid } from "@/lib/auth/password-policy";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { msg } from "@/lib/i18n/msg";
 import { rich } from "@/lib/i18n/rich";
 
@@ -61,6 +62,7 @@ export function UnifiedAuth() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useT();
+  const site = useSite();
 
   const loginMutation = useLoginMutation();
   const signupMutation = useSignupMutation();
@@ -73,6 +75,8 @@ export function UnifiedAuth() {
   const { data: sessionStatus } = useRestoreSessionQuery();
 
   const [tab, setTab] = useState<Tab>(() => tabFromParam(searchParams.get("tab")));
+  // The new-client sign-up opens on its one-tap choices; "Continue with email" opens the form.
+  const [emailOpen, setEmailOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The error is about a lawyer account: show a link to the lawyer site with it.
   const [lawyerLink, setLawyerLink] = useState(false);
@@ -374,10 +378,16 @@ export function UnifiedAuth() {
 
   const otpComplete = otpDigits.every((d) => d !== "");
 
+  // Reached from the new-client Welcome (/start): the same sign-up, worded as step 1 of 2, with
+  // Google first.
+  const onboarding = tab === "signup" && searchParams.get("flow") === "start" && site.storyIntake === "open";
+
   const heading = otpStep
     ? t("Verify Your Email")
     : googleLinkEmail
       ? t("Connect Google")
+      : onboarding
+      ? t("Save your case to your own account")
       : tab === "signup"
       ? t("Create Your Account")
       : tab === "recover"
@@ -399,6 +409,11 @@ export function UnifiedAuth() {
     )
   ) : tab === "signin" ? (
     t("Sign in to pick up your cases.")
+  ) : onboarding ? (
+    <>
+      <span className="mb-1 block text-[14px] font-medium text-ink-2">{t("Step {n} of {total}", { n: 1, total: 2 })}</span>
+      {t("One tap. You can come back and add more any time.")}
+    </>
   ) : null;
 
   return (
@@ -476,7 +491,37 @@ export function UnifiedAuth() {
         </form>
       ) : (
         <>
+          {onboarding && !emailOpen && (
+            <div className="flex flex-col gap-3">
+              <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+              <button
+                type="button"
+                onClick={() => setEmailOpen(true)}
+                className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-line bg-transparent py-4 text-base text-ink transition-colors hover:border-gold"
+              >
+                <Mail size={18} aria-hidden="true" />
+                {t("Continue with email")}
+              </button>
+              <FormError message={error} lawyerLink={lawyerLink} siteLink={siteLink} />
+              <p className="pt-1 text-center text-[13px] text-ink-2">{t("We never post or message anyone for you.")}</p>
+              <button type="button" onClick={() => selectTab("signin")} className="min-h-11 text-[14px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink">
+                {t("I already have an account")}
+              </button>
+            </div>
+          )}
+
+          {onboarding && emailOpen && (
+            <button
+              type="button"
+              onClick={() => setEmailOpen(false)}
+              className="-mt-2 flex min-h-11 items-center self-start text-[14px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink"
+            >
+              {t("Other ways to sign up")}
+            </button>
+          )}
+
           {/* Tab navigation */}
+          {!onboarding && (
           <div role="tablist" className="flex gap-8 border-b border-line pb-px">
             {TABS.map(({ key, label }) => {
               const active = tab === key;
@@ -497,6 +542,7 @@ export function UnifiedAuth() {
               );
             })}
           </div>
+          )}
 
           {tab === "signin" && (
             <form onSubmit={handleSignIn} className="flex flex-col gap-6">
@@ -557,7 +603,7 @@ export function UnifiedAuth() {
             </form>
           )}
 
-          {tab === "signup" && (
+          {tab === "signup" && (!onboarding || emailOpen) && (
             <form onSubmit={handleSignUp} className="flex flex-col gap-5">
               <Field id="signup-name" label={t("Full Name")}>
                 <input
@@ -667,8 +713,12 @@ export function UnifiedAuth() {
                 {signupMutation.isPending ? t("Creating Account…") : t("Create Account")}
               </button>
 
-              <GoogleDivider />
-              <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+              {!onboarding && (
+                <>
+                  <GoogleDivider />
+                  <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+                </>
+              )}
             </form>
           )}
 

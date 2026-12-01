@@ -6,9 +6,12 @@ import { ArrowLeft } from "lucide-react";
 import { ChosenLawyerBanner } from "@/components/cases/chosen-lawyer-banner";
 import { IntakeChat } from "@/components/cases/intake-chat";
 import { GuideButton } from "@/components/tour/guide-button";
+import { useFirstCase } from "@/components/shell/first-case";
 import { TourHint } from "@/components/tour/tour-hint";
 import { useDevice } from "@/components/device/device-provider";
-import type { IntakeDraft } from "@/lib/cases/use-intake-chat";
+import { EMPTY_INTAKE_DRAFT, type IntakeDraft } from "@/lib/cases/use-intake-chat";
+import { StoryIntake } from "@/components/story/story-intake";
+import { readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
 import { useSession } from "@/lib/auth/session";
 import { sendMessage } from "@/lib/cases/api";
@@ -30,10 +33,12 @@ import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
 import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { usePricingQuery } from "@/lib/pricing";
 import { useApp } from "@/lib/store";
 import { useWizard } from "@/lib/wizard-store";
 import { useSite } from "@/components/site/site-provider";
+import { useT } from "@/components/site/language-provider";
 
 type ChatState = { chat: DraftChat; files: File[] };
 
@@ -42,11 +47,14 @@ const SAVE_MS = 400;
 function NewCase() {
   const router = useRouter();
   const device = useDevice();
+  const firstCase = useFirstCase();
+  const t = useT();
   const wiz = useWizard();
   const { data: pricing } = usePricingQuery();
   const included = pricing?.case.credits ?? "…";
   const { create, creating, error } = useCreateCaseFromWizard();
   const createCaseDirect = useCreateCaseMutation();
+  const ensureAgreed = useSensitiveInfoGate();
   const { data: caseAreas } = useCaseAreasQuery();
   const stillHere = useStillHere();
   const [chatCreating, setChatCreating] = useState(false);
@@ -169,10 +177,10 @@ function NewCase() {
   if (!ready) return null;
 
   const onNext = () => {
-    if (wiz.next(site.regionQuestion)) void create();
+    if (wiz.next(site.regionQuestion, site.code === "KR")) void create();
   };
   const onBack = () => {
-    if (wiz.back()) router.push("/cases");
+    if (wiz.back(site.code === "KR")) router.push("/cases");
   };
 
   // What the chat gathered goes into the wizard's draft, so creating from the chat and editing in
@@ -205,6 +213,13 @@ function NewCase() {
     if (chatCreating || !text.trim()) return;
     setChatCreating(true);
     setChatError("");
+    // The first message goes to the AI, so the step for sensitive information comes first (#173). If it
+    // isn't agreed to, nothing is created and what they typed stays in the box.
+    if (!(await ensureAgreed({ askAgain: true }))) {
+      setChatCreating(false);
+      setChatError(t("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
+      return;
+    }
     const id = draftId.current;
     let created;
     try {
@@ -229,6 +244,20 @@ function NewCase() {
     else useApp.getState().setBanner(`Your case "${created.title}" is created. You'll find it under Your cases.`);
   };
 
+  // The story screen (components/story): its text is kept as the draft's chat text, with no
+  // conversation, until the story is sent and becomes a case.
+  const onStoryChange = (storyText: string) => {
+    chatState.current = { chat: { messages: [], step: "start", draft: EMPTY_INTAKE_DRAFT, asked: [], text: storyText }, files: [] };
+    saveSoon();
+  };
+  const onStoryCreated = (caseId: string) => {
+    // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
+    if (userId) useChosenLawyer.getState().attach(caseId, userId);
+    const id = draftId.current;
+    if (id) removeDraft(id);
+    if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
+  };
+
   // Still used by the scripted review screen reached via "Edit details" — an explicit, opt-in
   // path for someone who wants to check/adjust fields before anything is created, not the default.
   const onChatCreate = (draft: IntakeDraft, files: File[]) => {
@@ -236,9 +265,16 @@ function NewCase() {
     void create();
   };
 
+  // The story screen is the way in where the site has it, unless a chat already under way was
+  // brought back from a draft: that carries on as a chat.
+  const storyMode = site.storyIntake === "open" && !chatStart?.chat?.messages.length;
+
   if (mode === "chat") {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
+        {/* On a desktop the story screen has nothing to show here (its back button is the phone's). */}
+        {/* A first case has the onboarding's bar instead (AppShell), with Skip and no way back. */}
+        {(device === "mobile" || !storyMode) && !firstCase && (
         <div className="keyboard-hide mx-auto w-full max-w-[768px] px-4 pt-5 max-md:pt-2 md:px-6">
           <div className="flex items-center justify-between">
             <button
@@ -248,17 +284,30 @@ function NewCase() {
               className="flex min-h-11 items-center gap-2 text-[10px] font-semibold uppercase tracking-[1.2px] text-ink-2 md:hidden"
             >
               <ArrowLeft size={14} aria-hidden="true" />
-              Cases
+              {t("Cases")}
             </button>
-            {/* The phone has no top bar on this screen, so the guide is here; on a desktop it is here too, where the chat is. */}
-            <div className="ml-auto flex items-center gap-2">
-              {device === "mobile" && <div ref={setActionsSlot} className="flex items-center gap-2" />}
-              <GuideButton variant={device === "mobile" ? "bar" : "pill"} />
-            </div>
+            {/* The phone has no top bar on this screen, so the guide is here. A desktop has it in the app header. */}
+            {device === "mobile" && (
+              <div className="ml-auto flex items-center gap-2">
+                <div ref={setActionsSlot} className="flex items-center gap-2" />
+                {/* The guide's new-case tour walks the chat; the story screen has none of its stops. */}
+                {!storyMode && <GuideButton variant="bar" />}
+              </div>
+            )}
           </div>
-          <TourHint className="mt-3" />
-          <ChosenLawyerBanner className="mt-3" />
+          {!storyMode && <TourHint className="mt-3" />}
         </div>
+        )}
+        <ChosenLawyerBanner className="mx-auto mt-3 w-[calc(100%-2rem)] max-w-[736px] md:w-[calc(100%-3rem)]" />
+        {storyMode ? (
+          <StoryIntake
+            initialText={readSearchText() ?? chatStart?.chat?.text ?? ""}
+            onTextChange={onStoryChange}
+            onCreated={onStoryCreated}
+            onContinue={(caseId) => router.push(`/cases/${caseId}/questions`)}
+            onUseForm={() => setMode("form")}
+          />
+        ) : (
         <IntakeChat
           creating={creating || chatCreating}
           error={error || chatError}
@@ -275,6 +324,7 @@ function NewCase() {
           initial={chatStart ?? undefined}
           onChange={onChatChange}
         />
+        )}
       </div>
     );
   }
