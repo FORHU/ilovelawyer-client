@@ -24,6 +24,18 @@ describe("/privacy picks each site's own notice", () => {
     expect(new Set(own).size).toBe(own.length);
   });
 
+  it("keeps Korean interim information separate from a published notice and from other sites", () => {
+    for (const lang of ["ko", "en"] as const) {
+      const info = privacyFor("KR", lang);
+      expect(info.version).toBe("preparing");
+      expect(info.sections).toHaveLength(9);
+      expect(text(info.sections)).toContain(lang === "ko" ? "30일" : "30-day");
+      expect(text(info.sections)).toContain(lang === "ko" ? "14일" : "14 days");
+      expect(privacyFor("UK", lang)).toBe(PRIVACY_UK);
+      expect(privacyFor("PH", lang).sections).not.toEqual(info.sections);
+    }
+  });
+
   it("says 'being prepared' with no placeholders, in Korean on the Korean site", () => {
     for (const [site, lang] of [["KR", "ko"], ["KR", "en"], ["PH", "en"]] as const) {
       const page = privacyFor(site, lang);

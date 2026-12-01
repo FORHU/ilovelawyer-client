@@ -31,7 +31,13 @@ describe.each(["ko", "en"] as const)("Korean legal routes in %s", (lang) => {
       expect(html).toMatch(/<main\b/);
       expect(html).toMatch(/<h1\b/);
       expect(text).not.toMatch(/\[[^\]]*\]/);
-      if (name === "privacy") expect(text).not.toMatch(/\bICO\b|\bIDTA\b|\bsolicitors?\b/i);
+      if (name === "privacy") {
+        expect(text).not.toMatch(/\bICO\b|\bIDTA\b|\bsolicitors?\b/i);
+        expect(text).toContain(lang === "ko" ? "최종 방침 준비 중" : "Final notice in preparation");
+        expect(text).toContain(lang === "ko" ? "개인정보분쟁조정위원회" : "Personal Information Dispute Mediation Committee");
+        expect(text).toContain("Amazon S3");
+        expect(text).toContain("OpenAI");
+      }
     }
   });
 });
