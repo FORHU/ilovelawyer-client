@@ -31,7 +31,8 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
   const [blockedByLawyer, setBlockedByLawyer] = useState(false);
   const mutation = mode === "archive" ? archive : immediate ? removeNow : remove;
   const deleting = mode === "delete";
-  const uk = useSite().code === "UK";
+  const site = useSite();
+  const hasLawyerRequests = site.clientRequests === "open";
   const t = useT();
 
   const confirm = () => {
@@ -59,17 +60,19 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
           <li>
             {t("Your case and its documents will be hidden. You have 30 days to restore them under Pending deletion in Your cases.")}
           </li>
-          <li>{t("Any open lawyer request on this case is withdrawn.")}</li>
-          {uk && <li>{t("A solicitor you hired may keep their own copy.")}</li>}
+          {hasLawyerRequests && <li>{t("Any open lawyer request on this case is withdrawn.")}</li>}
+          {site.code === "UK" && <li>{t("A solicitor you hired may keep their own copy.")}</li>}
         </ul>
       ) : (
         <p className="text-[13.5px] leading-[1.5] text-ink-2">
-          {t("The case moves out of your list and stays safe, with its chat, documents and credits. An open lawyer request is withdrawn. You can restore it any time.")}
+          {hasLawyerRequests
+            ? t("The case moves out of your list and stays safe, with its chat, documents and credits. An open lawyer request is withdrawn. You can restore it any time.")
+            : t("The case moves out of your list. Its documents are kept, and you can restore it any time.")}
         </p>
       )}
       {error && <ErrorBox message={error} />}
       {deleting && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} disabled={mutation.isPending} />{t("Delete now and give up my 30-day restore period.")}</label>}
-      {blockedByLawyer && <div className="text-[13px] text-ink-2">{t("Open the Lawyer tab to end the engagement, then come back.")}</div>}
+      {blockedByLawyer && hasLawyerRequests && <div className="text-[13px] text-ink-2">{t("Open the Lawyer tab to end the engagement, then come back.")}</div>}
       <div className="flex justify-end gap-2.5">
         <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>
           {t("Cancel")}
