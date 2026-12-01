@@ -6,6 +6,7 @@ import { TextInput } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { RadioCard } from "@/components/ui/radio-card";
 import { StripeCheckout } from "@/components/payment/stripe-checkout";
+import { useSite } from "@/components/site/site-provider";
 import { useTopUp } from "@/lib/billing/top-up";
 import { money } from "@/lib/pricing";
 import { useT } from "@/components/site/language-provider";
@@ -15,6 +16,11 @@ import { useT } from "@/components/site/language-provider";
  * are free). What it does is useTopUp's; this only shows it. Card details only ever go to Stripe.
  */
 export function PaymentModal() {
+  const site = useSite();
+  return site.code === "KR" ? null : <PaidPackModal />;
+}
+
+function PaidPackModal() {
   const top = useTopUp();
   const t = useT();
   const { pay, pack, quote, price, discount, total } = top;
