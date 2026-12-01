@@ -13,6 +13,8 @@ import { invalidateLawyerRequests } from "@/lib/lawyer-requests/api";
 import { useApp } from "@/lib/store";
 import type { Case } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
+import { useDeleteCaseNow } from "@/lib/cases/queries";
 
 export type RemoveMode = "archive" | "delete";
 
@@ -23,10 +25,13 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
   const userId = useSession((s) => s.user?.id);
   const archive = useArchiveCaseMutation();
   const remove = useDeleteCaseMutation();
+  const removeNow = useDeleteCaseNow();
+  const [immediate, setImmediate] = useState(false);
   const [error, setError] = useState("");
   const [blockedByLawyer, setBlockedByLawyer] = useState(false);
-  const mutation = mode === "archive" ? archive : remove;
+  const mutation = mode === "archive" ? archive : immediate ? removeNow : remove;
   const deleting = mode === "delete";
+  const uk = useSite().code === "UK";
   const t = useT();
 
   const confirm = () => {
@@ -36,7 +41,7 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
       onSuccess: () => {
         // The API just withdrew any open lawyer request on this case as a side effect.
         invalidateLawyerRequests(queryClient, userId, c.id);
-        useApp.getState().setBanner(deleting ? t("Case deleted.") : t("Case archived. You can restore it from your cases list."));
+        useApp.getState().setBanner(immediate ? t("Case deleted.") : deleting ? t("Your case is pending deletion. You can restore it from Your cases.") : t("Case archived. You can restore it from your cases list."));
         onClose();
         router.push("/cases");
       },
@@ -52,12 +57,10 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
       {deleting ? (
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[13.5px] leading-[1.5] text-ink-2">
           <li>
-            {c.documents.length === 1
-              ? t("The AI chat and the 1 document are deleted for good.")
-              : t("The AI chat and all {n} documents are deleted for good.", { n: c.documents.length })}
+            {t("Your case and its documents will be hidden. You have 30 days to restore them under Pending deletion in Your cases.")}
           </li>
           <li>{t("Any open lawyer request on this case is withdrawn.")}</li>
-          <li>{t("Your {n} remaining chat credits are lost. They aren't refunded.", { n: c.credits })}</li>
+          {uk && <li>{t("A solicitor you hired may keep their own copy.")}</li>}
         </ul>
       ) : (
         <p className="text-[13.5px] leading-[1.5] text-ink-2">
@@ -65,13 +68,14 @@ export function RemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
         </p>
       )}
       {error && <ErrorBox message={error} />}
+      {deleting && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} disabled={mutation.isPending} />{t("Delete now and give up my 30-day restore period.")}</label>}
       {blockedByLawyer && <div className="text-[13px] text-ink-2">{t("Open the Lawyer tab to end the engagement, then come back.")}</div>}
       <div className="flex justify-end gap-2.5">
         <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>
           {t("Cancel")}
         </Button>
         <Button variant={deleting ? "danger" : "primary"} onClick={confirm} disabled={mutation.isPending}>
-          {mutation.isPending ? t("Working…") : deleting ? t("Delete case") : t("Archive case")}
+          {mutation.isPending ? t("Working…") : immediate ? t("Delete now") : deleting ? t("Delete case") : t("Archive case")}
         </Button>
       </div>
     </Modal>

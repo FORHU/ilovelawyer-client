@@ -13,6 +13,7 @@ import { useApp } from "@/lib/store";
 import { areasLabel, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
+import { usePendingCases } from "@/lib/cases/queries";
 import { msg } from "@/lib/i18n/msg";
 import { formatDayLocal } from "@/lib/format";
 
@@ -65,7 +66,8 @@ export function useCasesList() {
   // Landing here with no cases goes straight to the chat that starts one (lib/landing.ts). Until
   // the list has loaded, and while it is empty, nothing is drawn so the empty page never flashes.
   const landing = isLanding();
-  const noCases = active.data?.length === 0;
+  const pending = usePendingCases();
+  const noCases = active.data?.length === 0 && pending.data?.length === 0;
   useEffect(() => {
     if (landing && noCases) router.replace("/cases/new");
   }, [landing, noCases, router]);

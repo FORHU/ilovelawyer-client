@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel, type Case } from "@/lib/types";
 import { DraftsSection } from "./drafts";
+import { PendingCases } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, PAGE_SIZE, notesLine, useCasesList, type CaseMenuItem, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
 import { currentLang, currentLocale } from "@/lib/i18n/translate";
@@ -171,6 +172,7 @@ export function CasesListMobile() {
           )}
 
           {status === "ACTIVE" && !searching && <DraftsSection mobile />}
+          {status === "ACTIVE" && !searching && <PendingCases />}
 
           {list.error && <ErrorBox message={list.error.message} />}
           {v.restore.error && <ErrorBox message={v.restore.error.message} />}
