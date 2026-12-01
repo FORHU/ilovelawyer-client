@@ -9,7 +9,7 @@ import { useSite } from "@/components/site/site-provider";
 import { useDeleteAccountMutation } from "@/lib/auth/mutations";
 import type { ActionResult } from "@/lib/support/actions";
 import { downloadMyData } from "@/lib/support/actions-api";
-import { BLOCKED_TEXT, blockingFromError, isWrongPassword, stepAfterCheck } from "@/lib/support/deletion-flow";
+import { ACCOUNT_CLOSURE_NOTICE, BLOCKED_TEXT, blockingFromError, isWrongPassword, stepAfterCheck } from "@/lib/support/deletion-flow";
 import { useDeletionCheckQuery } from "@/lib/support/queries";
 import type { SupportBlockingRequest } from "@/lib/support/types";
 import { PasswordField } from "./password-field";
@@ -22,7 +22,7 @@ const HEADINGS: Record<Step, string> = {
   WARN: "Before you delete your account",
   EXPORT: "Download your data first",
   PASSWORD: "Confirm with your password",
-  CONFIRM: "Delete your account?",
+  CONFIRM: "Schedule account closure?",
 };
 
 /** "Delete my account", in the chat: the warning, a chance to download your data, a check that no
@@ -86,7 +86,7 @@ function AvailableDeleteAccountFlow({ onDone }: { onDone: (result: ActionResult)
       onError: (err) => {
         const requests = blockingFromError(err);
         if (requests) return onDone(blockedResult(requests));
-        setError(isWrongPassword(err) ? "That password isn't right. Try again." : "Your account wasn't deleted. Try again in a moment.");
+        setError(isWrongPassword(err) ? "That password isn't right. Try again." : "We couldn't confirm your account closure request. Try again in a moment.");
       },
     });
   };
@@ -119,9 +119,10 @@ function AvailableDeleteAccountFlow({ onDone }: { onDone: (result: ActionResult)
         {HEADINGS[step]}
       </h3>
 
+      {step !== "EXPORT" && <p>{t(ACCOUNT_CLOSURE_NOTICE)}</p>}
+
       {step === "WARN" && (
         <>
-          <p>{t("Your account is scheduled for deletion after 30 days. Signing in before then cancels the request. Financial records may be retained separately.")}</p>
           {downloaded && (
             <p role="status" className="rounded-card border border-success-line bg-success-bg px-3.5 py-2.5 text-[14px] leading-[1.5] text-success-ink">
               Your download has started.
@@ -166,16 +167,13 @@ function AvailableDeleteAccountFlow({ onDone }: { onDone: (result: ActionResult)
 
       {(step === "PASSWORD" || step === "CONFIRM") && (
         <>
-          <p className="text-[14px] leading-[1.5] text-ink">
-            {t("Your account will be deleted in 30 days. Until then, signing in again cancels it.")}
-          </p>
           {step === "PASSWORD" && (
             <PasswordField id="support-delete-password" value={password} onChange={setPassword} error={error} hint="We ask for your password so nobody else can close your account." />
           )}
           {step === "CONFIRM" && error && <ErrorBox message={error} />}
           <div className="flex flex-col gap-2 border-t border-line pt-3">
             <Button type="submit" variant="danger" size="lg" disabled={remove.isPending || (step === "PASSWORD" && password === "")}>
-              {remove.isPending ? "Deleting…" : "Delete my account"}
+              {remove.isPending ? "Scheduling…" : "Schedule account closure"}
             </Button>
             <Button variant="soft" size="lg" disabled={remove.isPending} onClick={() => onDone({ ok: false, text: "No problem. Your account hasn't been changed." })}>
               Keep my account

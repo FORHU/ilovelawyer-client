@@ -17,7 +17,7 @@ import { RadioCard } from "@/components/ui/radio-card";
 import { LANG_LABELS } from "@/lib/i18n/translate";
 import { msg } from "@/lib/i18n/msg";
 import { THEME_CHOICES, useTheme, useThemeChoice } from "@/lib/theme";
-import { DELETE_ACCOUNT_FLOW_ID } from "@/lib/support/deletion-flow";
+import { ACCOUNT_CLOSURE_NOTICE, DELETE_ACCOUNT_FLOW_ID } from "@/lib/support/deletion-flow";
 import { useSupport } from "@/lib/support/store";
 
 // The Settings layout from the client UI/UX revisions. Account and Connected accounts have content
@@ -108,7 +108,7 @@ function AccountTab() {
         <h2 className="text-[15px] font-semibold text-error-ink">{t("Close your account")}</h2>
         <p className="text-sm leading-[1.6] text-ink-2">
           {canClose
-            ? t("Your account is scheduled for deletion after 30 days. Signing in before then cancels the request. Financial records may be retained separately.")
+            ? t(ACCOUNT_CLOSURE_NOTICE)
             : t("Self-service account closure is currently unavailable. Contact support for help with your account.")}
         </p>
         <Button
