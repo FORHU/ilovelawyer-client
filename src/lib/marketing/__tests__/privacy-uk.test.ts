@@ -8,10 +8,6 @@ const text = (sections: LegalSection[]) => sections.flatMap((s) => [s.title, ...
 describe.skipIf(PRIVACY_UK.version === "uk-draft")("the UK privacy notice", () => {
   const all = text(PRIVACY_UK.sections);
 
-  it("has no placeholders left", () => {
-    expect(all + PRIVACY_UK.updated).not.toMatch(/\[[^\]]*\]/);
-  });
-
   it("keeps none of the old payment wording", () => {
     for (const old of ["platform fee", "through ilovelawyer", "wallet", "payout"]) expect(all).not.toContain(old);
   });

@@ -27,7 +27,9 @@ export const PRIVACY_UK: PrivacyNotice = {
  * entry (a missing one fails typecheck), and no site may borrow another's. KR has bilingual
  * interim information while its final policy is being prepared.
  */
-export const PRIVACY_NOTICES: Record<TenantCode, Partial<Record<Lang, PrivacyNotice>> | null> = {
+type SiteNotices = Record<"en", PrivacyNotice> & Partial<Record<Lang, PrivacyNotice>>;
+
+export const PRIVACY_NOTICES: Record<TenantCode, SiteNotices | null> = {
   UK: { en: PRIVACY_UK },
   PH: PRIVACY_PH && { en: PRIVACY_PH },
   KR: { ko: koreanPrivacyInformation("ko"), en: koreanPrivacyInformation("en") },

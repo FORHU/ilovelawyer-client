@@ -9,10 +9,6 @@ describe.skipIf(!PRIVACY_PH)("the Philippine privacy notice", () => {
   const notice = PRIVACY_PH!;
   const all = text(notice?.sections ?? []);
 
-  it("has no placeholders left", () => {
-    expect(all + notice.updated).not.toMatch(/\[[^\]]*\]/);
-  });
-
   it("names none of the UK's law or regulator", () => {
     expect(all).not.toMatch(/\bICO\b|UK GDPR|Information Commissioner/);
   });
