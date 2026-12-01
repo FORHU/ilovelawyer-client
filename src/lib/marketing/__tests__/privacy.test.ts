@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { TENANT_CODES } from "@/lib/tenant/client-tenant";
 import type { LegalSection } from "../copy";
-import { PRIVACY_NOTICES, PRIVACY_UK, privacyFor } from "../privacy";
+import { PRIVACY_NOTICES, PRIVACY_UK, privacyFor, reviewableVersion } from "../privacy";
 
 const text = (sections: LegalSection[]) => sections.flatMap((s) => [s.title, ...s.blocks.flat()]).join("\n");
 
 describe("/privacy picks each site's own notice", () => {
+  it("only allows dismissal for the readable revision on this host", () => {
+    const ph = privacyFor("PH", "en").version;
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", ph)).toBe(ph);
+    expect(reviewableVersion("ilovelawyer.com", "en", PRIVACY_UK.version)).toBe(PRIVACY_UK.version);
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", PRIVACY_UK.version)).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", "newer")).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "en")).toBeNull();
+    expect(reviewableVersion("unknown.example", "en", PRIVACY_UK.version)).toBeNull();
+    expect(reviewableVersion("kr-client.ilovelawyer.com", "ko", "preparing")).toBeNull();
+  });
+
   it("has an entry for every site", () => {
     for (const site of TENANT_CODES) expect(PRIVACY_NOTICES).toHaveProperty(site);
   });

@@ -7,6 +7,8 @@ export interface SessionUser {
   email: string;
   name: string | null;
   role: "USER" | "LAWYER" | "ADMIN";
+  privacyNoticeNeedsReview?: boolean;
+  privacyNoticeCurrentVersion?: string | null;
   avatarUrl?: string | null;
   /** A Gmail inbox is connected for email import (Settings > Connected accounts). */
   gmailConnected?: boolean;

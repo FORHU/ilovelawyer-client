@@ -3,6 +3,7 @@ import { PRIVACY_PH } from "./privacy-ph";
 import { koreanPrivacyInformation } from "./privacy-kr";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
+import { privacySiteForHost } from "@/lib/tenant/resolve-host";
 
 export interface PrivacyNotice {
   /** Recorded with the user's consent once FORHU/ilovelawyer-api#718 stores it. */
@@ -34,4 +35,12 @@ export const PRIVACY_NOTICES: Record<TenantCode, SiteNotices> = {
 export function privacyFor(site: TenantCode, lang: Lang): PrivacyNotice {
   const own = PRIVACY_NOTICES[site];
   return own[lang] ?? own.en;
+}
+
+/** Dismissal records the revision actually readable at this host's /privacy. */
+export function reviewableVersion(host: string | null, lang: Lang, current?: string | null) {
+  const site = privacySiteForHost(host);
+  if (!site) return null;
+  const version = privacyFor(site, lang).version;
+  return version && version !== "preparing" && version === current ? version : null;
 }
