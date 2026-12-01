@@ -3,6 +3,7 @@
   "Delete now": "지금 삭제",
   "Confirm deletion": "삭제 확인",
   "Pending deletion": "삭제 대기 중",
+  "Restore": "복구",
   "Restore until {date}": "{date}까지 복구 가능",
   "Your case is pending deletion. You can restore it from Your cases.": "사건이 삭제 대기 중입니다. 내 사건에서 복구할 수 있습니다.",
   "Your case and its documents will be hidden. You have 30 days to restore them under Pending deletion in Your cases.": "사건과 서류가 숨겨집니다. 30일 이내에 내 사건의 삭제 대기 중 목록에서 복구할 수 있습니다.",
