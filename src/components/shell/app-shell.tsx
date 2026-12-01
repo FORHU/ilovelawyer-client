@@ -20,6 +20,7 @@ import { useApp } from "@/lib/store";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useDevice } from "@/components/device/device-provider";
 import { SensitiveInfoModal } from "@/components/consent/sensitive-info-modal";
+import { PrivacyNoticeBanner } from "@/components/consent/privacy-notice-banner";
 import { OnboardingBar } from "@/components/onboarding/onboarding-bar";
 import { AppHeader } from "./app-header";
 import { FirstCaseProvider, useFirstCase } from "./first-case";
@@ -107,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobile ? <MobileTop name={user?.name || ""} /> : <DesktopSide />}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
         {!mobile && <DesktopHeader />}
+        {user?.privacyNoticeNeedsReview && <PrivacyNoticeBanner key={user.id} userId={user.id} />}
         {banner &&<SuccessBanner message={banner} onDismiss={() => setBanner("")} />}
         {children}
       </div>
