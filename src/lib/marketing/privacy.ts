@@ -1,5 +1,6 @@
 import { PRIVACY_SECTIONS, SUPPORT_EMAIL, type LegalSection } from "./copy";
 import { PRIVACY_PH } from "./privacy-ph";
+import { koreanPrivacyInformation } from "./privacy-kr";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
 
@@ -23,14 +24,13 @@ export const PRIVACY_UK: PrivacyNotice = {
 
 /**
  * Each site's own notice, per language; null while its text is with counsel. Every site must have an
- * entry (a missing one fails typecheck), and no site may borrow another's: PH and KR show "being
- * prepared" rather than the UK text, which names UK law.
+ * entry (a missing one fails typecheck), and no site may borrow another's. KR has bilingual
+ * interim information while its final policy is being prepared.
  */
 export const PRIVACY_NOTICES: Record<TenantCode, Partial<Record<Lang, PrivacyNotice>> | null> = {
   UK: { en: PRIVACY_UK },
   PH: PRIVACY_PH && { en: PRIVACY_PH },
-  // Korean text: CI-16 (client#177 closed without it).
-  KR: null,
+  KR: { ko: koreanPrivacyInformation("ko"), en: koreanPrivacyInformation("en") },
 };
 
 const PREPARING: Record<Lang, PrivacyNotice> = {
