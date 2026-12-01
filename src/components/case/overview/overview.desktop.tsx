@@ -5,13 +5,13 @@ import { CaseDetails } from "@/components/case/overview/case-details";
 import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
 import { DownloadSummaryButton } from "./download-summary";
 import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
-import { buildSections, GetLawyerCard, NothingYet } from "./overview-sections";
+import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
 import { useOverview } from "./use-overview";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 
-export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps) {
+export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }: OverviewProps) {
   const { intake, error, running, updatePending, updateError, onUpdate } = useOverview(c);
   const t = useT();
   const aiOpen = useSite().intakeChat === "open";
@@ -51,6 +51,8 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps
             </div>
 
             <aside aria-label="Next steps" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+              {/* The lawyer the client chose first is their next step, so it leads. */}
+              <ChosenLawyerCard caseId={c.id} onOpenChat={onOpenChat} onOpenLawyer={onOpenLawyer} />
               <DownloadSummaryButton c={c} />
               {stillNeeded}
               {doubleCheck}
@@ -62,6 +64,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat }: OverviewProps
           </div>
         ) : (
           <div className="flex max-w-[640px] flex-col gap-4">
+            <ChosenLawyerCard caseId={c.id} onOpenLawyer={onOpenLawyer} />
             <CaseDetails c={c} defaultOpen />
             <p className="text-xs text-ink-2">{t("This is what you've told us about your case so far. It isn't legal advice.")}</p>
           </div>

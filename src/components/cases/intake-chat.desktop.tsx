@@ -10,6 +10,7 @@ import { inputClass, WizardLabel } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import type { IntakeMessage } from "@/lib/cases/use-intake-chat";
 import { sideLabel } from "@/lib/types";
+import { BrowseLawyersLink } from "./browse-lawyers-link";
 import { LiveDictationStatus } from "./live-dictation-status";
 import { useT } from "@/components/site/language-provider";
 import { REGIONS, STARTERS, type IntakeViewProps } from "./use-intake-controller";
@@ -230,6 +231,7 @@ export function IntakeChatDesktop({ creating, error, onCreate, onEditDetails, ha
                 {hasDraft ? t("Resume your form draft") : t("Prefer a form? Fill in a form")}
                 <ArrowRight size={14} className="text-gold" aria-hidden="true" />
               </button>
+              <BrowseLawyersLink />
             </div>
           </div>
         </div>

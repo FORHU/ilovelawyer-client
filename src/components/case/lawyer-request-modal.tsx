@@ -8,6 +8,7 @@ import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
 import { firstName, formatDateTime } from "@/lib/format";
+import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { toast } from "@/lib/toast";
 import {
   LAWYER_NOTE_MAX_LENGTH,
@@ -62,6 +63,8 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
       {
         onSuccess: (sent) => {
           close();
+          // Sent: a lawyer chosen first for this case has had their turn, by name or not.
+          useChosenLawyer.getState().forget(caseId);
           // Sent from the case itself, its Lawyer tab already shows the request: no link back to it.
           const link = pathname === `/cases/${caseId}` ? undefined : { href: `/cases/${caseId}`, label: t("Go to my case") };
           if (kr && lawyer) {
@@ -89,6 +92,16 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
             setAgreedVersion(null);
             void consent.refetch();
             setError(t("The consent wording has just been updated. Please read it again."));
+            return;
+          }
+          // Asked by name: the API checks the lawyer again on send, which can say no even when the
+          // case looked like a fit here (its type of issue was still being worked out).
+          if (name && err instanceof ApiError && err.code === "LAWYER_NOT_A_MATCH") {
+            setError(t("{name} doesn't take cases like this one. Close this and let us match you instead, or pick another lawyer.", { name }));
+            return;
+          }
+          if (name && err instanceof ApiError && err.code === "LAWYER_NOT_AVAILABLE") {
+            setError(t("{name} isn’t taking new requests right now", { name }));
             return;
           }
           setError(err instanceof Error ? err.message : t("Couldn't send your request. Try again."));

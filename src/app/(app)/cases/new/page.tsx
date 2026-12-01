@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { ChosenLawyerBanner } from "@/components/cases/chosen-lawyer-banner";
 import { IntakeChat } from "@/components/cases/intake-chat";
 import { GuideButton } from "@/components/tour/guide-button";
 import { useFirstCase } from "@/components/shell/first-case";
@@ -31,6 +32,7 @@ import {
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
 import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
+import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { usePricingQuery } from "@/lib/pricing";
 import { useApp } from "@/lib/store";
@@ -230,6 +232,8 @@ function NewCase() {
     // It's a case now, not a draft. The next New case starts a new one.
     if (id) removeDraft(id);
     if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
+    // A lawyer chosen first (Find a lawyer) goes with the case.
+    if (userId) useChosenLawyer.getState().attach(created.id, userId);
     const notUploaded = await uploadAll(created.id, files);
     useFailedUploads.getState().set(created.id, notUploaded);
     void sendMessage(created.id, text);
@@ -246,7 +250,9 @@ function NewCase() {
     chatState.current = { chat: { messages: [], step: "start", draft: EMPTY_INTAKE_DRAFT, asked: [], text: storyText }, files: [] };
     saveSoon();
   };
-  const onStoryCreated = () => {
+  const onStoryCreated = (caseId: string) => {
+    // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
+    if (userId) useChosenLawyer.getState().attach(caseId, userId);
     const id = draftId.current;
     if (id) removeDraft(id);
     if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
@@ -292,6 +298,7 @@ function NewCase() {
           {!storyMode && <TourHint className="mt-3" />}
         </div>
         )}
+        <ChosenLawyerBanner className="mx-auto mt-3 w-[calc(100%-2rem)] max-w-[736px] md:w-[calc(100%-3rem)]" />
         {storyMode ? (
           <StoryIntake
             initialText={readSearchText() ?? chatStart?.chat?.text ?? ""}
