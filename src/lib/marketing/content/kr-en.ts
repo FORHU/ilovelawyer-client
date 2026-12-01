@@ -245,7 +245,7 @@ export const KR_EN_CONTENT: LandingContent = {
       },
       {
         title: "How ilovelawyer earns money",
-        body: "ilovelawyer earns from the chat credits clients buy and the work-software subscriptions lawyers use. We take no fee for introducing or hiring a lawyer, and the lawyer's fee is agreed and paid directly between you and the lawyer.",
+        body: "ilovelawyer earns revenue from lawyer software subscriptions.",
       },
       {
         title: "AI and personal data",
@@ -256,19 +256,19 @@ export const KR_EN_CONTENT: LandingContent = {
   fees: {
     eyebrow: "Costs",
     title: "See every cost before you accept",
-    lede: "Everything you pay through ilovelawyer is shown before you pay, and nothing is charged until you agree.",
+    lede: "Preparing your case and requesting a lawyer are free.",
     cards: [
       {
         title: "Creating a case is free",
-        body: "Creating a case summary is free. Extra AI credits show their price, units, expiry and refund rights before you buy.",
+        body: "Each case includes 50 free AI messages.",
       },
       {
         title: "The lawyer's fee",
         body: "You choose the lawyer, and agree and pay their fee directly with them. ilovelawyer takes no fee from the lawyer's fee.",
       },
       {
-        title: "Payments and refunds",
-        body: "You can cancel unused AI credits within 7 days of buying them. Credits already used and exceptions set by law may be excluded, and the exact terms are shown before you pay.",
+        title: "Free lawyer requests",
+        body: "After using your included messages, you can still request a lawyer for free.",
       },
     ],
   },
@@ -305,15 +305,15 @@ export const KR_EN_CONTENT: LandingContent = {
       },
       {
         q: "How much does it cost?",
-        a: "Creating a case is free, and a new case includes chat credits. If you need more credits, you can buy them at the price shown before you pay. Requesting a lawyer is also free. You agree the lawyer's fee directly with the lawyer you chose.",
+        a: "Creating a case, the first 50 AI messages per case, and requesting a lawyer are free. Agree any legal fees directly with your lawyer.",
       },
       {
         q: "How does ilovelawyer make money?",
-        a: "In two ways: the chat credits clients buy, and the work-software subscriptions lawyers pay for. We take nothing for introducing or hiring a lawyer. See “How ilovelawyer earns money” above.",
+        a: "Lawyers pay for software subscriptions.",
       },
       {
         q: "Can I get a refund?",
-        a: "Yes. Unused credits can be cancelled and refunded within 7 days of buying them, under the law and our Refunds Policy. Credits already used and exceptions set by law may be excluded, and the exact terms are shown before you pay.",
+        a: "Our Refunds Policy explains how to ask about a past purchase. Paid credit packs are closed in Korea.",
       },
       {
         q: "What kinds of cases do you cover?",

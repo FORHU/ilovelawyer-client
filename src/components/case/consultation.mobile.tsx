@@ -13,6 +13,8 @@ import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
+import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
+import { useLanguage } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { cn } from "@/lib/cn";
@@ -29,7 +31,8 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
   // See consultation.desktop.tsx's identical note: RegionPrompt only shows while the case has no
   // region AND the AI's latest message is actually the jurisdiction question; #158's chips are
   // suppressed only for that exact collision, not whenever the region happens to be unset.
-  const { regionQuestion } = useSite();
+  const { regionQuestion, code } = useSite();
+  const { lang } = useLanguage();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -174,7 +177,13 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           <SensitiveInfoNotice />
         </div>
         {notice && <div className="mb-2 px-1 text-[13px] leading-[1.4] text-ink-2">{notice}</div>}
-        {out && (
+        {out && code === "KR" && (
+          <div className="space-y-2 p-3">
+            <p>{lang === "ko" ? "무료 AI 메시지를 모두 사용했습니다. 무료로 변호사에게 상담을 요청할 수 있습니다." : "You have used your free AI messages. Ask a lawyer for free."}</p>
+            {!openRequest && <ChooseLawyerLink caseId={c.id} />}
+          </div>
+        )}
+        {out && code !== "KR" && (
           <div className="mb-2.5 flex flex-col gap-3 rounded-card border border-line bg-subtle p-4">
             <div className="text-[14px] leading-[1.45]">
               <b>You&apos;re out of chat credits for this case.</b> Top up to keep going.

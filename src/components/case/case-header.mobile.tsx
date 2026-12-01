@@ -6,6 +6,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { cn } from "@/lib/cn";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
+import { useSite } from "@/components/site/site-provider";
 import { usePayment } from "@/lib/payment-store";
 import { useCaseActions } from "./use-case-actions";
 import { useCaseCredits } from "./use-case-credits";
@@ -27,6 +28,7 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
   const { percent, status } = useCaseCredits(c);
   const low = status !== "normal";
   const t = useT();
+  const kr = useSite().code === "KR";
   const usage = low && percent !== null ? t(", {percent}% used", { percent }) : "";
 
   return (
@@ -48,7 +50,7 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           </div>
           <h1 className="line-clamp-2 break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]">{c.title}</h1>
         </div>
-        <button
+        {kr ? <span className="self-center text-sm">{c.credits} {t("credits")}</span> : <button
           type="button"
           onClick={() => usePayment.getState().openFor(c.id)}
           data-tour="case-credits"
@@ -59,7 +61,7 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           {low && <TriangleAlert size={13} aria-hidden="true" className="mr-1 shrink-0" />}
           {c.credits}
           <span className="ml-1 font-medium">{t("credits")}</span>
-        </button>
+        </button>}
         <ActionMenu label={t("More actions")} tourId="case-menu" items={items} />
       </div>
       <div className="flex empty:hidden [&:not(:empty)]:mt-2">

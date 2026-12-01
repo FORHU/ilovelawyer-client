@@ -6,6 +6,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { ProgressBar, type ProgressTone } from "@/components/ui/progress-bar";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
+import { useSite } from "@/components/site/site-provider";
 import { usePayment } from "@/lib/payment-store";
 import { creditsStatus } from "@/lib/cases/credit-usage";
 import { useCaseActions } from "./use-case-actions";
@@ -29,6 +30,7 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
   const { items, modal } = useCaseActions(c);
   const { percent, status } = useCaseCredits(c);
   const t = useT();
+  const kr = useSite().code === "KR";
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line px-6 py-[14px]">
@@ -51,7 +53,7 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
         </div>
       </div>
       <div className="flex shrink-0 gap-2">
-        <button
+        {kr ? <span className="self-center text-sm">{c.credits} {t("credits")}</span> : <button
           type="button"
           onClick={() => usePayment.getState().openFor(c.id)}
           data-tour="case-credits"
@@ -72,7 +74,7 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
               )}
             </span>
           )}
-        </button>
+        </button>}
         <GetLawyerAction caseId={c.id} />
         <ActionMenu
           label={t("More actions")}

@@ -1,5 +1,5 @@
 // The Korean site's Refunds Policy, in Korean and in English for a visitor who switches language. It
-// covers only what ilovelawyer sells there (AI credits) and the withdrawal rights of the E-Commerce
+// covers only historic AI credit purchases and the withdrawal rights of the E-Commerce
 // Act (전자상거래법 제17조, 제18조), which the landing's fee card and FAQ point to. DRAFT: Korean counsel
 // reviews it before launch (FORHU/ilovelawyer-client#169). The UK page stays in copy.ts.
 
@@ -22,7 +22,7 @@ export const REFUNDS_SECTIONS_KO: LegalSection[] = [
   {
     title: "1. 적용 범위",
     blocks: [
-      "사건 만들기와 변호사 요청은 무료입니다. 이 정책은 이용자가 ilovelawyer에서 구매하는 AI 크레딧에만 적용됩니다.",
+      "사건 만들기와 변호사 요청은 무료입니다. 한국에서는 유료 AI 크레딧을 판매하지 않습니다. 이 정책은 과거에 구매한 크레딧에 적용됩니다.",
       "변호사의 보수는 이용자와 변호사가 따로 맺는 위임 계약에 따르며, 이 정책의 대상이 아닙니다.",
     ],
   },
@@ -79,7 +79,7 @@ export const REFUNDS_SECTIONS_KR_EN: LegalSection[] = [
   {
     title: "1. What this covers",
     blocks: [
-      "Creating a case and requesting a lawyer are free. This policy covers only the AI credits you buy from ilovelawyer.",
+      "Creating a case and requesting a lawyer are free. Paid AI credit packs are closed in Korea. This policy covers past purchases.",
       "A lawyer's fee falls under your own agreement with that lawyer and is not covered by this policy.",
     ],
   },
