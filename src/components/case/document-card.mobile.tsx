@@ -8,7 +8,7 @@ import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
 import { useDeleteDocumentMutation, useRetryDocumentMutation } from "@/lib/cases/queries";
 import { cn } from "@/lib/cn";
 import type { CaseDocument } from "@/lib/types";
-import { KindBadge, documentMeta, useDocumentStatus, usedLabel } from "./document-row";
+import { FailedIcon, KindBadge, documentMeta, failureMessage, useDocumentStatus, usedLabel } from "./document-row";
 import { useT } from "@/components/site/language-provider";
 
 /** One document on a phone: a card. Tapping it opens its details in a sheet; the "…" opens the
@@ -74,7 +74,10 @@ export function DocumentCardMobile({
         >
           <KindBadge name={d.name} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-[15px] font-medium">{d.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[15px] font-medium">{d.name}</span>
+              {d.status === "FAILED" && <FailedIcon d={d} />}
+            </span>
             <span className="text-[12.5px] text-ink-2">{documentMeta(d)}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={cn("rounded-full px-2 py-[2px] text-[11.5px] font-medium", status.className)}>{t(status.text)}</span>
@@ -95,7 +98,9 @@ export function DocumentCardMobile({
 
       {d.status === "FAILED" && (
         <div className="mx-3 mb-3 flex flex-col gap-2 rounded-xl border border-error-line bg-error-bg px-3 py-2.5 text-[13px] text-error-ink">
-          <span>{t("We couldn't read this file. Try a PDF or a clearer scan — your lawyer can still see it.")}</span>
+          <span>
+            {t(failureMessage(d))} {t("It won't be sent to your lawyer.")}
+          </span>
           <Button variant="soft" size="lg" className="w-full" onClick={() => retry.mutate(d.id)} disabled={retry.isPending}>
             <RotateCw size={14} aria-hidden />
             {retry.isPending ? t("Retrying…") : t("Retry reading")}
@@ -111,7 +116,7 @@ export function DocumentCardMobile({
       <BottomSheet open={sheet === "actions"} onClose={close} title={d.name}>
         <SheetRow
           icon={<Eye size={18} />}
-          disabled={opening}
+          disabled={opening || d.status === "FAILED"}
           // Opened inside this tap, before anything else: a tab opened later is blocked on iOS.
           onSelect={() => {
             onOpen();
@@ -180,7 +185,7 @@ export function DocumentCardMobile({
                 variant="dark"
                 size="lg"
                 className="w-full"
-                disabled={opening}
+                disabled={opening || d.status === "FAILED"}
                 // Opened inside this tap, before anything else: a tab opened later is blocked on iOS.
                 onClick={onOpen}
               >
