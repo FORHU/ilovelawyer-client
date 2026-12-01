@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useGoogleLogin } from "@react-oauth/google";
 import { Mail } from "lucide-react";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import {
@@ -261,19 +260,18 @@ export function UnifiedAuth() {
     );
   }
 
-  const googleLogin = useGoogleLogin({
-    onSuccess: ({ access_token }) => {
-      googleTokenRef.current = access_token;
-      submitGoogle(access_token, googleRememberRef.current);
+  const googleButtonProps = {
+    beforeLogin: () => {
+      clearMessages();
+      googleRememberRef.current = tab === "signin" ? remember : true;
+    },
+    onToken: (token: string) => {
+      googleTokenRef.current = token;
+      submitGoogle(token, googleRememberRef.current);
     },
     onError: () => setError(t("Couldn't connect to Google. Try again.")),
-  });
-
-  function launchGoogle() {
-    clearMessages();
-    googleRememberRef.current = tab === "signin" ? remember : true;
-    googleLogin();
-  }
+    pending: googleLoginMutation.isPending,
+  };
 
   function exitGoogleLink() {
     googleTokenRef.current = null;
@@ -493,7 +491,7 @@ export function UnifiedAuth() {
         <>
           {onboarding && !emailOpen && (
             <div className="flex flex-col gap-3">
-              <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+              <GoogleButton {...googleButtonProps} />
               <button
                 type="button"
                 onClick={() => setEmailOpen(true)}
@@ -599,7 +597,7 @@ export function UnifiedAuth() {
               </button>
 
               <GoogleDivider />
-              <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+              <GoogleButton {...googleButtonProps} />
             </form>
           )}
 
@@ -716,7 +714,7 @@ export function UnifiedAuth() {
               {!onboarding && (
                 <>
                   <GoogleDivider />
-                  <GoogleButton onClick={launchGoogle} pending={googleLoginMutation.isPending} />
+                  <GoogleButton {...googleButtonProps} />
                 </>
               )}
             </form>

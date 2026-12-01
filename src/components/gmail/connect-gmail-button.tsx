@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useGoogleLogin } from "@react-oauth/google";
+import { GoogleAuthProvider } from "@/components/auth/google-auth-provider";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
@@ -44,7 +45,13 @@ export function EmailImportConsentPoints() {
  * popup opens (the popup has to open straight from the click, or the browser blocks it), and the
  * connect waits for it, since the API refuses to connect without it.
  */
-export function ConnectGmailButton({ label, className }: { label?: string; className?: string }) {
+type ConnectProps = { label?: string; className?: string };
+
+export function ConnectGmailButton(props: ConnectProps) {
+  return <GoogleAuthProvider><GmailAuthorization {...props} /></GoogleAuthProvider>;
+}
+
+function GmailAuthorization({ label, className }: ConnectProps) {
   const connect = useConnectGmailMutation();
   const t = useT();
   const agree = useAgreeToEmailImportMutation();
