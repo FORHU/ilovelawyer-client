@@ -56,7 +56,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
             {questions}
             {empties.length > 0 && <NothingYet sections={empties} />}
             <CaseDetails c={c} defaultOpen={!intake.generatedAt && intake.status !== "RUNNING"} />
-            <GetLawyerCard caseId={c.id} fullWidth />
+            <GetLawyerCard caseId={c.id} />
             <InviteOwnLawyerCard caseId={c.id} />
             <DownloadSummaryButton c={c} size="lg" />
             <p className="text-[12.5px] leading-[1.5] text-ink-2">

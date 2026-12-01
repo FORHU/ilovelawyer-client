@@ -33,11 +33,11 @@ export const TRUST_CARDS = [
   },
   {
     title: "What solicitors can see",
-    body: "Before sharing, we show which solicitors receive which details and why. Solicitors first see an anonymised summary that leaves out names and documents. Up to three can take up your request, and each also sees the names of the people and organisations in your case, only to check for a conflict of interest. Only the solicitor you hire and pay can read your case, its documents and your chat with the AI.",
+    body: "Before sending, we show what you will share with the solicitor you choose. They can review your summary and check for a conflict of interest. Once they approve your request, your solicitor can read your case, its documents and your chat with the AI.",
   },
   {
     title: "How ilovelawyer is paid",
-    body: "You can buy chat credits for your case. If you hire a solicitor, you pay through ilovelawyer: their fee, plus ilovelawyer's platform fee. Both are shown on the quote before you agree to anything. The solicitor receives their full fee, and the platform fee doesn't change what they charge you.",
+    body: "You can buy chat credits for your case. If you hire a solicitor, you pay the solicitor directly. ilovelawyer takes no part of their fee.",
   },
   {
     title: "Your data and AI",
@@ -60,27 +60,27 @@ export const FAQS = [
   },
   {
     q: "Do you check that solicitors are registered?",
-    a: "Yes. Before a solicitor can receive requests or send quotes, one of our team checks them against their regulator's register: the Solicitors Regulation Authority (SRA), the Law Society of Scotland or the Law Society of Northern Ireland. We confirm that the name matches, that they are currently practising, and which parts of the UK they are qualified in. If a solicitor changes those details, they can't take new requests until we have checked again. A registration check is not a recommendation or endorsement of a solicitor's services.",
+    a: "Yes. Before a solicitor can receive requests, one of our team checks them against their regulator's register: the Solicitors Regulation Authority (SRA), the Law Society of Scotland or the Law Society of Northern Ireland. We confirm that the name matches, that they are currently practising, and which parts of the UK they are qualified in. If a solicitor changes those details, they can't take new requests until we have checked again. A registration check is not a recommendation or endorsement of a solicitor's services.",
   },
   {
     q: "Do solicitors see my name?",
-    a: "They first see an anonymised summary that leaves out names and documents. Solicitors who take up your request also see the names of the people and organisations in your case, only to check for a conflict of interest. The solicitor you hire and pay can read your case, its documents and your chat with the AI, and may keep a copy afterwards, as solicitors are required to keep their files.",
+    a: "They first see an anonymised summary that leaves out names and documents. The solicitor you choose can also see the names of the people and organisations in your case, only to check for a conflict of interest. The solicitor you hire can read your case, its documents and your chat with the AI, and may keep a copy afterwards, as solicitors are required to keep their files.",
   },
   {
     q: "How much does it cost?",
-    a: "Creating a case is free, and each new case includes a number of chat credits, shown before you create it. You can buy more credits if you need them, at the price shown before you pay. Requesting a solicitor is free too. If you hire a solicitor, you pay their fee plus ilovelawyer's platform fee, and the quote shows both before you agree to anything. Solicitors quote their fee including VAT, and nothing is added when you pay: the total on the quote is the amount you pay.",
+    a: "Creating a case is free, and each new case includes chat credits. You can buy more at the price shown before you pay. Requesting a solicitor is free. If you hire one, you pay the solicitor directly.",
   },
   {
     q: "How does ilovelawyer make money?",
-    a: "In two ways: the chat credits you can buy for your case, and a platform fee added to a solicitor's quote when you hire them. The solicitor receives their full fee. See \"How ilovelawyer is paid\" above for details.",
+    a: "You can buy additional chat credits for your case. You agree legal fees with your solicitor and pay them directly. See How ilovelawyer is paid above.",
   },
   {
     q: "Can I get a refund?",
-    a: "Yes, in the situations described in our Refunds Policy, including your right to cancel within 14 days. That policy also covers what you pay through ilovelawyer when you hire a solicitor.",
+    a: "Our Refunds Policy explains refunds for AI credit purchases, including your right to cancel within 14 days. For a refund of legal fees, contact the solicitor you paid.",
   },
   {
-    q: "What if I don't like any of the quotes?",
-    a: "You don't have to choose one, and you pay nothing for the quotes. Only a solicitor you hire and pay can read your full case.",
+    q: "What if my solicitor cannot take my case?",
+    a: "You can choose another solicitor in the directory and send them a new request.",
   },
   {
     q: "What types of case do you handle?",
@@ -127,7 +127,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       [
         "To provide the service you asked for (contract).",
         "To anonymise your summary and send it to solicitors, and to show those who take up your request the names in your case for a conflict check (contract).",
-        "To share your case with the solicitor you hire and pay (contract and your instruction).",
+        "To share your case with the solicitor you hire (contract and your instruction).",
         "To prevent fraud and keep the service secure (legitimate interests).",
         "To meet legal obligations (legal obligation).",
         "Marketing, only if you opt in (consent).",
@@ -141,7 +141,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     title: "Who we share it with",
-    blocks: ["The solicitor you hire and pay (your case, its documents and your chat with the AI; they may keep a copy afterwards, as solicitors are required to keep their files), solicitors who take up your request (an anonymised summary, plus the names in your case for a conflict check), our payment provider, hosting and AI providers acting on our instructions, and authorities where the law requires. We do not sell your data."],
+    blocks: ["The solicitor you hire (your case, its documents and your chat with the AI; they may keep a copy afterwards, as solicitors are required to keep their files), solicitors who take up your request (an anonymised summary, plus the names in your case for a conflict check), our payment provider, hosting and AI providers acting on our instructions, and authorities where the law requires. We do not sell your data."],
   },
   {
     title: "Where it is stored",
@@ -166,7 +166,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
 export const REFUNDS_SECTIONS: LegalSection[] = [
   {
     title: "1. Who this covers",
-    blocks: ["Creating a case is free, and so is requesting a solicitor. This policy covers what you pay through ilovelawyer: AI credit top-ups, and a solicitor's quote with ilovelawyer's platform fee."],
+    blocks: ["Creating a case and requesting a solicitor are free. This policy covers AI credit purchases. You pay your solicitor directly for their services."],
   },
   {
     title: "2. Your right to cancel (14 days)",
@@ -181,12 +181,12 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
     blocks: ["Unused credits can be refunded within 14 days of purchase. Credits that have been used cannot be refunded. [DECISION: whether credits expire and when.]"],
   },
   {
-    title: "5. Paying a solicitor's quote",
-    blocks: ["When you hire a solicitor, you pay their fee and ilovelawyer's platform fee through ilovelawyer. [DECISION: when these are refunded, including what happens to the platform fee and to work the solicitor has already done.]"],
+    title: "5. Paying your solicitor",
+    blocks: ["You pay your solicitor directly. Contact your solicitor about a refund of legal fees. If you need help with an earlier payment collected by ilovelawyer, contact our support team."],
   },
   {
     title: "6. If something went wrong",
-    blocks: [`If the service was faulty, not as described, or a solicitor you hired never responded, tell us at ${SUPPORT_EMAIL} within [30] days and we will review it and, where fair, refund you.`],
+    blocks: [`If the service was faulty, or was not as described, tell us at ${SUPPORT_EMAIL} within [30] days and we will review it and, where fair, refund you.`],
   },
   { title: "7. How refunds are paid", blocks: ["Refunds go back to the original payment method within [14] days of us agreeing the refund."] },
   {

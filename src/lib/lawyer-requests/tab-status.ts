@@ -7,7 +7,7 @@ export type TabStatusTone = "warn" | "error" | "success";
 type RequestStatus = Pick<LawyerRequest, "status" | "workflow">;
 
 function directStatus(request: RequestStatus) {
-  if (request.workflow !== "KR_DIRECT") return;
+  if (request.workflow !== "KR_DIRECT" && request.workflow !== "DIRECT") return;
   switch (request.status) {
     case "ROUTED": return { text: tr("Request sent"), tone: "warn" } as const;
     case "ENGAGED": return { text: tr("Consultation request approved"), tone: "success" } as const;

@@ -13,6 +13,8 @@ describe("lawyerTabStatus", () => {
   });
 
   it("keeps direct Korean requests distinct from existing requests on the same site", () => {
+    expect(requestStatusText({ status: "ROUTED", workflow: "DIRECT" })).toBe("Request sent");
+    expect(lawyerTabStatus("ENGAGED", "Anne", "DIRECT").text).toBe("Consultation request approved");
     expect(requestStatusText({ status: "ROUTED", workflow: "KR_DIRECT" })).toBe("Request sent");
     expect(lawyerTabStatus("ENGAGED", "Kim", "KR_DIRECT").text).toBe("Consultation request approved");
     expect(lawyerTabStatus("ROUTED", null, "LEGACY").text).toBe("Finding a lawyer");

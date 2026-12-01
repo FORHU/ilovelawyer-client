@@ -45,7 +45,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     intakeChat: "open",
     storyIntake: "open",
     regionQuestion: true,
-    paysLawyerDirectly: false,
+    paysLawyerDirectly: true,
     lawyerAppUrl: lawyerAppUrl("UK"),
     seo: {
       title: "ilovelawyer",
@@ -61,7 +61,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     intakeChat: "coming-soon",
     storyIntake: "off",
     regionQuestion: false,
-    paysLawyerDirectly: false,
+    paysLawyerDirectly: true,
     lawyerAppUrl: lawyerAppUrl("PH"),
     seo: {
       title: "ilovelawyer Philippines",

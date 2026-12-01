@@ -9,7 +9,7 @@ import { useCaseAvailability } from "@/components/lawyers/use-case-availability"
 import { useCasesQuery } from "@/lib/cases/queries";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
-import { formatDateTime, firstName } from "@/lib/format";
+import { firstName } from "@/lib/format";
 import { useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { firstConsultationLabel, takesCase, useMarketplaceCase, type ClientLawyer } from "@/lib/lawyers/marketplace";
@@ -44,7 +44,7 @@ function BlockedNotice({ reason, onLeave }: { reason: BlockedReason; onLeave?: (
 
 /**
  * Asking this lawyer: the case to send, then the request form (useLawyerRequestForm) with their
- * name, so only they are offered it for 24 hours before it goes to every matching lawyer. Once sent,
+ * name, so the request goes to that lawyer. Once sent,
  * the case's open request says so here. On the lawyer's profile, and in the marketplace card's
  * Request modal. `available` is the profile's; a listed lawyer is always taking requests. `onLeave`
  * runs before the request form opens or a link is followed, so a modal holding this can close first.
@@ -89,20 +89,19 @@ export function RequestPanel({
     router.push(kr ? "/cases/new?mode=form" : "/cases/new");
   };
 
-  const openForm = (named: boolean) => {
+  const openForm = () => {
     if (!caseId) return;
     onLeave?.();
-    useLawyerRequestForm.getState().openFor(caseId, named ? { id: lawyer.id, name: lawyer.name } : undefined);
+    useLawyerRequestForm.getState().openFor(caseId, { id: lawyer.id, name: lawyer.name });
   };
 
   // Why "Request" is off, and what to do about it: the case's own reasons (the API's eligibility)
   // first, since they stop any request, then this lawyer's.
   let blocked: BlockedReason | null = null;
   if (theCase && availability.code === "REQUEST_ALREADY_OPEN") {
-    const holder = open?.requestedOnly && open.requestedLawyer ? (firstName(open.requestedLawyer.name) ?? open.requestedLawyer.name) : null;
     blocked = {
       title: t("This case already has a request open"),
-      body: kr ? t("Open your case to check the current consultation request.") : `${holder ? t("“{title}” is with {name} right now.", { title: theCase.title, name: holder }) : t("“{title}” has been sent to matching lawyers already.", { title: theCase.title })} ${t("A case can only have one request at a time. To ask {name} instead, withdraw that request from the case’s Lawyer tab first.", { name })}`,
+      body: t("Open your case to check the current consultation request."),
       link: { href: `/cases/${theCase.id}`, label: t("Open the case’s Lawyer tab") },
     };
   } else if (theCase && availability.code) {
@@ -122,7 +121,7 @@ export function RequestPanel({
   } else if (!available) {
     blocked = {
       title: t("{name} isn’t taking new requests right now", { name }),
-      body: kr ? t("Choose another available lawyer.") : t("They may be busy or away. You can still let us match you with other verified lawyers who handle cases like yours."),
+      body: t("Choose another available lawyer."),
     };
   } else if (theCase && availability.canRequest && !fits) {
     const caseAreas = areasLabel(theCase.areas) || t("its type of issue");
@@ -130,9 +129,9 @@ export function RequestPanel({
     blocked = {
       title: t("{name} doesn’t take cases like this one", { name }),
       // The UK's parts of the UK only on the UK: another site's lawyers take its whole country.
-      body: kr ? t("Choose a lawyer who handles this type of case.") : regionQuestion
-        ? `“${theCase.title}” is about ${caseAreas} in ${theCase.ukJurisdiction ?? "outside the UK"}. ${name} handles ${handles} in ${lawyer.qualifiedJurisdictions.join(", ") || "other parts of the UK"}. Choose another case, or let us match you with a lawyer who fits.`
-        : t("“{title}” is about {areas}. {name} handles {handles}. Choose another case, or let us match you with a lawyer who fits.", { title: theCase.title, areas: caseAreas, name, handles }),
+      body: regionQuestion
+        ? `“${theCase.title}” is about ${caseAreas} in ${theCase.ukJurisdiction ?? "outside the UK"}. ${name} handles ${handles} in ${lawyer.qualifiedJurisdictions.join(", ") || "other parts of the UK"}. Choose another case or another lawyer.`
+        : t("“{title}” is about {areas}. {name} handles {handles}. Choose another case or another lawyer.", { title: theCase.title, areas: caseAreas, name, handles }),
     };
   }
 
@@ -186,15 +185,13 @@ export function RequestPanel({
                 <span className="flex size-6 items-center justify-center rounded-full bg-success-bg text-success-ink">
                   <Check size={14} aria-hidden />
                 </span>
-                {sentToThem.workflow === "KR_DIRECT" || sentToThem.requestedOnly ? t("Sent to {name}", { name }) : t("Sent to {name} and other lawyers", { name })}
+                {t("Sent to {name}", { name })}
               </div>
               <p className="text-[13px] leading-[1.6] text-ink-2">
-                {sentToThem.workflow === "KR_DIRECT" ? t("Open your case to check the current consultation request.") : sentToThem.requestedOnly && sentToThem.routingExpiresAt
-                  ? t("{name} has until {date} to take it up. If they don’t, it goes to other verified lawyers who match.", { name, date: formatDateTime(sentToThem.routingExpiresAt) })
-                  : t("{name} couldn’t take it up in time, so other verified lawyers who match can now send you a quote.", { name })}
+                {t("Open your case to check the current consultation request.")}
               </p>
               <Link
-                href={sentToThem.workflow === "KR_DIRECT" ? `/cases/${sentToThem.caseId}?tab=lawyer` : `/cases/${sentToThem.caseId}`}
+                href={`/cases/${sentToThem.caseId}?tab=lawyer`}
                 onClick={onLeave}
                 className={cn(buttonClass("dark", "sm"), "self-start text-white no-underline hover:text-white")}
               >
@@ -204,18 +201,16 @@ export function RequestPanel({
           ) : (
             <>
               {blocked && <BlockedNotice reason={blocked} onLeave={onLeave} />}
-              <Button variant="dark" size="xl" className="w-full !text-[14px]" disabled={!canAsk} onClick={() => openForm(true)}>
+              <Button variant="dark" size="xl" className="w-full !text-[14px]" disabled={!canAsk} onClick={openForm}>
                 {t("Request {name}", { name })}
               </Button>
-              {!kr && <Button variant="soft" size="lg" className="w-full" disabled={!availability.canRequest} onClick={() => openForm(false)}>
-                {t("Let us match me instead")}
-              </Button>}
+
             </>
           )}
         </>
       )}
       <p className="text-[12.5px] leading-[1.6] text-ink-2">
-        {kr ? t("Only {name} will receive this consultation request.", { name: lawyer.name }) : t("Only {name} gets this request at first. They’ll check for conflicts and can send you a quote. If they pass, or don’t take it up within 24 hours, it goes to other verified lawyers who match.", { name })}
+        {t("Only {name} will receive this consultation request.", { name: lawyer.name })}
       </p>
     </div>
   );

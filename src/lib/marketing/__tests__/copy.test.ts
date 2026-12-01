@@ -37,13 +37,12 @@ describe("the wording", () => {
     expect(FAQS.find((f) => f.q === "How much does it cost?")?.a).toContain("Creating a case is free");
   });
 
-  it("matches the app on what hiring a solicitor costs: their fee plus a platform fee", () => {
-    for (const old of ["referral fee", "added to your bill", "paid by the solicitor", "out of their own business"]) {
-      expect(everything.toLowerCase()).not.toContain(old);
+  it("explains direct payment throughout the UK hiring and refunds copy", () => {
+    for (const text of [TRUST_CARDS.find((card) => card.title === "How ilovelawyer is paid")?.body,
+      FAQS.find((faq) => faq.q === "How much does it cost?")?.a, legalText(REFUNDS_SECTIONS).join(" ")]) {
+      expect(text).toMatch(/solicitor directly/);
+      expect(text).not.toMatch(/platform fee|through ilovelawyer/i);
     }
-    expect(TRUST_CARDS.find((c) => c.title === "How ilovelawyer is paid")?.body).toContain("their fee, plus ilovelawyer's platform fee");
-    expect(FAQS.find((f) => f.q === "How much does it cost?")?.a).toContain("platform fee");
-    expect(legalText(REFUNDS_SECTIONS).join(" ")).toContain("platform fee");
   });
 
   it("matches the consent text on what solicitors see", () => {
