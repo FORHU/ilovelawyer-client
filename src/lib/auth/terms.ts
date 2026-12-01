@@ -145,6 +145,7 @@ const BASE_SECTIONS: TermsSection[] = [
 // Refunds Policy (refunds-kr.ts) says. terms-ko.ts is the Korean of these. UK and PH keep BASE_SECTIONS.
 // DRAFT pending review by Korean counsel.
 const KR_EN_PARAGRAPHS: Record<string, string[]> = {
+  "Section 06": ["Requesting a lawyer is free. Only the lawyer you choose receives your consultation area. The lawyer may see the names you provide for a conflict check with your agreement. The lawyer receives the agreed case materials only after approving the request.", "Lawyers are independent professionals. You agree the scope and fees directly with your lawyer."],
   "Section 04": [
     "Creating a case is free, and each new case includes a number of chat credits, shown before you create it. Each question you ask the AI uses one credit. You can buy more credits for a case at any time, at the price shown before you pay. Prices may change, but never for a payment you have already made.",
     "Credits belong to the case they were bought for and can't be moved to another case. They can't be exchanged for cash, except for refunds under the Refunds Policy and Section 09. Attaching documents and requesting a lawyer don't use credits.",

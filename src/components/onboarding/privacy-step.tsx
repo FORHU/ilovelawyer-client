@@ -11,6 +11,7 @@ import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { useRestoreSessionQuery } from "@/lib/auth/mutations";
 import { useSession } from "@/lib/auth/session";
+import { KrAiChoices } from "@/components/consent/kr-ai-choices";
 import { useSensitiveInfoStatus, useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import { useConsents } from "@/lib/consent/consents";
 import { useOnline } from "@/lib/use-online";
@@ -60,8 +61,8 @@ export function PrivacyStep() {
     if (status === "signedOut") router.replace("/login");
   }, [status, router]);
   useEffect(() => {
-    if (answer === "granted" && !set.isPending && !set.isSuccess) router.replace(FIRST_CASE_PATH);
-  }, [answer, set.isPending, set.isSuccess, router]);
+    if (site.code !== "KR" && answer === "granted" && !set.isPending && !set.isSuccess) router.replace(FIRST_CASE_PATH);
+  }, [answer, set.isPending, set.isSuccess, router, site.code]);
 
   // The earlier answer couldn't be read (after the query's own retries): say so, rather than wait.
   if (status === "signedIn" && answer === undefined && consents.isError) {
@@ -76,6 +77,7 @@ export function PrivacyStep() {
     );
   }
 
+  if (site.code === "KR" && status === "signedIn") return <OnboardingFrame step={{ n: 2, total: 2 }}><OnboardingHeading eyebrow="개인정보" title="AI 기능 사용 동의" /><KrAiChoices source="first_login" /><Button onClick={() => router.replace(FIRST_CASE_PATH)}>계속</Button></OnboardingFrame>;
   if (status !== "signedIn" || answer === undefined || answer === "granted") {
     return (
       <OnboardingFrame step={{ n: 2, total: 2 }}>

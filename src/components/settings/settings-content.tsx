@@ -7,6 +7,7 @@ import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
 import { SensitiveInfoPoints } from "@/components/consent/sensitive-info-modal";
 import { useLogoutMutation } from "@/lib/auth/mutations";
 import { useSession } from "@/lib/auth/session";
+import { KrAiChoices } from "@/components/consent/kr-ai-choices";
 import { useSensitiveInfoStatus, useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import { useDisconnectGmailMutation } from "@/lib/gmail/queries";
 import { setLanguage, useLanguage, useT } from "@/components/site/language-provider";
@@ -132,6 +133,7 @@ function AiUseTab() {
   const [confirming, setConfirming] = useState(false);
   const t = useT();
   const on = status === "granted";
+  if (useSite().code === "KR") return <KrAiChoices source="settings" />;
 
   return (
     <div className="flex flex-col gap-5">

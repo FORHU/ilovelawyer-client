@@ -177,5 +177,5 @@ export function useLawyersQuery(params: LawyerListParams) {
 export function useLawyerQuery(id: string) {
   const userId = useSession((s) => s.user?.id);
   const open = useSite().clientRequests === "open";
-  return useQuery({ queryKey: ["marketplace-lawyer", userId, id], queryFn: () => getLawyer(id), enabled: !!userId && open, staleTime: 1000 * 60 });
+  return useQuery({ queryKey: ["marketplace-lawyer", userId, id], queryFn: () => getLawyer(id), enabled: !!id && !!userId && open, staleTime: 1000 * 60 });
 }
