@@ -38,9 +38,9 @@ export function privacyFor(site: TenantCode, lang: Lang): PrivacyNotice {
 }
 
 /** Dismissal records the revision actually readable at this host's /privacy. */
-export function reviewableVersion(host: string | null, lang: Lang, current?: string | null) {
+export function reviewableVersion(host: string | null, accountSite: string | undefined, lang: Lang, current?: string | null) {
   const site = privacySiteForHost(host);
-  if (!site) return null;
+  if (!site || site !== accountSite) return null;
   const version = privacyFor(site, lang).version;
   return version && version !== "preparing" && version === current ? version : null;
 }

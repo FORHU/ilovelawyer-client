@@ -8,13 +8,14 @@ const text = (sections: LegalSection[]) => sections.flatMap((s) => [s.title, ...
 describe("/privacy picks each site's own notice", () => {
   it("only allows dismissal for the readable revision on this host", () => {
     const ph = privacyFor("PH", "en").version;
-    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", ph)).toBe(ph);
-    expect(reviewableVersion("ilovelawyer.com", "en", PRIVACY_UK.version)).toBe(PRIVACY_UK.version);
-    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", PRIVACY_UK.version)).toBeNull();
-    expect(reviewableVersion("ph-client.ilovelawyer.com", "en", "newer")).toBeNull();
-    expect(reviewableVersion("ph-client.ilovelawyer.com", "en")).toBeNull();
-    expect(reviewableVersion("unknown.example", "en", PRIVACY_UK.version)).toBeNull();
-    expect(reviewableVersion("kr-client.ilovelawyer.com", "ko", "preparing")).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "PH", "en", ph)).toBe(ph);
+    expect(reviewableVersion("ilovelawyer.com", "UK", "en", PRIVACY_UK.version)).toBe(PRIVACY_UK.version);
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "UK", "en", ph)).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "PH", "en", PRIVACY_UK.version)).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "PH", "en", "newer")).toBeNull();
+    expect(reviewableVersion("ph-client.ilovelawyer.com", "PH", "en")).toBeNull();
+    expect(reviewableVersion("unknown.example", "UK", "en", PRIVACY_UK.version)).toBeNull();
+    expect(reviewableVersion("kr-client.ilovelawyer.com", "KR", "ko", "preparing")).toBeNull();
   });
 
   it("has an entry for every site", () => {

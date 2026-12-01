@@ -22,7 +22,7 @@ export function PrivacyNoticeBanner({ userId }: { userId: string }) {
   });
 
   if (user?.id !== userId || !user.privacyNoticeNeedsReview) return null;
-  const version = reviewableVersion(window.location.host, lang, user.privacyNoticeCurrentVersion);
+  const version = reviewableVersion(window.location.host, user.tenant?.code, lang, user.privacyNoticeCurrentVersion);
   if (!version) return null;
 
   return (
