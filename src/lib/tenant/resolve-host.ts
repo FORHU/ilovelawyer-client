@@ -29,10 +29,17 @@ const CLIENT_HOST_SITE_MAP: Record<string, TenantCode> = Object.fromEntries(
 export function resolveClientSite(host: string | null | undefined): TenantCode | null {
   if (!host) return null;
   const name = (host.split(":")[0] ?? "").trim().toLowerCase();
-  return CLIENT_HOST_SITE_MAP[name] ?? null;
+  return Object.hasOwn(CLIENT_HOST_SITE_MAP, name) ? CLIENT_HOST_SITE_MAP[name] : null;
 }
 
 /** The site a request on `host` shows: its own, or the UK for any other host (DEFAULT_SITE). */
 export function siteForHost(host: string | null | undefined): TenantCode {
   return resolveClientSite(host) ?? DEFAULT_SITE;
+}
+
+/** Privacy information must match a known market, including the original UK client aliases. */
+export function privacySiteForHost(host: string | null): TenantCode | null {
+  const name = host?.split(":")[0].trim().toLowerCase();
+  const ukAliases = ["ilovelawyer.com", "www.ilovelawyer.com", "app.ilovelawyer.com", "client-local.ilovelawyer.com", "localhost", "127.0.0.1"];
+  return name && ukAliases.includes(name) ? "UK" : resolveClientSite(host);
 }

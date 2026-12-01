@@ -4,8 +4,7 @@ import { PRIVACY_UK } from "../privacy";
 
 const text = (sections: LegalSection[]) => sections.flatMap((s) => [s.title, ...s.blocks.flat()]).join("\n");
 
-// shortcut: skipped while the live UK notice is still the draft; drop the skip when its released text lands (#207).
-describe.skipIf(PRIVACY_UK.version === "uk-draft")("the UK privacy notice", () => {
+describe("the UK privacy notice", () => {
   const all = text(PRIVACY_UK.sections);
 
   it("keeps none of the old payment wording", () => {

@@ -115,52 +115,28 @@ export interface LegalSection {
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     title: "Who we are",
-    blocks: [`${COMPANY.name}, a Delaware corporation (File No. ${COMPANY.fileNo}), ${COMPANY.address}. Representative: ${COMPANY.representative}. We are the data controller. Contact: ${SUPPORT_EMAIL}. [UK GDPR representative address: CONFIRM.] [ICO registration number: REQUIRED if applicable.]`],
+    blocks: [OPERATOR_NOTE, "This interim notice explains how information is used when you use the UK client service. You can use the contact above for questions about this notice or your case data."],
   },
   {
-    title: "What we collect",
-    blocks: ["Account details (name, email, phone); the information you give us about your situation, including anything you upload, which may include sensitive information; payment details (handled by our payment provider, Stripe: we do not store your card number); technical data (device, IP address, cookies); and messages with your solicitor."],
+    title: "Your account and case",
+    blocks: ["We use your sign-in and contact details to run your account. We store the case notes, messages and files you choose to add so you can organise your case. These can contain sensitive information about you and other people. Please share only what your case needs.", "If you connect Gmail, the service uses the permission you grant to help you select messages to add to a case. If you sign in or connect Gmail using Google, those screens load Google's sign-in service."],
   },
   {
-    title: "Why we use it, and our legal basis",
-    blocks: [
-      [
-        "To provide the service you asked for (contract).",
-        "To anonymise your summary and send it to solicitors, and to show those who take up your request the names in your case for a conflict check (contract).",
-        "To share your case with the solicitor you hire (contract and your instruction).",
-        "To prevent fraud and keep the service secure (legitimate interests).",
-        "To meet legal obligations (legal obligation).",
-        "Marketing, only if you opt in (consent).",
-        "[Special category data: if your case involves health, ethnicity, sexuality, etc., we rely on your explicit consent. CONFIRM LEGAL BASIS WITH SOLICITOR.]",
-      ],
-    ],
+    title: "Requesting a solicitor",
+    blocks: ["When you ask a particular solicitor for help, that solicitor can review a summary and the names needed for a conflict check. If they approve the case, they can receive the case materials you agreed to share. The solicitor may keep their own professional file. You pay your solicitor directly. If you paid for a service previously, the associated transaction and refund records may still be held."],
   },
   {
-    title: "AI processing",
-    blocks: ["We use AI to help summarise and organise what you tell us. [Name of AI providers and where processing happens: CONFIRM.] Your content is [not used to train AI models: CONFIRM WITH PROVIDER TERMS]. AI output can be wrong, and a person decides what to do with it. No decision with legal effect is made about you by AI alone."],
+    title: "AI and service providers",
+    blocks: ["When you choose AI assistance, the service uses the questions, relevant case details or document extracts needed for the feature. It uses OpenAI by default. The UK model policy also supports DeepSeek, a provider in China, if separately enabled for UK clients. The default does not establish which provider handled a particular request. AI suggestions can be wrong; you choose what to rely on.", "Service providers help host accounts and files, process documents, and deliver sign-in and payment features. Processing can take place outside the UK. You can contact support for information about recipients and safeguards for your data."],
   },
   {
-    title: "Who we share it with",
-    blocks: ["The solicitor you hire (your case, its documents and your chat with the AI; they may keep a copy afterwards, as solicitors are required to keep their files), solicitors who take up your request (an anonymised summary, plus the names in your case for a conflict check), our payment provider, hosting and AI providers acting on our instructions, and authorities where the law requires. We do not sell your data."],
+    title: "Why we use and keep information",
+    blocks: ["We use information to provide the account, case workspace and features you request, to help resolve support issues, to protect accounts and to meet legal obligations. Where a feature asks for consent, you can decline or change your choice. We use technical records to investigate errors and misuse.", "Case files, security records, backups and transaction records serve different purposes and have different retention periods. Removing access to a file does not mean every backup or a solicitor's own copy is immediately erased. Contact us about retention for a specific record."],
   },
   {
-    title: "Where it is stored",
-    blocks: ["[UK / EEA: CONFIRM.] If we transfer data outside the UK, we use safeguards such as the UK International Data Transfer Agreement or an adequacy decision."],
+    title: "Your rights and complaints",
+    blocks: [`Under the UK GDPR you can ask to access, correct, erase, restrict or transfer your personal data, and object to its use, where those rights apply. You can withdraw consent for future processing. Email ${SUPPORT_EMAIL} with your request. You can also complain to the Information Commissioner's Office at ico.org.uk/make-a-complaint.`],
   },
-  {
-    title: "How long we keep it",
-    blocks: ["[Case data: X years after the case closes. Account data: until you delete your account, then Y months. Payment records: 6 years for tax purposes. CONFIRM.]"],
-  },
-  {
-    title: "Your rights",
-    blocks: [`You can ask to access, correct, delete, restrict or move your data, and object to how we use it. You can withdraw consent at any time. Email ${SUPPORT_EMAIL}. We aim to respond within one month.`],
-  },
-  {
-    title: "Complaints",
-    blocks: ["If you are unhappy, contact us first. You can also complain to the Information Commissioner's Office: ico.org.uk, 0303 123 1113."],
-  },
-  { title: "Cookies", blocks: ["We use [essential cookies only / analytics with consent]. [Cookie banner and table needed: DECISION.]", "Pages showing the Google sign-in or Gmail connect button load Google’s sign-in script to provide that feature. Pages without either button do not load that script."] },
-  { title: "Changes", blocks: ["We'll tell you about material changes by email or notice in the app."] },
 ];
 
 export const REFUNDS_SECTIONS: LegalSection[] = [

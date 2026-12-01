@@ -4,10 +4,8 @@ import { PRIVACY_PH } from "../privacy-ph";
 
 const text = (sections: LegalSection[]) => sections.flatMap((s) => [s.title, ...s.blocks.flat()]).join("\n");
 
-// Runs once the PH text is in privacy-ph.ts; until then PH shows "being prepared" (privacy.test.ts).
-describe.skipIf(!PRIVACY_PH)("the Philippine privacy notice", () => {
-  const notice = PRIVACY_PH!;
-  const all = text(notice?.sections ?? []);
+describe("the Philippine privacy notice", () => {
+  const all = text(PRIVACY_PH.sections);
 
   it("names none of the UK's law or regulator", () => {
     expect(all).not.toMatch(/\bICO\b|UK GDPR|Information Commissioner/);
