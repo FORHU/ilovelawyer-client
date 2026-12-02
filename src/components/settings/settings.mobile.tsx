@@ -48,7 +48,7 @@ export function SettingsMobile({ section }: { section: Section | undefined }) {
         >
           <ArrowLeft size={20} aria-hidden="true" />
         </Link>
-        <h1 className="min-w-0 truncate font-display text-[20px] leading-tight">{t(section.label)}</h1>
+        <h1 className="min-w-0 truncate font-display text-[20px] leading-tight">{t((sections.find((s) => s.slug === section.slug) ?? section).label)}</h1>
       </header>
       <div className="px-4 py-5">
         <SettingsContent section={section} />

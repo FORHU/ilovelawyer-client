@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PrivacyComplaintForm } from "./privacy-complaint-form";
+import { COMPLAINT_LABEL } from "@/lib/support/privacy-complaint";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
@@ -38,10 +39,14 @@ export const SECTIONS = [
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
-/** The categories this site shows: Language only where there's a choice of one (KR). */
+/** The categories this site shows: Language only where there's a choice of one (KR). On UK and PH
+ * the Terms & privacy category holds the complaint form, so it carries the complaint's name. */
 export function useSections(): Section[] {
   const { offered } = useLanguage();
-  return SECTIONS.filter((s) => s.slug !== "language" || offered.length > 1);
+  const site = useSite().code;
+  return SECTIONS.filter((s) => s.slug !== "language" || offered.length > 1).map((s) =>
+    s.slug === "terms" && (site === "UK" || site === "PH") ? { ...s, label: COMPLAINT_LABEL[site] } : s,
+  );
 }
 
 /** The site's languages (lib/i18n/language.ts), each named in itself. The choice is kept in a cookie
