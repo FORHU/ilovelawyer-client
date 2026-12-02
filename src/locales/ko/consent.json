@@ -1,4 +1,9 @@
 {
+  "Back to your story": "사건 설명으로 돌아가기",
+  "Supporting documents": "관련 자료",
+  "Continue with form": "양식으로 계속하기",
+  "Continue to carry your story into the case form. You can review it there before creating your case, without sending it to AI.": "입력한 내용은 사건 작성 양식으로 옮겨집니다. AI에 전송되지 않으며, 사건을 등록하기 전에 내용을 확인할 수 있습니다.",
+  "Your story and your existing form notes are too long to combine. Shorten your story or open your existing form below. Both drafts are still saved.": "입력한 내용과 기존 양식의 메모를 합치면 글자 수 제한을 초과합니다. 입력한 내용을 줄이거나 아래에서 기존 양식을 여세요. 두 초안은 그대로 보관됩니다.",
   "Before the AI reads your case": "AI가 사건을 읽기 전에",
   "Change this in Settings": "설정에서 변경하기",
   "Couldn’t save your answer. Try again.": "답변을 저장하지 못했습니다. 다시 시도해 주세요.",
@@ -36,6 +41,5 @@
   "Use the manual form": "직접 양식 작성하기",
   "Could not load your choices.": "동의 상태를 불러오지 못했습니다.",
   "Your story was not sent. AI needs both consent choices. You can also use the manual form.": "이야기를 보내지 않았습니다. AI를 사용하려면 두 항목에 모두 동의해야 합니다. 대신 양식으로 직접 작성할 수 있습니다.",
-  "AI story intake is unavailable until the overseas transfer notice is published. You can use the manual form.": "국외 이전 안내가 게시될 때까지 AI로 이야기를 접수할 수 없습니다. 대신 양식을 직접 작성할 수 있습니다.",
   "Go back": "돌아가기"
 }

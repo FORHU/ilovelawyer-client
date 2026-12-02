@@ -13,3 +13,7 @@ export const transferDisclosure =
 export const transferPublished =
   process.env.NEXT_PUBLIC_KR_AI_TRANSFER_VERSION === transferVersion &&
   !!transferDisclosure;
+
+export function usesManualStory(site: string): boolean {
+  return site === "KR" && !transferPublished;
+}

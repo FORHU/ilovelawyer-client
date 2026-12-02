@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { transferPublished } from "@/lib/consent/kr-ai";
+import { usesManualStory } from "@/lib/consent/kr-ai";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
@@ -34,6 +34,7 @@ export interface StoryProps {
   onContinue: (caseId: string) => void;
   /** The form instead, for someone who'd rather not tell it. */
   onUseForm: () => void;
+  onManualStory: (text: string) => boolean;
 }
 
 /** Which screen: telling the story, checking what we understood, or fixing it. */
@@ -45,9 +46,10 @@ function messageOf(err: unknown, fallback: string): string {
 
 /** Everything the story screen does, apart from how it's laid out: the story and its recording,
  * sending it, waiting for the reading, and the fix. */
-export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pick<StoryProps, "initialText" | "onTextChange" | "onCreated" | "onUseForm">) {
+export function useStory({ initialText, onTextChange, onCreated, onUseForm, onManualStory }: Pick<StoryProps, "initialText" | "onTextChange" | "onCreated" | "onUseForm" | "onManualStory">) {
   const t = useT();
   const site = useSite();
+  const manual = usesManualStory(site.code);
   const [text, setText] = useState(initialText);
   // Typing was chosen (or there's already something to read over): the editor shows.
   const [typing, setTyping] = useState(initialText.trim().length > 0);
@@ -133,6 +135,12 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pi
   }
 
   async function send() {
+    if (manual) {
+      if (text.trim() && !onManualStory(text)) {
+        setError(t("Your story and your existing form notes are too long to combine. Shorten your story or open your existing form below. Both drafts are still saved."));
+      }
+      return;
+    }
     const story = text.trim();
     if (story.length < STORY_MIN_LENGTH) {
       setError(t("Tell us a little more: a sentence or two is enough."));
@@ -148,9 +156,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pi
     // and the story stays as it is.
     if (!(await ensureAgreed({ askAgain: true, onUseForm }))) {
       if (site.code === "KR") {
-        setError(transferPublished
-          ? t("Your story was not sent. AI needs both consent choices. You can also use the manual form.")
-          : t("AI story intake is unavailable until the overseas transfer notice is published. You can use the manual form."));
+        setError(t("Your story was not sent. AI needs both consent choices. You can also use the manual form."));
         return;
       }
       setError(t("We can’t read your story until you agree to how sensitive information is handled. You can fill in the form instead."));
@@ -180,6 +186,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pi
   }
 
   return {
+    manual,
     text,
     setText: (value: string) => {
       setText(value);
@@ -204,7 +211,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pi
     /** Tells the AI nothing yet: there's no case until this is pressed. */
     send: () => void send(),
     sending: start.isPending,
-    canSend: online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && recorder.phase === "idle",
+    canSend: manual ? !!text.trim() : online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && recorder.phase === "idle",
     /** The browser has no connection: nothing can be sent, and what's written stays (as a draft). */
     online,
 

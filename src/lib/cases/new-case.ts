@@ -9,6 +9,7 @@ import { removeDraft } from "@/lib/cases/drafts";
 import { composeNotes } from "@/lib/cases/notes";
 import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
 import { useSite } from "@/components/site/site-provider";
+import { usesManualStory } from "@/lib/consent/kr-ai";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
@@ -80,7 +81,7 @@ export function useCreateCaseFromWizard() {
     setError("");
     // Asked before what they wrote or attached could reach the AI (#173). Declining still makes the
     // case; the AI just doesn't read it.
-    await ensureAgreed();
+    if (!usesManualStory(site.code)) await ensureAgreed();
     const w = useWizard.getState();
     const { round, draftId } = w;
     let created;
