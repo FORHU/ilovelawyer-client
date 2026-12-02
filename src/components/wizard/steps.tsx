@@ -12,7 +12,8 @@ import { Eyebrow } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { checkFiles, describeLimits, useLimitsQuery } from "@/lib/cases/limits";
 import { budgetCurrency, budgetRanges, FEE_PREFERENCES, budgetFromDraft, formatBudget, ownAmountError, type BudgetDraft } from "@/lib/cases/budget";
-import { NOTES_FIELD_MAX } from "@/lib/cases/notes";
+import { usesManualStory } from "@/lib/consent/kr-ai";
+import { KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/notes";
 import { useCaseAreasQuery } from "@/lib/cases/case-areas";
 import {
   PARTY_ROLES,
@@ -278,6 +279,7 @@ export function IntakeNotesField({
   onChange: (patch: { happened?: string; wants?: string }) => void;
 }) {
   const t = useT();
+  const site = useSite();
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -286,7 +288,7 @@ export function IntakeNotesField({
         <TextArea
           id="case-happened"
           rows={4}
-          maxLength={NOTES_FIELD_MAX}
+          maxLength={site.code === "KR" ? KR_HAPPENED_MAX : NOTES_FIELD_MAX}
           value={happened}
           placeholder={t("e.g. My employer ended my contract by text on 3 October, with no notice.")}
           onChange={(e) => onChange({ happened: e.target.value })}
@@ -302,9 +304,11 @@ export function IntakeNotesField({
           placeholder={t("e.g. My job back, or compensation for the notice I should have had.")}
           onChange={(e) => onChange({ wants: e.target.value })}
         />
-        <div className="text-xs text-muted">
-          {t("The more you say here, the less the AI has to ask you. You can add to this later.")}
-        </div>
+        {!usesManualStory(site.code) && (
+          <div className="text-xs text-muted">
+            {t("The more you say here, the less the AI has to ask you. You can add to this later.")}
+          </div>
+        )}
       </div>
     </div>
   );

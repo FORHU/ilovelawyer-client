@@ -10,6 +10,7 @@ import { useFirstCase } from "@/components/shell/first-case";
 import { TourHint } from "@/components/tour/tour-hint";
 import { useDevice } from "@/components/device/device-provider";
 import { EMPTY_INTAKE_DRAFT, type IntakeDraft } from "@/lib/cases/use-intake-chat";
+import { addStoryToNotes } from "@/lib/cases/notes";
 import { StoryIntake } from "@/components/story/story-intake";
 import { readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
@@ -68,7 +69,8 @@ function NewCase() {
   const chatOpen = site.intakeChat === "open";
   const formAsked = useSearchParams().get("mode") === "form";
   const mode = !chatOpen || formAsked ? "form" : "chat";
-  const setMode = (m: "chat" | "form") => router.replace(m === "form" ? "/cases/new?mode=form" : "/cases/new");
+  // Only the query changes. Keep this draft mounted when switching between the two editors.
+  const setMode = (m: "chat" | "form") => window.history.replaceState(null, "", m === "form" ? "/cases/new?mode=form" : "/cases/new");
   const [hasDraft, setHasDraft] = useState(false);
   // Where the phone's Check step portals its Edit and Create icons (see IntakeChatMobile).
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
@@ -250,6 +252,16 @@ function NewCase() {
     chatState.current = { chat: { messages: [], step: "start", draft: EMPTY_INTAKE_DRAFT, asked: [], text: storyText }, files: [] };
     saveSoon();
   };
+  const continueWithManualStory = (text: string) => {
+    const w = useWizard.getState();
+    const happened = addStoryToNotes(w.happened, text);
+    if (happened === null) return false;
+    w.set({ happened, step: 1 });
+    modeNow.current = "form";
+    save();
+    setMode("form");
+    return true;
+  };
   const onStoryCreated = (caseId: string) => {
     // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
     if (userId) useChosenLawyer.getState().attach(caseId, userId);
@@ -303,6 +315,7 @@ function NewCase() {
           <StoryIntake
             initialText={readSearchText() ?? chatStart?.chat?.text ?? ""}
             onTextChange={onStoryChange}
+            onManualStory={continueWithManualStory}
             onCreated={onStoryCreated}
             onContinue={(caseId) => router.push(`/cases/${caseId}/questions`)}
             onUseForm={() => setMode("form")}
@@ -340,6 +353,7 @@ function NewCase() {
         chatOpen
           ? () => {
               // Back to the conversation where it was left, not a new one.
+              save();
               setChatStart(chatState.current);
               setMode("chat");
             }

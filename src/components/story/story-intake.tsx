@@ -434,7 +434,7 @@ function ContinueButton({ s, className, size = "lg" }: { s: StoryController; cla
   return (
     <Button variant="primary" size={size} className={className} onClick={s.send} disabled={!s.canSend} aria-busy={s.sending}>
       {s.sending && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
-      {s.sending ? t("Saving your story…") : t("Continue")}
+      {s.manual ? t("Continue with form") : s.sending ? t("Saving your story…") : t("Continue")}
     </Button>
   );
 }
@@ -446,7 +446,7 @@ function screenName(s: StoryController, mobile: boolean): string {
   if (s.view === "fix") return "fix";
   if (s.view === "check") return `check-${s.reading}`;
   if (s.recorder.phase !== "idle") return "listening";
-  return s.typing || s.text || !mobile ? "edit" : "choose";
+  return s.manual || s.typing || s.text || !mobile ? "edit" : "choose";
 }
 
 /** A phone's first screen: the heading and a few starters, with the mic in the dock below
@@ -514,11 +514,11 @@ function ScreenBody({ s, props }: { s: StoryController; props: StoryProps }) {
   }
 
   if (name === "edit") {
-    const short = s.text.trim().length < STORY_MIN_LENGTH;
+    const short = !s.manual && s.text.trim().length < STORY_MIN_LENGTH;
     return (
       <>
         <Heading eyebrow={t("Your story")} title={t("What happened? Just tell us.")}>
-          {t("Start from the beginning. Plain words are fine, and so is a rough draft.")}
+          {s.manual ? t("Continue to carry your story into the case form. You can review it there before creating your case, without sending it to AI.") : t("Start from the beginning. Plain words are fine, and so is a rough draft.")}
         </Heading>
         {s.recorder.error && (
           <p role="alert" className="flex items-start gap-2 text-[14px] leading-[1.45] text-error">
@@ -546,7 +546,7 @@ function ScreenBody({ s, props }: { s: StoryController; props: StoryProps }) {
           // above the keyboard; the card keeps only Start over and the hint, on one line.
           tools={
             <>
-              {!mobile && <CardMic s={s} />}
+              {!mobile && !s.manual && <CardMic s={s} />}
               {s.text.trim() && <StartOver s={s} onAsk={() => setClearing(true)} />}
             </>
           }
@@ -587,10 +587,10 @@ function ScreenBody({ s, props }: { s: StoryController; props: StoryProps }) {
           </section>
         )}
         {/* A desktop has no first screen of its own any more, so its way to the form is here. */}
-        {!mobile && (
+        {((!s.manual && !mobile) || (s.manual && (!s.text.trim() || s.error))) && (
           <div className="flex flex-col items-center gap-1 text-center">
             <FormLink onUseForm={props.onUseForm} center />
-            <Disclaimer />
+            {!s.manual && <Disclaimer />}
           </div>
         )}
       </>
@@ -691,7 +691,7 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
     if (!mobile) return <ContinueButton s={s} />;
     return (
       <>
-        <CardMic s={s} className="min-h-12" />
+        {!s.manual && <CardMic s={s} className="min-h-12" />}
         <ContinueButton s={s} className="flex-1" />
       </>
     );

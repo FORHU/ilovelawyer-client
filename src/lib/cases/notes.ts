@@ -28,3 +28,13 @@ export function parseNotes(notes: string): IntakeNotes {
 
 /** Per field, in step with the API's CLIENT_CASE_NOTES_MAX_LENGTH (2000) across both. */
 export const NOTES_FIELD_MAX = 900;
+
+/** Keep room for both field labels and the optional outcome in the KR API's 12,000-character notes. */
+export const KR_HAPPENED_MAX = 12000 - HAPPENED.length - WANTS.length - 4 - NOTES_FIELD_MAX;
+
+/** A repeat handoff from the same story must not append it again. Existing form edits stay intact. */
+export function addStoryToNotes(happened: string, story: string): string | null {
+  if (!story.trim() || happened.trim() === story.trim() || happened.trimEnd().endsWith("\n\n" + story.trim())) return happened;
+  const combined = happened.trim() ? `${happened}\n\n${story}` : story;
+  return combined.length <= KR_HAPPENED_MAX ? combined : null;
+}
