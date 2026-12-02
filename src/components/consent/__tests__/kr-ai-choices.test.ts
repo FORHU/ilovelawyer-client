@@ -1,0 +1,60 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { KrAiChoices } from "../kr-ai-choices";
+import type { ConsentState } from "@/lib/consent/consents";
+
+const fixture = vi.hoisted(() => ({ published: false, pending: false, answer: undefined as ConsentState | undefined }));
+vi.mock("@tanstack/react-query", () => ({ useIsMutating: () => 0 }));
+vi.mock("@/lib/consent/consents", () => ({
+  useConsents: () => ({ data: fixture.answer && [fixture.answer], isPending: fixture.pending }),
+}));
+vi.mock("@/lib/consent/sensitive-info", () => ({ useSetSensitiveInfoMutation: () => ({}) }));
+vi.mock("@/lib/consent/kr-ai", () => ({
+  get transferPublished() { return fixture.published; },
+  transferDisclosure: "Verified provider details fixture",
+}));
+
+function transferField() {
+  const html = renderToStaticMarkup(h(KrAiChoices, { source: "case_step" }));
+  return html.split("<fieldset").find((field) => field.includes("Allow overseas processing for AI"))!;
+}
+
+function record(status: ConsentState["status"], outdated = false) {
+  fixture.answer = { purpose: "OVERSEAS_TRANSFER_AI", status, outdated };
+}
+
+describe("KR overseas AI consent", () => {
+  beforeEach(() => { fixture.published = false; fixture.pending = false; fixture.answer = undefined; });
+
+  it.each([
+    ["not_set", false, "No choice recorded"],
+    ["withdrawn", false, "Declined or withdrawn"],
+    ["granted", true, "Your previous agreement needs renewal"],
+    ["granted", false, "Agreed"],
+  ] as const)("shows the saved %s choice independently of publication (outdated %s)", (status, outdated, label) => {
+    record(status, outdated);
+    const html = transferField();
+    expect(html).toContain('role="status">' + label);
+    expect(html).toContain("while we prepare the overseas transfer notice");
+    expect(html).not.toContain("Verified provider details fixture");
+    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+  });
+
+  it("distinguishes loading and unavailable records from a saved refusal", () => {
+    fixture.pending = true;
+    expect(transferField()).toContain("Loading your choice");
+    fixture.pending = false;
+    expect(transferField()).toContain("Choice unavailable");
+  });
+
+  it("places the configured disclosure and withdrawal guidance above published choices", () => {
+    fixture.published = true;
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("documents you previously uploaded");
+    expect(html.indexOf("Verified provider details fixture")).toBeLessThan(html.indexOf("I agree"));
+    expect(html).toContain("withdraw your consent at any time in Settings");
+    expect(html).not.toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+  });
+});

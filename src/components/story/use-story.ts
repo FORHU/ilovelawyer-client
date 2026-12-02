@@ -170,7 +170,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       if (choseForm) return;
       if (site.code === "KR") {
         setError(aiNoticePending
-          ? t("The overseas transfer notice has not been published. This AI option is unavailable.")
+          ? t("AI story processing is unavailable while we prepare the overseas transfer notice.")
           : t("Your story was not sent. AI needs both consent choices. You can also use the manual form."));
         return;
       }
