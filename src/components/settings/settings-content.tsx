@@ -97,7 +97,8 @@ export function sectionOf(slug: string | null): Section | undefined {
 function AccountTab() {
   const logout = useLogoutMutation();
   const t = useT();
-  const canClose = useSite().code === "PH";
+  const site = useSite().code;
+  const canClose = site === "PH";
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-6 py-5">
@@ -116,14 +117,18 @@ function AccountTab() {
             ? t(ACCOUNT_CLOSURE_NOTICE)
             : t("Self-service account closure is currently unavailable. Contact support for help with your account.")}
         </p>
-        <Button
+        {site === "KR" ? (
+          <Button variant="soft" size="md" onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN" })}>
+            {t("Contact support")}
+          </Button>
+        ) : <Button
           variant="danger"
           disabled={!canClose}
           size="md"
           onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN", startFlowId: DELETE_ACCOUNT_FLOW_ID })}
         >
           {t("Close account…")}
-        </Button>
+        </Button>}
       </section>
     </div>
   );
