@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useSite } from "@/components/site/site-provider";
+import { COMPLAINT_LABEL } from "@/lib/support/privacy-complaint";
 import { useBodyScrollLock } from "@/components/mobile/use-body-scroll-lock";
 import { useKeyboardViewport } from "@/components/mobile/use-keyboard-viewport";
 import { useDialog } from "@/components/tour/use-dialog";
@@ -79,7 +80,7 @@ export function SupportPanel() {
 
         {audience === "SIGNED_IN" && (site === "UK" || site === "PH") && (
           <Link href="/settings?section=terms" onClick={close} className="mx-4 my-2 self-start text-sm underline underline-offset-2">
-            {site === "UK" ? "Make a data protection complaint" : "Complaint or privacy request"}
+            {COMPLAINT_LABEL[site]}
           </Link>
         )}
         {content.isPending && <Loading />}
