@@ -11,7 +11,7 @@ import { WIZARD_STEPS, useWizard } from "@/lib/wizard-store";
 import type { NewCaseFormProps } from "./new-case-form";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
-import { usesManualStory } from "@/lib/consent/kr-ai";
+import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useSite } from "@/components/site/site-provider";
 
 const STEPS = [
@@ -47,7 +47,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
                 data-no-tap
                 className="min-h-11 self-start text-[13px] font-semibold underline underline-offset-4 hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
               >
-                {usesManualStory(code) ? t("Back to your story") : t("Chat with us instead")}
+                {krAiNoticePending(code) ? t("Back to your story") : t("Chat with us instead")}
               </button>
             )}
           </div>
@@ -90,7 +90,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
                         {t(s.title)}
                       </span>
                       <span className="mt-0.5 hidden text-[11.5px] text-muted md:block">
-                        {usesManualStory(code) && n === 4 ? t("Supporting documents") : t(s.hint)}
+                        {krAiNoticePending(code) && n === 4 ? t("Supporting documents") : t(s.hint)}
                       </span>
                     </span>
                   </button>
