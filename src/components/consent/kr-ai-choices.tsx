@@ -33,6 +33,7 @@ export function KrAiChoices({
     {
       title: t("Sensitive information processing"),
       purpose: "SENSITIVE_INFO",
+      label: t("I agree to sensitive information processing"),
       text: t("Sensitive information may include beliefs, joining or leaving trade unions or political parties, political views, health, sex life, genetic information, criminal records, identifying biometric information, race or ethnicity. It is used to analyse questions and documents for your case. Do not enter or upload a resident registration number. You can still create cases, upload documents and request a lawyer if you decline or withdraw."),
       change: sensitive,
       available: true,
@@ -40,6 +41,7 @@ export function KrAiChoices({
     {
       title: t("Allow overseas processing for AI (optional)"),
       purpose: "OVERSEAS_TRANSFER_AI",
+      label: t("I agree to overseas processing for AI"),
       text: disclosure
         ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
         : transferPublished
@@ -57,7 +59,7 @@ export function KrAiChoices({
           <button type="button" className="underline" onClick={() => void consents.refetch()}>{t("Try again")}</button>
         </p>
       )}
-      {choices.map(({ title, purpose, text, change, available }) => {
+      {choices.map(({ title, purpose, text, label, change, available }) => {
         const answer = consents.data?.find((c) => c.purpose === purpose);
         const granted = answer?.status === "granted" && !answer.outdated;
         return (
@@ -67,26 +69,20 @@ export function KrAiChoices({
             {purpose === "OVERSEAS_TRANSFER_AI" && disclosure && (
               <>
                 <p lang={lang} className="whitespace-pre-line">{disclosure}</p>
-                <p>{t("You can choose Decline and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
+                <p>{t("You can leave this box unchecked and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
               </>
             )}
-            <p role="status"><ChoiceStatus answer={answer} loading={consents.isPending} /></p>
-            <div className="flex gap-4">
-              <button
-                type="button"
-                disabled={!answer || !available || granted || saving}
-                onClick={() => change.mutate({ granted: true, source })}
-              >
-                {t("I agree")}
-              </button>
-              <button
-                type="button"
-                disabled={!answer || answer.status === "withdrawn" || saving}
-                onClick={() => change.mutate({ granted: false, source })}
-              >
-                {answer?.status === "granted" ? t("Withdraw") : t("Decline")}
-              </button>
-            </div>
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5 shrink-0 accent-gold"
+                checked={granted}
+                disabled={!answer || saving || (!granted && !available)}
+                onChange={(event) => change.mutate({ granted: event.currentTarget.checked, source })}
+              />
+              {label}
+            </label>
+            <p role="status" className={granted ? "sr-only" : undefined}><ChoiceStatus answer={answer} loading={consents.isPending} /></p>
             {change.isError && (
               <p role="alert">{t("Couldn’t save your answer. Try again.")}</p>
             )}

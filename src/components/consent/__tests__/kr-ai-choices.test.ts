@@ -35,10 +35,13 @@ describe("KR overseas AI consent", () => {
   ] as const)("shows the saved %s choice independently of publication (outdated %s)", (status, outdated, label) => {
     record(status, outdated);
     const html = transferField();
-    expect(html).toContain('role="status">' + label);
+    expect(html).toContain(label);
     expect(html).toContain("while we prepare the overseas transfer notice");
     expect(html).not.toContain("Verified provider details fixture");
-    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+    const control = html.match(/<input[^>]*>/)![0];
+    expect(control).toContain('type="checkbox"');
+    expect(control.includes('checked=""')).toBe(status === "granted" && !outdated);
+    expect(control.includes('disabled=""')).toBe(status !== "granted" || outdated);
   });
 
   it("distinguishes loading and unavailable records from a saved refusal", () => {
@@ -54,8 +57,9 @@ describe("KR overseas AI consent", () => {
     record("not_set");
     const html = transferField();
     expect(html).toContain("Select Korean to read the published notice");
-    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
-    expect(html).not.toMatch(/<button[^>]+disabled=""[^>]*>Decline/);
+    expect(html.match(/<input[^>]*>/)![0]).toContain('disabled=""');
+    record("granted");
+    expect(transferField().match(/<input[^>]*>/)![0]).not.toContain('disabled=""');
   });
 
   it("places the configured disclosure and withdrawal guidance above published choices", () => {
@@ -65,6 +69,6 @@ describe("KR overseas AI consent", () => {
     expect(html).toContain("documents you previously uploaded");
     expect(html.indexOf("Verified provider details fixture")).toBeLessThan(html.indexOf("I agree"));
     expect(html).toContain("withdraw your consent at any time in Settings");
-    expect(html).not.toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+    expect(html.match(/<input[^>]*>/)![0]).not.toContain('disabled=""');
   });
 });
