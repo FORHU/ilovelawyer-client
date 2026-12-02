@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { WIZARD_STEPS, useWizard } from "@/lib/wizard-store";
 import type { NewCaseFormProps } from "./new-case-form";
 import { StepBudgetMobile, StepDetailsMobile, StepDocumentsMobile, StepPeopleMobile } from "./steps.mobile";
-import { usesManualStory } from "@/lib/consent/kr-ai";
+import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
@@ -93,7 +93,7 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
           {error && <ErrorBox message={error} />}
           {step === 1 && onChat && (
             <button type="button" onClick={onChat} data-no-tap className="min-h-11 self-center text-[14px] font-medium text-ink-2 underline underline-offset-4">
-              {usesManualStory(code) ? t("Back to your story") : t("Chat with us instead")}
+              {krAiNoticePending(code) ? t("Back to your story") : t("Chat with us instead")}
             </button>
           )}
         </div>

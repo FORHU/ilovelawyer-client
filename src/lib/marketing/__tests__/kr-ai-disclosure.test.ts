@@ -13,17 +13,17 @@ it("publishes the same Korean recipient disclosure in the privacy notice and con
   const consent = await import("@/lib/consent/kr-ai");
   const { koreanPrivacyInformation } = await import("../privacy-kr");
   expect(consent.transferPublished).toBe(true);
-  expect(consent.usesManualStory("KR")).toBe(false);
+  expect(consent.krAiNoticePending("KR")).toBe(false);
   expect(JSON.stringify(koreanPrivacyInformation("ko").sections)).toContain(
     consent.transferDisclosure,
   );
 });
 
-it("uses the manual handoff only for KR when the publication is pending", async () => {
+it("identifies KR as awaiting publication without affecting UK or PH", async () => {
   vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_VERSION", "pending-publication");
   vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO", "pending");
-  const { usesManualStory } = await import("@/lib/consent/kr-ai");
-  expect(usesManualStory("KR")).toBe(true);
-  expect(usesManualStory("UK")).toBe(false);
-  expect(usesManualStory("PH")).toBe(false);
+  const { krAiNoticePending } = await import("@/lib/consent/kr-ai");
+  expect(krAiNoticePending("KR")).toBe(true);
+  expect(krAiNoticePending("UK")).toBe(false);
+  expect(krAiNoticePending("PH")).toBe(false);
 });

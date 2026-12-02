@@ -12,7 +12,7 @@ import { Eyebrow } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { checkFiles, describeLimits, useLimitsQuery } from "@/lib/cases/limits";
 import { budgetCurrency, budgetRanges, FEE_PREFERENCES, budgetFromDraft, formatBudget, ownAmountError, type BudgetDraft } from "@/lib/cases/budget";
-import { usesManualStory } from "@/lib/consent/kr-ai";
+import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/notes";
 import { useCaseAreasQuery } from "@/lib/cases/case-areas";
 import {
@@ -304,7 +304,7 @@ export function IntakeNotesField({
           placeholder={t("e.g. My job back, or compensation for the notice I should have had.")}
           onChange={(e) => onChange({ wants: e.target.value })}
         />
-        {!usesManualStory(site.code) && (
+        {!krAiNoticePending(site.code) && (
           <div className="text-xs text-muted">
             {t("The more you say here, the less the AI has to ask you. You can add to this later.")}
           </div>
