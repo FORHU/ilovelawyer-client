@@ -2,12 +2,21 @@
 
 import { useT } from "@/components/site/language-provider";
 import { useIsMutating } from "@tanstack/react-query";
-import { useConsents } from "@/lib/consent/consents";
+import { useConsents, type ConsentState } from "@/lib/consent/consents";
 import { useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import {
   transferDisclosure,
   transferPublished,
 } from "@/lib/consent/kr-ai";
+
+function ChoiceStatus({ answer, loading }: { answer?: ConsentState; loading: boolean }) {
+  const t = useT();
+  if (!answer) return loading ? t("Loading your choice…") : t("Choice unavailable");
+  if (answer.status === "withdrawn") return t("Declined or withdrawn");
+  if (answer.status === "not_set") return t("No choice recorded");
+  if (answer.outdated) return t("Your previous agreement needs renewal");
+  return t("Agreed");
+}
 
 export function KrAiChoices({
   source,
@@ -28,11 +37,11 @@ export function KrAiChoices({
       available: true,
     },
     {
-      title: t("Overseas transfer of personal information for AI"),
+      title: t("Allow overseas processing for AI (optional)"),
       purpose: "OVERSEAS_TRANSFER_AI",
       text: transferPublished
-        ? transferDisclosure
-        : t("The overseas transfer notice has not been published. This AI option is unavailable."),
+        ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
+        : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
       change: transfer,
       available: transferPublished,
     },
@@ -51,14 +60,14 @@ export function KrAiChoices({
         return (
           <fieldset key={purpose} className="grid gap-2 rounded border p-3">
             <legend>{title}</legend>
-            <p className="whitespace-pre-line" lang={purpose === "OVERSEAS_TRANSFER_AI" && transferPublished ? "ko" : undefined}>{text}</p>
-            <p role="status">
-              {granted
-                ? t("Agreed")
-                : answer?.status === "withdrawn"
-                  ? t("Declined or withdrawn")
-                  : t("Awaiting your choice")}
-            </p>
+            <p>{text}</p>
+            {purpose === "OVERSEAS_TRANSFER_AI" && transferPublished && (
+              <>
+                <p lang="ko" className="whitespace-pre-line">{transferDisclosure}</p>
+                <p>{t("You can choose Decline and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
+              </>
+            )}
+            <p role="status"><ChoiceStatus answer={answer} loading={consents.isPending} /></p>
             <div className="flex gap-4">
               <button
                 type="button"
@@ -69,10 +78,10 @@ export function KrAiChoices({
               </button>
               <button
                 type="button"
-                disabled={!answer || saving}
+                disabled={!answer || answer.status === "withdrawn" || saving}
                 onClick={() => change.mutate({ granted: false, source })}
               >
-                {granted ? t("Withdraw") : t("Decline")}
+                {answer?.status === "granted" ? t("Withdraw") : t("Decline")}
               </button>
             </div>
             {change.isError && (
