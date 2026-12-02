@@ -1,3 +1,4 @@
+import type { Lang } from "@/lib/i18n/translate";
 import type { ConsentState } from "./consents";
 
 export function krStoryConsentsGranted(list: ConsentState[] | undefined) {
@@ -8,11 +9,17 @@ export function krStoryConsentsGranted(list: ConsentState[] | undefined) {
 
 // Publish the same approved disclosure in the privacy notice and in the consent form.
 export const transferVersion = "kr-ai-transfer-2026-12-v1";
-export const transferDisclosure =
+const koreanDisclosure =
   process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO?.trim();
 export const transferPublished =
   process.env.NEXT_PUBLIC_KR_AI_TRANSFER_VERSION === transferVersion &&
-  !!transferDisclosure;
+  !!koreanDisclosure;
+
+/** The Korean original establishes publication. Display only the selected language's text. */
+export function transferDisclosureFor(lang: Lang): string | undefined {
+  if (!transferPublished) return undefined;
+  return lang === "ko" ? koreanDisclosure : process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_EN?.trim() || undefined;
+}
 
 export function krAiNoticePending(site: string): boolean {
   return site === "KR" && !transferPublished;

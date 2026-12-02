@@ -1,11 +1,11 @@
 "use client";
 
-import { useT } from "@/components/site/language-provider";
+import { useLanguage, useT } from "@/components/site/language-provider";
 import { useIsMutating } from "@tanstack/react-query";
 import { useConsents, type ConsentState } from "@/lib/consent/consents";
 import { useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import {
-  transferDisclosure,
+  transferDisclosureFor,
   transferPublished,
 } from "@/lib/consent/kr-ai";
 
@@ -23,7 +23,8 @@ export function KrAiChoices({
 }: {
   source: "settings" | "case_step" | "first_login";
 }) {
-  const t = useT();
+  const { t, lang } = useLanguage();
+  const disclosure = transferDisclosureFor(lang);
   const saving = useIsMutating({ mutationKey: ["sensitive-information-choice"] }) > 0;
   const consents = useConsents();
   const sensitive = useSetSensitiveInfoMutation();
@@ -39,11 +40,13 @@ export function KrAiChoices({
     {
       title: t("Allow overseas processing for AI (optional)"),
       purpose: "OVERSEAS_TRANSFER_AI",
-      text: transferPublished
+      text: disclosure
         ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
-        : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
+        : transferPublished
+          ? t("The English transfer notice is unavailable. Select Korean to read the published notice.")
+          : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
       change: transfer,
-      available: transferPublished,
+      available: !!disclosure,
     },
   ];
   return (
@@ -61,9 +64,9 @@ export function KrAiChoices({
           <fieldset key={purpose} className="grid gap-2 rounded border p-3">
             <legend>{title}</legend>
             <p>{text}</p>
-            {purpose === "OVERSEAS_TRANSFER_AI" && transferPublished && (
+            {purpose === "OVERSEAS_TRANSFER_AI" && disclosure && (
               <>
-                <p lang="ko" className="whitespace-pre-line">{transferDisclosure}</p>
+                <p lang={lang} className="whitespace-pre-line">{disclosure}</p>
                 <p>{t("You can choose Decline and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
               </>
             )}

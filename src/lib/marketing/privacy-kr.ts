@@ -1,7 +1,10 @@
-import { transferDisclosure, transferPublished } from "@/lib/consent/kr-ai";
+import { transferDisclosureFor } from "@/lib/consent/kr-ai";
 import type { Lang } from "@/lib/i18n/translate";
 import type { LegalSection } from "./copy";
 import type { PrivacyNotice } from "./privacy";
+
+const koreanDisclosure = transferDisclosureFor("ko");
+const englishDisclosure = transferDisclosureFor("en");
 
 // Each topic has both translations. This interim information has no effective policy version.
 const topics: Record<Lang, LegalSection>[] = [
@@ -49,11 +52,12 @@ const topics: Record<Lang, LegalSection>[] = [
   },
   {
     ko: { title: "서비스 제공업체와 국외 이전", blocks: [
-      ...(transferPublished && transferDisclosure ? [transferDisclosure] : []),
+      ...(koreanDisclosure ? [koreanDisclosure] : []),
       "한국 서비스의 운영 환경과 백업에는 AWS를, 파일 저장에는 Amazon S3를 사용할 계획입니다. 한국용 AI 모델 제공자로는 OpenAI를 선정했습니다. 사용하는 기능에 따라 질문, 관련 대화나 사건 정보, 문서 발췌문이 모델 처리에 쓰일 수 있습니다.",
       "선택 기능에는 로그인, 메일 가져오기·발송, 보안 확인, 법령 검색, 문서·음성 처리 또는 결제 서비스가 관여할 수 있습니다. 실제 수취인, 처리·백업 국가, 이전 항목·시기·방법·목적, 수취인의 보유기간 및 적용되는 동의·거부 절차는 아직 확정되지 않았습니다.",
     ] },
     en: { title: "Service providers and overseas transfers", blocks: [
+      ...(englishDisclosure ? [englishDisclosure] : []),
       "AWS is planned for Korean production infrastructure and backups, with Amazon S3 for files. OpenAI is the selected AI model provider. Depending on the feature you use, model processing may use your question, relevant conversation or case information, or document excerpts.",
       "Optional features may involve sign-in, email import or delivery, security checks, legal-source search, document or voice processing, or payments. The recipients, processing and backup countries, data transferred, timing, method, purposes, recipient retention and applicable consent or refusal procedures have yet to be confirmed.",
     ] },
