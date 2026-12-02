@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KrAiChoices } from "../kr-ai-choices";
 import type { ConsentState } from "@/lib/consent/consents";
 
-const fixture = vi.hoisted(() => ({ published: false, pending: false, answer: undefined as ConsentState | undefined }));
+const fixture = vi.hoisted(() => ({ published: false, translated: true, pending: false, answer: undefined as ConsentState | undefined }));
 vi.mock("@tanstack/react-query", () => ({ useIsMutating: () => 0 }));
 vi.mock("@/lib/consent/consents", () => ({
   useConsents: () => ({ data: fixture.answer && [fixture.answer], isPending: fixture.pending }),
@@ -12,7 +12,7 @@ vi.mock("@/lib/consent/consents", () => ({
 vi.mock("@/lib/consent/sensitive-info", () => ({ useSetSensitiveInfoMutation: () => ({}) }));
 vi.mock("@/lib/consent/kr-ai", () => ({
   get transferPublished() { return fixture.published; },
-  transferDisclosure: "Verified provider details fixture",
+  transferDisclosureFor: () => fixture.published && fixture.translated ? "Verified provider details fixture" : undefined,
 }));
 
 function transferField() {
@@ -25,7 +25,7 @@ function record(status: ConsentState["status"], outdated = false) {
 }
 
 describe("KR overseas AI consent", () => {
-  beforeEach(() => { fixture.published = false; fixture.pending = false; fixture.answer = undefined; });
+  beforeEach(() => { fixture.published = false; fixture.translated = true; fixture.pending = false; fixture.answer = undefined; });
 
   it.each([
     ["not_set", false, "No choice recorded"],
@@ -46,6 +46,16 @@ describe("KR overseas AI consent", () => {
     expect(transferField()).toContain("Loading your choice");
     fixture.pending = false;
     expect(transferField()).toContain("Choice unavailable");
+  });
+
+  it("keeps the English grant unavailable when only the Korean notice is published", () => {
+    fixture.published = true;
+    fixture.translated = false;
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("Select Korean to read the published notice");
+    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+    expect(html).not.toMatch(/<button[^>]+disabled=""[^>]*>Decline/);
   });
 
   it("places the configured disclosure and withdrawal guidance above published choices", () => {

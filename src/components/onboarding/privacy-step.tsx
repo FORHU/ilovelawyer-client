@@ -77,7 +77,15 @@ export function PrivacyStep() {
     );
   }
 
-  if (site.code === "KR" && status === "signedIn") return <OnboardingFrame step={{ n: 2, total: 2 }}><OnboardingHeading eyebrow="개인정보" title="AI 기능 사용 동의" /><KrAiChoices source="first_login" /><Button onClick={() => router.replace(FIRST_CASE_PATH)}>계속</Button></OnboardingFrame>;
+  if (site.code === "KR" && status === "signedIn") {
+    return (
+      <OnboardingFrame step={{ n: 2, total: 2 }}>
+        <OnboardingHeading eyebrow={t("Your privacy")} title={t("Consent for AI features")} />
+        <KrAiChoices source="first_login" />
+        <Button onClick={() => router.replace(FIRST_CASE_PATH)}>{t("Continue")}</Button>
+      </OnboardingFrame>
+    );
+  }
   if (status !== "signedIn" || answer === undefined || answer === "granted") {
     return (
       <OnboardingFrame step={{ n: 2, total: 2 }}>

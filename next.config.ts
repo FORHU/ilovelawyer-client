@@ -12,9 +12,10 @@ if (fs.existsSync(stagingEnvPath)) {
   process.loadEnvFile(stagingEnvPath);
   const transferFile = path.join(import.meta.dirname, ".kr-transfer.staging.json");
   if (fs.existsSync(transferFile)) {
-    const [version, disclosure] = JSON.parse(fs.readFileSync(transferFile, "utf8"));
+    const [version, disclosureKo, disclosureEn] = JSON.parse(fs.readFileSync(transferFile, "utf8"));
     process.env.NEXT_PUBLIC_KR_AI_TRANSFER_VERSION = version ?? "";
-    process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO = disclosure ?? "";
+    process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO = disclosureKo ?? "";
+    process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_EN = disclosureEn ?? "";
   }
 }
 
