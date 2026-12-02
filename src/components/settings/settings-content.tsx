@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { Avatar, initialsOf } from "@/components/ui/misc";
+import type { SectionSlug } from "./client-settings";
 import { PrivacyComplaintForm } from "./privacy-complaint-form";
-import { COMPLAINT_LABEL } from "@/lib/support/privacy-complaint";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
@@ -21,31 +24,32 @@ import { THEME_CHOICES, useTheme, useThemeChoice } from "@/lib/theme";
 import { ACCOUNT_CLOSURE_NOTICE, DELETE_ACCOUNT_FLOW_ID } from "@/lib/support/deletion-flow";
 import { useSupport } from "@/lib/support/store";
 
-// The Settings layout from the client UI/UX revisions. Account and Connected accounts have content
-// so far: signing out on this device, Gmail for email import, and closing the account, which is done
-// in the Support Chat (it explains what is lost, checks for open lawyer requests, and asks for the
-// password). "Sign out everywhere" has no endpoint yet.
+function Profile() {
+  const user = useSession((state) => state.user);
+  const t = useT();
+  if (!user) return null;
+  const name = user.name?.trim() || user.username;
+  return (
+    <div className="flex items-start gap-4 rounded-card border border-line bg-surface p-5">
+      <Avatar size={44} initials={initialsOf(name)} />
+      <dl className="min-w-0 space-y-3">
+        <div><dt className="text-sm text-ink-2">{t("Name")}</dt><dd className="break-words font-semibold">{name}</dd></div>
+        <div><dt className="text-sm text-ink-2">{t("Email Address")}</dt><dd className="break-all">{user.email}</dd></div>
+      </dl>
+    </div>
+  );
+}
 
-/** The categories, each with the slug that names it in the URL (`/settings?section=account`). */
-export const SECTIONS = [
-  { slug: "profile", label: msg("Profile") },
-  { slug: "billing", label: msg("Payment methods & billing") },
-  { slug: "ai-use", label: msg("AI use") },
-  { slug: "connected-accounts", label: msg("Connected accounts") },
-  { slug: "language", label: msg("Language") },
-  { slug: "appearance", label: msg("Appearance") },
-  { slug: "terms", label: msg("Terms & privacy") },
-  { slug: "account", label: msg("Account") },
-] as const;
-export type Section = (typeof SECTIONS)[number];
-
-/** The categories this site shows: Language only where there's a choice of one (KR). On UK and PH
- * the Terms & privacy category holds the complaint form, so it carries the complaint's name. */
-export function useSections(): Section[] {
-  const { offered } = useLanguage();
-  const site = useSite().code;
-  return SECTIONS.filter((s) => s.slug !== "language" || offered.length > 1).map((s) =>
-    s.slug === "terms" && (site === "UK" || site === "PH") ? { ...s, label: COMPLAINT_LABEL[site] } : s,
+function Terms() {
+  const t = useT();
+  return (
+    <div className="divide-y divide-line rounded-card border border-line bg-surface">
+      {[{ path: "/terms", label: msg("Terms of Service") }, { path: "/privacy", label: msg("Read the Privacy Policy") }].map(({ path, label }) => (
+        <Link key={path} href={path} className="flex min-h-12 items-center justify-between gap-3 rounded-input px-5 py-3 font-medium text-ink hover:bg-chip">
+          {t(label)}<ChevronRight size={17} aria-hidden />
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -89,11 +93,6 @@ function AppearanceTab() {
   );
 }
 
-/** The category a `section` query value names, or undefined for none or a stale link. */
-export function sectionOf(slug: string | null): Section | undefined {
-  return SECTIONS.find((s) => s.slug === slug);
-}
-
 function AccountTab() {
   const logout = useLogoutMutation();
   const t = useT();
@@ -117,13 +116,12 @@ function AccountTab() {
             ? t(ACCOUNT_CLOSURE_NOTICE)
             : t("Self-service account closure is currently unavailable. Contact support for help with your account.")}
         </p>
-        {site === "KR" ? (
+        {!canClose ? (
           <Button variant="soft" size="md" onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN" })}>
             {t("Contact support")}
           </Button>
         ) : <Button
           variant="danger"
-          disabled={!canClose}
           size="md"
           onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN", startFlowId: DELETE_ACCOUNT_FLOW_ID })}
         >
@@ -256,18 +254,16 @@ function ConnectedAccountsTab() {
 }
 
 /** What the chosen category shows, the same on a phone and a desktop. */
-export function SettingsContent({ section }: { section: Section }) {
-  const t = useT();
+export function SettingsContent({ slug }: { slug: SectionSlug }) {
   const site = useSite().code;
-  if (section.slug === "terms" && (site === "UK" || site === "PH")) return <PrivacyComplaintForm site={site} />;
-  if (section.slug === "account") return <AccountTab />;
-  if (section.slug === "ai-use") return <AiUseTab />;
-  if (section.slug === "connected-accounts") return <ConnectedAccountsTab />;
-  if (section.slug === "language") return <LanguageTab />;
-  if (section.slug === "appearance") return <AppearanceTab />;
-  return (
-    <div className="rounded-card border border-dashed border-line-input px-6 py-8 text-sm text-ink-2">
-      {t("{section} settings are coming soon.", { section: t(section.label) })}
-    </div>
-  );
+  switch (slug) {
+    case "profile": return <Profile />;
+    case "legal": return <Terms />;
+    case "terms": return site === "KR" ? <Terms /> : <PrivacyComplaintForm site={site} />;
+    case "account": return <AccountTab />;
+    case "ai-use": return <AiUseTab />;
+    case "connected-accounts": return <ConnectedAccountsTab />;
+    case "language": return <LanguageTab />;
+    case "appearance": return <AppearanceTab />;
+  }
 }
