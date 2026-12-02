@@ -1,38 +1,20 @@
 "use client";
 
-import { Eyebrow } from "@/components/ui/misc";
-import { cn } from "@/lib/cn";
-import { SettingsContent, useSections, type Section } from "./settings-content";
+import type { ReactNode } from "react";
 import { useT } from "@/components/site/language-provider";
 
-export function SettingsDesktop({ section, onSection }: { section: Section; onSection: (s: Section) => void }) {
+export function SettingsDesktop({ menu, label, children }: { menu: ReactNode; label?: string; children: ReactNode }) {
   const t = useT();
-  const sections = useSections();
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-8 px-5 py-8 md:px-10">
-        <header className="flex flex-col gap-2">
-          <Eyebrow muted>{t("Account")}</Eyebrow>
-          <h1 className="font-display text-[34px] leading-tight">{t("Settings")}</h1>
-        </header>
-        <div className="grid items-start gap-6 md:grid-cols-[240px_1fr]">
-          <nav aria-label={t("Settings")} className="flex gap-1 overflow-x-auto md:flex-col">
-            {sections.map((s) => (
-              <button
-                key={s.slug}
-                type="button"
-                aria-current={section.slug === s.slug ? "page" : undefined}
-                onClick={() => onSection(s)}
-                className={cn(
-                  "shrink-0 rounded-input px-4 py-3 text-left text-[14.5px] transition-colors",
-                  section.slug === s.slug ? "bg-chip font-semibold text-ink" : "text-ink-2 hover:text-ink",
-                )}
-              >
-                {t(s.label)}
-              </button>
-            ))}
-          </nav>
-          <SettingsContent section={section} />
+      <div className="mx-auto w-full max-w-[1024px] px-5 py-6 md:px-10 md:py-9">
+        <h1 className="mb-6 font-display text-[34px] leading-tight">{t("Settings")}</h1>
+        <div className="grid grid-cols-[minmax(155px,216px)_minmax(0,680px)] items-start gap-8">
+          {menu}
+          <section aria-label={label} className="min-w-0">
+            <h2 className="mb-4 font-display text-[26px]">{label}</h2>
+            {children}
+          </section>
         </div>
       </div>
     </div>
