@@ -10,6 +10,9 @@ import { Story } from "@/components/landing/story";
 import { SupportLinkRedirect } from "@/components/support/support-deep-link";
 import { landingContentFor } from "@/lib/marketing/content";
 import { siteLandingCopy } from "@/lib/marketing/site-landing";
+import { ogImages } from "@/lib/seo/og";
+import { publicPageSeo } from "@/lib/seo/page-seo";
+import { requestHost } from "@/lib/seo/server";
 import { serverSiteAndLang } from "@/lib/tenant/server-site";
 
 /** The page a site shows: the full landing in the site's own words (lib/marketing/content: Korean on
@@ -22,24 +25,33 @@ async function landingFor() {
 
 // The title, description and sharing card follow the site the visitor is on (KR is Korean). Read
 // inside the landing layout's Suspense, which already reads the User-Agent there.
+// Whether search engines index it, and its canonical URL, follow the site (lib/seo).
 export async function generateMetadata(): Promise<Metadata> {
   const { site, lang, copy } = await landingFor();
+  const host = await requestHost();
+  const { robots, alternates, url } = publicPageSeo(host, site, "/");
   if (copy) {
     const { title, description } = copy.seo;
     const locale = copy.lang.replace("-", "_");
+    const images = ogImages(host, site, title);
     return {
       title,
       description,
-      openGraph: { title, description, type: "website", siteName: "ilovelawyer", locale },
-      twitter: { card: "summary", title, description },
+      robots,
+      alternates,
+      openGraph: { title, description, type: "website", siteName: "ilovelawyer", locale, url, images: images.openGraph },
+      twitter: { card: "summary_large_image", title, description, images: images.twitter },
     };
   }
   const { meta } = landingContentFor(site, lang);
+  const images = ogImages(host, site, meta.title);
   return {
     title: meta.title,
     description: meta.description,
-    openGraph: { title: meta.title, description: meta.description, type: "website", siteName: meta.siteName, locale: meta.ogLocale },
-    twitter: { card: "summary", title: meta.title, description: meta.description },
+    robots,
+    alternates,
+    openGraph: { title: meta.title, description: meta.description, type: "website", siteName: meta.siteName, locale: meta.ogLocale, url, images: images.openGraph },
+    twitter: { card: "summary_large_image", title: meta.title, description: meta.description, images: images.twitter },
   };
 }
 

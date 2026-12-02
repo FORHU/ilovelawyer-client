@@ -32,7 +32,6 @@ export interface SiteConfig {
   paysLawyerDirectly: boolean;
   /** The lawyer app on this site, for a lawyer account that signed in here. */
   lawyerAppUrl: string;
-  seo: { title: string; description: string };
 }
 
 export const SITES: Record<TenantCode, SiteConfig> = {
@@ -47,10 +46,6 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     regionQuestion: true,
     paysLawyerDirectly: true,
     lawyerAppUrl: lawyerAppUrl("UK"),
-    seo: {
-      title: "ilovelawyer",
-      description: "Free cases, pay only for the chat credits you use. Chat with the AI, bring in a lawyer when it matters.",
-    },
   },
   PH: {
     code: "PH",
@@ -63,10 +58,6 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     regionQuestion: false,
     paysLawyerDirectly: true,
     lawyerAppUrl: lawyerAppUrl("PH"),
-    seo: {
-      title: "ilovelawyer Philippines",
-      description: "Keep your legal problem and its documents in one place. Lawyers in the Philippines are coming soon.",
-    },
   },
   KR: {
     code: "KR",
@@ -82,9 +73,5 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,
     lawyerAppUrl: lawyerAppUrl("KR"),
-    seo: {
-      title: "ilovelawyer Korea",
-      description: "Understand your legal problem, then find a verified lawyer in Korea.",
-    },
   },
 };

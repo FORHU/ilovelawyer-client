@@ -5,21 +5,36 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { privacySiteForHost } from "@/lib/tenant/resolve-host";
 import { langFor, readLangCookie } from "@/lib/i18n/language";
+import { ogImages } from "@/lib/seo/og";
+import { publicPageSeo } from "@/lib/seo/page-seo";
 
 async function requestNotice() {
   const h = await headers();
-  const site = privacySiteForHost(h.get("x-forwarded-host") ?? h.get("host"));
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const site = privacySiteForHost(host);
   if (!site) notFound();
-  return privacyFor(site, langFor(site, readLangCookie(h.get("cookie"))));
+  return { host, site, page: privacyFor(site, langFor(site, readLangCookie(h.get("cookie")))) };
 }
 
+// Whether search engines index it depends on the site (lib/seo/indexable.ts).
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await requestNotice();
-  return { title: `${page.title} | ilovelawyer`, description: page.description };
+  const { host, site, page } = await requestNotice();
+  const title = `${page.title} | ilovelawyer`;
+  const { description } = page;
+  const { robots, alternates, url } = publicPageSeo(host, site, "/privacy");
+  const images = ogImages(host, site, title);
+  return {
+    title,
+    description,
+    robots,
+    alternates,
+    openGraph: { title, description, type: "website", siteName: "ilovelawyer", url, images: images.openGraph },
+    twitter: { card: "summary_large_image", title, description, images: images.twitter },
+  };
 }
 
 // Reads the request's host, like /terms and /refunds (the landing layout's Suspense covers it).
 export default async function PrivacyPage() {
-  const page = await requestNotice();
+  const { page } = await requestNotice();
   return <LegalPage title={page.title} updated={page.updated} sections={page.sections} />;
 }
