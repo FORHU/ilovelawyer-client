@@ -1,33 +1,17 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
+import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { koreanPrivacyInformation } from "../privacy-kr";
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.resetModules();
-});
-it("publishes the same Korean recipient disclosure in the privacy notice and consent", async () => {
-  vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_VERSION", "kr-ai-transfer-2026-12-v1");
-  vi.stubEnv(
-    "NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO",
-    "테스트 수취인 · 테스트 국가 · 테스트 보유기간",
-  );
-  vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_EN", "English recipient details");
-  const consent = await import("@/lib/consent/kr-ai");
-  const { koreanPrivacyInformation } = await import("../privacy-kr");
-  expect(consent.transferPublished).toBe(true);
-  expect(consent.krAiNoticePending("KR")).toBe(false);
-  expect(JSON.stringify(koreanPrivacyInformation("ko").sections)).toContain(
-    consent.transferDisclosureFor("ko"),
-  );
-  expect(consent.transferDisclosureFor("en")).toBe("English recipient details");
-  const english = JSON.stringify(koreanPrivacyInformation("en").sections);
-  expect(english).toContain("English recipient details");
-  expect(english).not.toContain(consent.transferDisclosureFor("ko"));
+it("shows each published translation on the privacy page", () => {
+  const notice = { version: "v1", en: "English recipient details", ko: "테스트 수취인" };
+  expect(krAiNoticePending("KR", notice)).toBe(false);
+  expect(JSON.stringify(koreanPrivacyInformation("ko", notice).sections)).toContain(notice.ko);
+  const english = JSON.stringify(koreanPrivacyInformation("en", notice).sections);
+  expect(english).toContain(notice.en);
+  expect(english).not.toContain(notice.ko);
 });
 
-it("identifies KR as awaiting publication without affecting UK or PH", async () => {
-  vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_VERSION", "pending-publication");
-  vi.stubEnv("NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO", "pending");
-  const { krAiNoticePending } = await import("@/lib/consent/kr-ai");
+it("identifies KR as awaiting publication without affecting UK or PH", () => {
   expect(krAiNoticePending("KR")).toBe(true);
   expect(krAiNoticePending("UK")).toBe(false);
   expect(krAiNoticePending("PH")).toBe(false);

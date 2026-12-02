@@ -12,6 +12,7 @@ import type { NewCaseFormProps } from "./new-case-form";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSite } from "@/components/site/site-provider";
 
 const STEPS = [
@@ -25,6 +26,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
   const wiz = useWizard();
   const { step, maxStep, title, region, side, budget } = wiz;
   const { regionQuestion, code } = useSite();
+  const notice = useKrAiTransferNotice(code === "KR");
   const kr = code === "KR";
   const t = useT();
   const stepDone = (n: number) => (n === 1 ? !!title.trim() && (!regionQuestion || !!region) : n === 2 ? !!side : n === 3 ? !!budget.choice || !!budget.fee : false);
@@ -47,7 +49,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
                 data-no-tap
                 className="min-h-11 self-start text-[13px] font-semibold underline underline-offset-4 hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
               >
-                {krAiNoticePending(code) ? t("Back to your story") : t("Chat with us instead")}
+                {krAiNoticePending(code, notice.data) ? t("Back to your story") : t("Chat with us instead")}
               </button>
             )}
           </div>
@@ -90,7 +92,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
                         {t(s.title)}
                       </span>
                       <span className="mt-0.5 hidden text-[11.5px] text-muted md:block">
-                        {krAiNoticePending(code) && n === 4 ? t("Supporting documents") : t(s.hint)}
+                        {krAiNoticePending(code, notice.data) && n === 4 ? t("Supporting documents") : t(s.hint)}
                       </span>
                     </span>
                   </button>

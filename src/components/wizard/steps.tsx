@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { checkFiles, describeLimits, useLimitsQuery } from "@/lib/cases/limits";
 import { budgetCurrency, budgetRanges, FEE_PREFERENCES, budgetFromDraft, formatBudget, ownAmountError, type BudgetDraft } from "@/lib/cases/budget";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/notes";
 import { useCaseAreasQuery } from "@/lib/cases/case-areas";
 import {
@@ -280,6 +281,7 @@ export function IntakeNotesField({
 }) {
   const t = useT();
   const site = useSite();
+  const notice = useKrAiTransferNotice(site.code === "KR");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -304,7 +306,7 @@ export function IntakeNotesField({
           placeholder={t("e.g. My job back, or compensation for the notice I should have had.")}
           onChange={(e) => onChange({ wants: e.target.value })}
         />
-        {!krAiNoticePending(site.code) && (
+        {!krAiNoticePending(site.code, notice.data) && (
           <div className="text-xs text-muted">
             {t("The more you say here, the less the AI has to ask you. You can add to this later.")}
           </div>

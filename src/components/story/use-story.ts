@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
@@ -49,7 +50,8 @@ function messageOf(err: unknown, fallback: string): string {
 export function useStory({ initialText, onTextChange, onCreated, onUseForm, onManualStory }: Pick<StoryProps, "initialText" | "onTextChange" | "onCreated" | "onUseForm" | "onManualStory">) {
   const t = useT();
   const site = useSite();
-  const aiNoticePending = krAiNoticePending(site.code);
+  const notice = useKrAiTransferNotice(site.code === "KR");
+  const aiNoticePending = krAiNoticePending(site.code, notice.data);
   const [text, setText] = useState(initialText);
   // Typing was chosen (or there's already something to read over): the editor shows.
   const [typing, setTyping] = useState(initialText.trim().length > 0);

@@ -5,9 +5,10 @@ import { useIsMutating } from "@tanstack/react-query";
 import { useConsents, type ConsentState } from "@/lib/consent/consents";
 import { useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import {
-  transferDisclosureFor,
-  transferPublished,
+  krAiNoticeKey,
 } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 function ChoiceStatus({ answer, loading }: { answer?: ConsentState; loading: boolean }) {
   const t = useT();
@@ -24,7 +25,9 @@ export function KrAiChoices({
   source: "settings" | "case_step" | "first_login";
 }) {
   const { t, lang } = useLanguage();
-  const disclosure = transferDisclosureFor(lang);
+  const notice = useKrAiTransferNotice();
+  const disclosure = notice.data?.[lang];
+  const queryClient = useQueryClient();
   const saving = useIsMutating({ mutationKey: ["sensitive-information-choice"] }) > 0;
   const consents = useConsents();
   const sensitive = useSetSensitiveInfoMutation();
@@ -44,7 +47,7 @@ export function KrAiChoices({
       label: t("I agree to overseas processing for AI"),
       text: disclosure
         ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
-        : transferPublished
+        : notice.data
           ? t("The English transfer notice is unavailable. Select Korean to read the published notice.")
           : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
       change: transfer,
@@ -61,7 +64,9 @@ export function KrAiChoices({
       )}
       {choices.map(({ title, purpose, text, label, change, available }) => {
         const answer = consents.data?.find((c) => c.purpose === purpose);
-        const granted = answer?.status === "granted" && !answer.outdated;
+        const outdated = !!answer?.outdated || (purpose === "OVERSEAS_TRANSFER_AI" &&
+          answer?.status === "granted" && !!notice.data && answer.version !== notice.data.version);
+        const granted = answer?.status === "granted" && !outdated;
         return (
           <fieldset key={purpose} className="grid gap-2 rounded border p-3">
             <legend>{title}</legend>
@@ -78,11 +83,20 @@ export function KrAiChoices({
                 className="size-5 shrink-0 accent-gold"
                 checked={granted}
                 disabled={!answer || saving || (!granted && !available)}
-                onChange={(event) => change.mutate({ granted: event.currentTarget.checked, source })}
+                onChange={(event) => change.mutate(
+                  { granted: event.currentTarget.checked, source, noticeVersion: purpose === "OVERSEAS_TRANSFER_AI" ? notice.data?.version : undefined },
+                  { onError: () => void queryClient.invalidateQueries({ queryKey: krAiNoticeKey }) },
+                )}
               />
               {label}
             </label>
-            <p role="status" className={granted ? "sr-only" : undefined}><ChoiceStatus answer={answer} loading={consents.isPending} /></p>
+            <p role="status" className={granted ? "sr-only" : undefined}><ChoiceStatus answer={answer && { ...answer, outdated }} loading={consents.isPending} /></p>
+            {answer?.status === "granted" && !granted && (
+              <button type="button" className="justify-self-start underline" disabled={saving}
+                onClick={() => change.mutate({ granted: false, source })}>
+                {t("Withdraw previous agreement")}
+              </button>
+            )}
             {change.isError && (
               <p role="alert">{t("Couldn’t save your answer. Try again.")}</p>
             )}
