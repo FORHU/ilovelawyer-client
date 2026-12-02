@@ -6,6 +6,8 @@ import { Responsive } from "@/components/device/responsive";
 import { SECTIONS, sectionOf } from "@/components/settings/settings-content";
 import { SettingsDesktop } from "@/components/settings/settings.desktop";
 import { SettingsMobile } from "@/components/settings/settings.mobile";
+import { KrSettings } from "@/components/settings/kr-settings";
+import { useSite } from "@/components/site/site-provider";
 
 /** The chosen category is in the URL (`?section=account`), so it survives a device flip, the back
  * button works on a phone, and a category can be linked to. No category shows the phone's list of
@@ -13,6 +15,7 @@ import { SettingsMobile } from "@/components/settings/settings.mobile";
 function Settings() {
   const router = useRouter();
   const section = sectionOf(useSearchParams().get("section"));
+  if (useSite().code === "KR") return <KrSettings section={section} />;
   return (
     <Responsive
       desktop={<SettingsDesktop section={section ?? SECTIONS[SECTIONS.length - 1]} onSection={(s) => router.replace(`/settings?section=${s.slug}`)} />}
