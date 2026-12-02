@@ -1,7 +1,7 @@
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import { canonicalUrl, isProductionHost } from "./origins";
 
-/** Each site's link-preview image (public/og, built by scripts/og/build-og.py). */
+/** Each site's link-preview image, 1200x630, in public/og. */
 export const OG_IMAGE: Record<TenantCode, string> = { UK: "/og/uk.jpg", PH: "/og/ph.jpg", KR: "/og/kr.jpg" };
 
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
