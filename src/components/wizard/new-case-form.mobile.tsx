@@ -13,6 +13,7 @@ import { WIZARD_STEPS, useWizard } from "@/lib/wizard-store";
 import type { NewCaseFormProps } from "./new-case-form";
 import { StepBudgetMobile, StepDetailsMobile, StepDocumentsMobile, StepPeopleMobile } from "./steps.mobile";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
@@ -38,6 +39,7 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
   const step = useWizard((s) => s.step);
   const t = useT();
   const { code } = useSite();
+  const notice = useKrAiTransferNotice(code === "KR");
   const kr = code === "KR";
   const total = kr ? WIZARD_STEPS - 1 : WIZARD_STEPS;
   const position = kr && step === WIZARD_STEPS ? total : step;
@@ -93,7 +95,7 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
           {error && <ErrorBox message={error} />}
           {step === 1 && onChat && (
             <button type="button" onClick={onChat} data-no-tap className="min-h-11 self-center text-[14px] font-medium text-ink-2 underline underline-offset-4">
-              {krAiNoticePending(code) ? t("Back to your story") : t("Chat with us instead")}
+              {krAiNoticePending(code, notice.data) ? t("Back to your story") : t("Chat with us instead")}
             </button>
           )}
         </div>

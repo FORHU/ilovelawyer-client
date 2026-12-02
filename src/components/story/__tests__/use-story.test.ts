@@ -10,6 +10,7 @@ const { consent, submit } = vi.hoisted(() => ({
 vi.mock("@/components/site/site-provider", () => ({ useSite: () => ({ code: "KR" }) }));
 vi.mock("@/components/site/language-provider", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/lib/consent/sensitive-info", () => ({ useSensitiveInfoGate: () => consent }));
+vi.mock("@/lib/consent/kr-ai-query", () => ({ useKrAiTransferNotice: () => ({ data: null }) }));
 vi.mock("@/lib/use-online", () => ({ useOnline: () => true }));
 vi.mock("@/lib/voice/use-live-dictation", () => ({ useLiveDictation: () => ({ phase: "idle" }) }));
 vi.mock("@/lib/cases/story", async (load) => ({

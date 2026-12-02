@@ -13,6 +13,7 @@ export interface ConsentState {
   purpose: string;
   status: "granted" | "withdrawn" | "not_set";
   outdated: boolean;
+  version?: string | null;
 }
 
 export const consentKeys = { all: (userId: string | undefined) => ["consents", userId ?? "signed-out"] as const };

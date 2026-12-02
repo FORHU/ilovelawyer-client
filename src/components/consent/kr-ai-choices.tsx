@@ -1,13 +1,14 @@
 "use client";
 
-import { useT } from "@/components/site/language-provider";
+import { useLanguage, useT } from "@/components/site/language-provider";
 import { useIsMutating } from "@tanstack/react-query";
 import { useConsents, type ConsentState } from "@/lib/consent/consents";
 import { useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import {
-  transferDisclosure,
-  transferPublished,
+  krAiNoticeKey,
 } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 function ChoiceStatus({ answer, loading }: { answer?: ConsentState; loading: boolean }) {
   const t = useT();
@@ -23,7 +24,10 @@ export function KrAiChoices({
 }: {
   source: "settings" | "case_step" | "first_login";
 }) {
-  const t = useT();
+  const { t, lang } = useLanguage();
+  const notice = useKrAiTransferNotice();
+  const disclosure = notice.data?.[lang];
+  const queryClient = useQueryClient();
   const saving = useIsMutating({ mutationKey: ["sensitive-information-choice"] }) > 0;
   const consents = useConsents();
   const sensitive = useSetSensitiveInfoMutation();
@@ -32,6 +36,7 @@ export function KrAiChoices({
     {
       title: t("Sensitive information processing"),
       purpose: "SENSITIVE_INFO",
+      label: t("I agree to sensitive information processing"),
       text: t("Sensitive information may include beliefs, joining or leaving trade unions or political parties, political views, health, sex life, genetic information, criminal records, identifying biometric information, race or ethnicity. It is used to analyse questions and documents for your case. Do not enter or upload a resident registration number. You can still create cases, upload documents and request a lawyer if you decline or withdraw."),
       change: sensitive,
       available: true,
@@ -39,11 +44,14 @@ export function KrAiChoices({
     {
       title: t("Allow overseas processing for AI (optional)"),
       purpose: "OVERSEAS_TRANSFER_AI",
-      text: transferPublished
+      label: t("I agree to overseas processing for AI"),
+      text: disclosure
         ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
-        : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
+        : notice.data
+          ? t("The English transfer notice is unavailable. Select Korean to read the published notice.")
+          : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
       change: transfer,
-      available: transferPublished,
+      available: !!disclosure,
     },
   ];
   return (
@@ -54,36 +62,41 @@ export function KrAiChoices({
           <button type="button" className="underline" onClick={() => void consents.refetch()}>{t("Try again")}</button>
         </p>
       )}
-      {choices.map(({ title, purpose, text, change, available }) => {
+      {choices.map(({ title, purpose, text, label, change, available }) => {
         const answer = consents.data?.find((c) => c.purpose === purpose);
-        const granted = answer?.status === "granted" && !answer.outdated;
+        const outdated = !!answer?.outdated || (purpose === "OVERSEAS_TRANSFER_AI" &&
+          answer?.status === "granted" && !!notice.data && answer.version !== notice.data.version);
+        const granted = answer?.status === "granted" && !outdated;
         return (
           <fieldset key={purpose} className="grid gap-2 rounded border p-3">
             <legend>{title}</legend>
             <p>{text}</p>
-            {purpose === "OVERSEAS_TRANSFER_AI" && transferPublished && (
+            {purpose === "OVERSEAS_TRANSFER_AI" && disclosure && (
               <>
-                <p lang="ko" className="whitespace-pre-line">{transferDisclosure}</p>
-                <p>{t("You can choose Decline and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
+                <p lang={lang} className="whitespace-pre-line">{disclosure}</p>
+                <p>{t("You can leave this box unchecked and still create a case manually. You can withdraw your consent at any time in Settings.")}</p>
               </>
             )}
-            <p role="status"><ChoiceStatus answer={answer} loading={consents.isPending} /></p>
-            <div className="flex gap-4">
-              <button
-                type="button"
-                disabled={!answer || !available || granted || saving}
-                onClick={() => change.mutate({ granted: true, source })}
-              >
-                {t("I agree")}
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5 shrink-0 accent-gold"
+                checked={granted}
+                disabled={!answer || saving || (!granted && !available)}
+                onChange={(event) => change.mutate(
+                  { granted: event.currentTarget.checked, source, noticeVersion: purpose === "OVERSEAS_TRANSFER_AI" ? notice.data?.version : undefined },
+                  { onError: () => void queryClient.invalidateQueries({ queryKey: krAiNoticeKey }) },
+                )}
+              />
+              {label}
+            </label>
+            <p role="status" className={granted ? "sr-only" : undefined}><ChoiceStatus answer={answer && { ...answer, outdated }} loading={consents.isPending} /></p>
+            {answer?.status === "granted" && !granted && (
+              <button type="button" className="justify-self-start underline" disabled={saving}
+                onClick={() => change.mutate({ granted: false, source })}>
+                {t("Withdraw previous agreement")}
               </button>
-              <button
-                type="button"
-                disabled={!answer || answer.status === "withdrawn" || saving}
-                onClick={() => change.mutate({ granted: false, source })}
-              >
-                {answer?.status === "granted" ? t("Withdraw") : t("Decline")}
-              </button>
-            </div>
+            )}
             {change.isError && (
               <p role="alert">{t("Couldn’t save your answer. Try again.")}</p>
             )}

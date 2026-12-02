@@ -4,6 +4,7 @@ import { koreanPrivacyInformation } from "./privacy-kr";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
 import { privacySiteForHost } from "@/lib/tenant/resolve-host";
+import type { KrAiTransferNotice } from "@/lib/consent/kr-ai";
 
 export interface PrivacyNotice {
   /** Recorded with the user's consent once FORHU/ilovelawyer-api#718 stores it. */
@@ -32,7 +33,8 @@ export const PRIVACY_NOTICES: Record<TenantCode, SiteNotices> = {
   KR: { ko: koreanPrivacyInformation("ko"), en: koreanPrivacyInformation("en") },
 };
 
-export function privacyFor(site: TenantCode, lang: Lang): PrivacyNotice {
+export function privacyFor(site: TenantCode, lang: Lang, notice?: KrAiTransferNotice | null): PrivacyNotice {
+  if (site === "KR" && notice) return koreanPrivacyInformation(lang, notice);
   const own = PRIVACY_NOTICES[site];
   return own[lang] ?? own.en;
 }

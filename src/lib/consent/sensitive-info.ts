@@ -1,5 +1,5 @@
 import { useSite } from "@/components/site/site-provider";
-import { krStoryConsentsGranted, transferPublished } from "./kr-ai";
+import { fetchKrAiTransferNotice, krAiNoticeKey, krStoryConsentsGranted } from "./kr-ai";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { ApiError, apiFetch } from "@/lib/api/fetch";
@@ -47,8 +47,8 @@ export function useSetSensitiveInfoMutation(purpose: "SENSITIVE_INFO" | "OVERSEA
   return useMutation({
     mutationKey: ["sensitive-information-choice", userId],
     // "first_login": the new-client flow's privacy step (components/onboarding/privacy-step.tsx).
-    mutationFn: ({ granted, source }: { granted: boolean; source: "case_step" | "settings" | "first_login" }) =>
-      apiFetch<ConsentState[]>(`/api/consents/${purpose}`, { method: "PUT", body: JSON.stringify({ granted, source }) }),
+    mutationFn: ({ granted, source, noticeVersion }: { granted: boolean; source: "case_step" | "settings" | "first_login"; noticeVersion?: string }) =>
+      apiFetch<ConsentState[]>(`/api/consents/${purpose}`, { method: "PUT", body: JSON.stringify({ granted, source, noticeVersion }) }),
     onSuccess: (list, { granted }) => {
       queryClient.setQueryData(consentKeys.all(userId), list);
       if (granted) void queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
@@ -108,9 +108,10 @@ export function useSensitiveInfoGate() {
   return async function ensure({ askAgain = false, onUseForm }: { askAgain?: boolean; onUseForm?: () => void } = {}): Promise<boolean> {
     let status: SensitiveInfoStatus | undefined;
     try {
-      const list = await queryClient.fetchQuery({ queryKey: consentKeys.all(userId), queryFn: fetchConsents, staleTime: CONSENTS_STALE_MS });
+      const list = await queryClient.fetchQuery({ queryKey: consentKeys.all(userId), queryFn: fetchConsents, staleTime: site.code === "KR" ? 0 : CONSENTS_STALE_MS });
       if (site.code === "KR" && askAgain) {
-        return (transferPublished && krStoryConsentsGranted(list)) || useSensitiveInfoPrompt.getState().ask(onUseForm);
+        const notice = await queryClient.fetchQuery({ queryKey: krAiNoticeKey, queryFn: fetchKrAiTransferNotice, staleTime: 0 });
+        return krStoryConsentsGranted(list, notice) || useSensitiveInfoPrompt.getState().ask(onUseForm);
       }
       status = statusOf(list);
       const transfer = list.find((c) => c.purpose === "OVERSEAS_TRANSFER_AI");

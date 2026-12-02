@@ -10,6 +10,7 @@ import { composeNotes } from "@/lib/cases/notes";
 import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
 import { useSite } from "@/components/site/site-provider";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
@@ -70,6 +71,7 @@ export function useCreateCaseFromWizard() {
   const router = useRouter();
   const createCase = useCreateCaseMutation();
   const site = useSite();
+  const notice = useKrAiTransferNotice(site.code === "KR");
   const ensureAgreed = useSensitiveInfoGate();
   const stillHere = useStillHere();
   const [creating, setCreating] = useState(false);
@@ -81,7 +83,7 @@ export function useCreateCaseFromWizard() {
     setError("");
     // Asked before what they wrote or attached could reach the AI (#173). Declining still makes the
     // case; the AI just doesn't read it.
-    if (!krAiNoticePending(site.code)) await ensureAgreed();
+    if (!krAiNoticePending(site.code, notice.data)) await ensureAgreed();
     const w = useWizard.getState();
     const { round, draftId } = w;
     let created;

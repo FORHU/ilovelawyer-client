@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsMutating } from "@tanstack/react-query";
-import { krStoryConsentsGranted, transferPublished } from "@/lib/consent/kr-ai";
+import { krStoryConsentsGranted } from "@/lib/consent/kr-ai";
+import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { KrAiChoices } from "./kr-ai-choices";
 import { useSite } from "@/components/site/site-provider";
 import { useConsents } from "@/lib/consent/consents";
@@ -40,8 +41,9 @@ export function SensitiveInfoModal() {
 
   const site = useSite();
   const consents = useConsents();
+  const notice = useKrAiTransferNotice(site.code === "KR" && open);
   if (site.code === "KR") {
-    const allowed = transferPublished && krStoryConsentsGranted(consents.data) && !saving;
+    const allowed = krStoryConsentsGranted(consents.data, notice.data) && !saving;
     return (
       <Modal open={open} onClose={() => close(false)} locked={saving} title={t("Consent for AI features")}>
         <KrAiChoices source="case_step" />

@@ -45,15 +45,17 @@ describe("the consent step's prompt", () => {
 
 describe("KR story consent", () => {
   const sensitive = { purpose: "SENSITIVE_INFO", status: "granted", outdated: false } as const;
-  const transfer = { purpose: "OVERSEAS_TRANSFER_AI", status: "granted", outdated: false } as const;
+  const transfer = { purpose: "OVERSEAS_TRANSFER_AI", status: "granted", outdated: false, version: "v1" } as const;
+  const notice = { version: "v1", en: "English notice", ko: "Korean notice" };
 
   it("requires both current grants", () => {
-    expect(krStoryConsentsGranted(undefined)).toBe(false);
-    expect(krStoryConsentsGranted([sensitive])).toBe(false);
-    expect(krStoryConsentsGranted([transfer])).toBe(false);
-    expect(krStoryConsentsGranted([sensitive, { ...transfer, outdated: true }])).toBe(false);
-    expect(krStoryConsentsGranted([{ ...sensitive, status: "withdrawn" }, transfer])).toBe(false);
-    expect(krStoryConsentsGranted([sensitive, transfer])).toBe(true);
+    expect(krStoryConsentsGranted(undefined, notice)).toBe(false);
+    expect(krStoryConsentsGranted([sensitive], notice)).toBe(false);
+    expect(krStoryConsentsGranted([transfer], notice)).toBe(false);
+    expect(krStoryConsentsGranted([sensitive, { ...transfer, outdated: true }], notice)).toBe(false);
+    expect(krStoryConsentsGranted([{ ...sensitive, status: "withdrawn" }, transfer], notice)).toBe(false);
+    expect(krStoryConsentsGranted([sensitive, transfer], { ...notice, version: "v2" })).toBe(false);
+    expect(krStoryConsentsGranted([sensitive, transfer], notice)).toBe(true);
   });
 
   it("clears the story form action when the prompt closes", async () => {

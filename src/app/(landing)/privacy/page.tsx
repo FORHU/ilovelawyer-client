@@ -7,13 +7,15 @@ import { privacySiteForHost } from "@/lib/tenant/resolve-host";
 import { langFor, readLangCookie } from "@/lib/i18n/language";
 import { ogImages } from "@/lib/seo/og";
 import { publicPageSeo } from "@/lib/seo/page-seo";
+import { fetchKrAiTransferNotice } from "@/lib/consent/kr-ai";
 
 async function requestNotice() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const site = privacySiteForHost(host);
   if (!site) notFound();
-  return { host, site, page: privacyFor(site, langFor(site, readLangCookie(h.get("cookie")))) };
+  const notice = site === "KR" ? await fetchKrAiTransferNotice().catch(() => null) : null;
+  return { host, site, page: privacyFor(site, langFor(site, readLangCookie(h.get("cookie"))), notice) };
 }
 
 // Whether search engines index it depends on the site (lib/seo/indexable.ts).

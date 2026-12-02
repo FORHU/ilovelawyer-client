@@ -1,19 +1,29 @@
+import { API_URL } from "@/lib/api/config";
 import type { ConsentState } from "./consents";
 
-export function krStoryConsentsGranted(list: ConsentState[] | undefined) {
-  return ["SENSITIVE_INFO", "OVERSEAS_TRANSFER_AI"].every((purpose) =>
-    list?.some((entry) => entry.purpose === purpose && entry.status === "granted" && !entry.outdated),
+export interface KrAiTransferNotice {
+  version: string;
+  en: string;
+  ko: string;
+}
+
+export const krAiNoticeKey = ["kr-ai-transfer-notice"] as const;
+
+export async function fetchKrAiTransferNotice(): Promise<KrAiTransferNotice | null> {
+  const response = await fetch(`${API_URL}/api/client/kr-ai-transfer-notice`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load the AI transfer notice.");
+  return response.json();
+}
+
+export function krStoryConsentsGranted(list: ConsentState[] | undefined, notice?: KrAiTransferNotice | null) {
+  return !!notice && ["SENSITIVE_INFO", "OVERSEAS_TRANSFER_AI"].every((purpose) =>
+    list?.some((entry) =>
+      entry.purpose === purpose && entry.status === "granted" && !entry.outdated &&
+      (purpose !== "OVERSEAS_TRANSFER_AI" || entry.version === notice.version),
+    ),
   );
 }
 
-// Publish the same approved disclosure in the privacy notice and in the consent form.
-export const transferVersion = "kr-ai-transfer-2026-12-v1";
-export const transferDisclosure =
-  process.env.NEXT_PUBLIC_KR_AI_TRANSFER_DISCLOSURE_KO?.trim();
-export const transferPublished =
-  process.env.NEXT_PUBLIC_KR_AI_TRANSFER_VERSION === transferVersion &&
-  !!transferDisclosure;
-
-export function krAiNoticePending(site: string): boolean {
-  return site === "KR" && !transferPublished;
+export function krAiNoticePending(site: string, notice?: KrAiTransferNotice | null): boolean {
+  return site === "KR" && !notice;
 }

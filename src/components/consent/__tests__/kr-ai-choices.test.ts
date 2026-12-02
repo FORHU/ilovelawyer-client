@@ -4,15 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KrAiChoices } from "../kr-ai-choices";
 import type { ConsentState } from "@/lib/consent/consents";
 
-const fixture = vi.hoisted(() => ({ published: false, pending: false, answer: undefined as ConsentState | undefined }));
-vi.mock("@tanstack/react-query", () => ({ useIsMutating: () => 0 }));
+const fixture = vi.hoisted(() => ({ published: false, translated: true, pending: false, answer: undefined as ConsentState | undefined }));
+vi.mock("@tanstack/react-query", () => ({ useIsMutating: () => 0, useQueryClient: () => ({ invalidateQueries: () => undefined }) }));
 vi.mock("@/lib/consent/consents", () => ({
   useConsents: () => ({ data: fixture.answer && [fixture.answer], isPending: fixture.pending }),
 }));
 vi.mock("@/lib/consent/sensitive-info", () => ({ useSetSensitiveInfoMutation: () => ({}) }));
 vi.mock("@/lib/consent/kr-ai", () => ({
-  get transferPublished() { return fixture.published; },
-  transferDisclosure: "Verified provider details fixture",
+  krAiNoticeKey: ["kr-ai-transfer-notice"],
+}));
+vi.mock("@/lib/consent/kr-ai-query", () => ({
+  useKrAiTransferNotice: () => ({
+    data: fixture.published ? { version: "v2", ko: "Korean notice", en: fixture.translated ? "Verified provider details fixture" : "" } : null,
+  }),
 }));
 
 function transferField() {
@@ -20,12 +24,12 @@ function transferField() {
   return html.split("<fieldset").find((field) => field.includes("Allow overseas processing for AI"))!;
 }
 
-function record(status: ConsentState["status"], outdated = false) {
-  fixture.answer = { purpose: "OVERSEAS_TRANSFER_AI", status, outdated };
+function record(status: ConsentState["status"], outdated = false, version = "v2") {
+  fixture.answer = { purpose: "OVERSEAS_TRANSFER_AI", status, outdated, version };
 }
 
 describe("KR overseas AI consent", () => {
-  beforeEach(() => { fixture.published = false; fixture.pending = false; fixture.answer = undefined; });
+  beforeEach(() => { fixture.published = false; fixture.translated = true; fixture.pending = false; fixture.answer = undefined; });
 
   it.each([
     ["not_set", false, "No choice recorded"],
@@ -35,10 +39,13 @@ describe("KR overseas AI consent", () => {
   ] as const)("shows the saved %s choice independently of publication (outdated %s)", (status, outdated, label) => {
     record(status, outdated);
     const html = transferField();
-    expect(html).toContain('role="status">' + label);
+    expect(html).toContain(label);
     expect(html).toContain("while we prepare the overseas transfer notice");
     expect(html).not.toContain("Verified provider details fixture");
-    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+    const control = html.match(/<input[^>]*>/)![0];
+    expect(control).toContain('type="checkbox"');
+    expect(control.includes('checked=""')).toBe(status === "granted" && !outdated);
+    expect(control.includes('disabled=""')).toBe(status !== "granted" || outdated);
   });
 
   it("distinguishes loading and unavailable records from a saved refusal", () => {
@@ -48,6 +55,26 @@ describe("KR overseas AI consent", () => {
     expect(transferField()).toContain("Choice unavailable");
   });
 
+  it("keeps the English grant unavailable when only the Korean notice is published", () => {
+    fixture.published = true;
+    fixture.translated = false;
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("Select Korean to read the published notice");
+    expect(html.match(/<input[^>]*>/)![0]).toContain('disabled=""');
+    record("granted");
+    expect(transferField().match(/<input[^>]*>/)![0]).not.toContain('disabled=""');
+  });
+
+  it("shows renewal when a newer notice arrives before the consent query refreshes", () => {
+    fixture.published = true;
+    record("granted", false, "v1");
+    const html = transferField();
+    expect(html).toContain("Your previous agreement needs renewal");
+    expect(html.match(/<input[^>]*>/)![0]).not.toContain('checked=""');
+    expect(html).toContain("Withdraw previous agreement");
+  });
+
   it("places the configured disclosure and withdrawal guidance above published choices", () => {
     fixture.published = true;
     record("not_set");
@@ -55,6 +82,6 @@ describe("KR overseas AI consent", () => {
     expect(html).toContain("documents you previously uploaded");
     expect(html.indexOf("Verified provider details fixture")).toBeLessThan(html.indexOf("I agree"));
     expect(html).toContain("withdraw your consent at any time in Settings");
-    expect(html).not.toMatch(/<button[^>]+disabled=""[^>]*>I agree/);
+    expect(html.match(/<input[^>]*>/)![0]).not.toContain('disabled=""');
   });
 });

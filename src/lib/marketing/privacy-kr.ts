@@ -1,4 +1,4 @@
-import { transferDisclosure, transferPublished } from "@/lib/consent/kr-ai";
+import type { KrAiTransferNotice } from "@/lib/consent/kr-ai";
 import type { Lang } from "@/lib/i18n/translate";
 import type { LegalSection } from "./copy";
 import type { PrivacyNotice } from "./privacy";
@@ -49,7 +49,6 @@ const topics: Record<Lang, LegalSection>[] = [
   },
   {
     ko: { title: "서비스 제공업체와 국외 이전", blocks: [
-      ...(transferPublished && transferDisclosure ? [transferDisclosure] : []),
       "한국 서비스의 운영 환경과 백업에는 AWS를, 파일 저장에는 Amazon S3를 사용할 계획입니다. 한국용 AI 모델 제공자로는 OpenAI를 선정했습니다. 사용하는 기능에 따라 질문, 관련 대화나 사건 정보, 문서 발췌문이 모델 처리에 쓰일 수 있습니다.",
       "선택 기능에는 로그인, 메일 가져오기·발송, 보안 확인, 법령 검색, 문서·음성 처리 또는 결제 서비스가 관여할 수 있습니다. 실제 수취인, 처리·백업 국가, 이전 항목·시기·방법·목적, 수취인의 보유기간 및 적용되는 동의·거부 절차는 아직 확정되지 않았습니다.",
     ] },
@@ -105,6 +104,12 @@ const copy = {
   en: { title: "Privacy Policy", description: "Interim privacy information for clients of the Korean service.", updated: "Interim information · Final notice in preparation · No effective date" },
 };
 
-export function koreanPrivacyInformation(lang: Lang): PrivacyNotice {
-  return { ...copy[lang], version: "preparing", sections: topics.map((topic) => topic[lang]) };
+export function koreanPrivacyInformation(lang: Lang, notice?: KrAiTransferNotice | null): PrivacyNotice {
+  const sections = topics.map((topic) => topic[lang]);
+  if (notice) {
+    const title = lang === "ko" ? "서비스 제공업체와 국외 이전" : "Service providers and overseas transfers";
+    const index = sections.findIndex((section) => section.title === title);
+    if (index >= 0) sections[index] = { ...sections[index], blocks: [lang === "ko" ? notice.ko : notice.en, ...sections[index].blocks] };
+  }
+  return { ...copy[lang], version: "preparing", sections };
 }
