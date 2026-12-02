@@ -36,6 +36,8 @@ export function buildFileResponseInit(upstream: UpstreamLike): { status: number;
     if (value) headers.set(name, value);
   }
   headers.set("Cache-Control", "private, no-store");
+  // A client's own document: never in search results, whoever finds the link.
+  headers.set("X-Robots-Tag", "noindex, nofollow");
 
   return { status: upstream.status, headers };
 }
