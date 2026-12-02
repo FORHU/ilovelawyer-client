@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsMutating } from "@tanstack/react-query";
+import { krStoryConsentsGranted, transferPublished } from "@/lib/consent/kr-ai";
 import { KrAiChoices } from "./kr-ai-choices";
 import { useSite } from "@/components/site/site-provider";
 import { useConsents } from "@/lib/consent/consents";
@@ -30,6 +32,8 @@ export function SensitiveInfoPoints() {
  */
 export function SensitiveInfoModal() {
   const open = useSensitiveInfoPrompt((s) => s.settle !== null);
+  const onUseForm = useSensitiveInfoPrompt((s) => s.onUseForm);
+  const saving = useIsMutating({ mutationKey: ["sensitive-information-choice"] }) > 0;
   const close = useSensitiveInfoPrompt((s) => s.close);
   const set = useSetSensitiveInfoMutation();
   const t = useT();
@@ -37,8 +41,18 @@ export function SensitiveInfoModal() {
   const site = useSite();
   const consents = useConsents();
   if (site.code === "KR") {
-    const allowed = ["SENSITIVE_INFO", "OVERSEAS_TRANSFER_AI"].every((p) => consents.data?.some((c) => c.purpose === p && c.status === "granted" && !c.outdated));
-    return <Modal open={open} onClose={() => close(false)} title="AI 기능 사용 동의"><KrAiChoices source="case_step" /><Button onClick={() => close(allowed)}>계속</Button></Modal>;
+    const allowed = transferPublished && krStoryConsentsGranted(consents.data) && !saving;
+    return (
+      <Modal open={open} onClose={() => close(false)} locked={saving} title={t("Consent for AI features")}>
+        <KrAiChoices source="case_step" />
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="soft" disabled={saving} onClick={() => { close(false); onUseForm?.(); }}>
+            {onUseForm ? t("Use the manual form") : t("Go back")}
+          </Button>
+          <Button disabled={!allowed} onClick={() => close(true)}>{t("Continue")}</Button>
+        </div>
+      </Modal>
+    );
   }
   const answer = (granted: boolean) => {
     set.mutate({ granted, source: "case_step" }, { onSuccess: () => close(granted) });
