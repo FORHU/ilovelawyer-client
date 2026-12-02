@@ -1,9 +1,10 @@
 "use client";
 
+import { useT } from "@/components/site/language-provider";
+import { useIsMutating } from "@tanstack/react-query";
 import { useConsents } from "@/lib/consent/consents";
 import { useSetSensitiveInfoMutation } from "@/lib/consent/sensitive-info";
 import {
-  sensitiveText,
   transferDisclosure,
   transferPublished,
 } from "@/lib/consent/kr-ai";
@@ -13,67 +14,75 @@ export function KrAiChoices({
 }: {
   source: "settings" | "case_step" | "first_login";
 }) {
+  const t = useT();
+  const saving = useIsMutating({ mutationKey: ["sensitive-information-choice"] }) > 0;
   const consents = useConsents();
   const sensitive = useSetSensitiveInfoMutation();
   const transfer = useSetSensitiveInfoMutation("OVERSEAS_TRANSFER_AI");
   const choices = [
     {
-      title: "민감정보 처리",
+      title: t("Sensitive information processing"),
       purpose: "SENSITIVE_INFO",
-      text: sensitiveText,
+      text: t("Sensitive information may include beliefs, joining or leaving trade unions or political parties, political views, health, sex life, genetic information, criminal records, identifying biometric information, race or ethnicity. It is used to analyse questions and documents for your case. Do not enter or upload a resident registration number. You can still create cases, upload documents and request a lawyer if you decline or withdraw."),
       change: sensitive,
       available: true,
     },
     {
-      title: "AI 서비스를 위한 개인정보 국외 이전",
+      title: t("Overseas transfer of personal information for AI"),
       purpose: "OVERSEAS_TRANSFER_AI",
       text: transferPublished
         ? transferDisclosure
-        : "AI 수취인과 이전 국가 등 안내를 준비 중입니다. 현재 국외 이전에 동의할 수 없습니다.",
+        : t("The overseas transfer notice has not been published. This AI option is unavailable."),
       change: transfer,
       available: transferPublished,
     },
   ];
   return (
     <div className="grid gap-4">
+      {consents.isError && (
+        <p role="alert">
+          {t("Could not load your choices.")}{" "}
+          <button type="button" className="underline" onClick={() => void consents.refetch()}>{t("Try again")}</button>
+        </p>
+      )}
       {choices.map(({ title, purpose, text, change, available }) => {
         const answer = consents.data?.find((c) => c.purpose === purpose);
         const granted = answer?.status === "granted" && !answer.outdated;
         return (
           <fieldset key={purpose} className="grid gap-2 rounded border p-3">
             <legend>{title}</legend>
-            <p>{text}</p>
+            <p className="whitespace-pre-line" lang={purpose === "OVERSEAS_TRANSFER_AI" && transferPublished ? "ko" : undefined}>{text}</p>
             <p role="status">
               {granted
-                ? "동의함"
+                ? t("Agreed")
                 : answer?.status === "withdrawn"
-                  ? "거부 또는 철회함"
-                  : "동의 대기 중"}
+                  ? t("Declined or withdrawn")
+                  : t("Awaiting your choice")}
             </p>
             <div className="flex gap-4">
               <button
                 type="button"
-                disabled={!answer || !available || granted || change.isPending}
+                disabled={!answer || !available || granted || saving}
                 onClick={() => change.mutate({ granted: true, source })}
               >
-                동의
+                {t("I agree")}
               </button>
               <button
                 type="button"
-                disabled={!answer || change.isPending}
+                disabled={!answer || saving}
                 onClick={() => change.mutate({ granted: false, source })}
               >
-                {granted ? "철회" : "거부"}
+                {granted ? t("Withdraw") : t("Decline")}
               </button>
             </div>
             {change.isError && (
-              <p role="alert">저장하지 못했습니다. 다시 시도하세요.</p>
+              <p role="alert">{t("Couldn’t save your answer. Try again.")}</p>
             )}
           </fieldset>
         );
       })}
       <a className="underline" href="/privacy" target="_blank" rel="noreferrer">
-        개인정보처리방침
+        {t("Read the Privacy Policy")}
       </a>
     </div>
   );

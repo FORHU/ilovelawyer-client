@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { transferPublished } from "@/lib/consent/kr-ai";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import {
@@ -43,8 +45,9 @@ function messageOf(err: unknown, fallback: string): string {
 
 /** Everything the story screen does, apart from how it's laid out: the story and its recording,
  * sending it, waiting for the reading, and the fix. */
-export function useStory({ initialText, onTextChange, onCreated }: Pick<StoryProps, "initialText" | "onTextChange" | "onCreated">) {
+export function useStory({ initialText, onTextChange, onCreated, onUseForm }: Pick<StoryProps, "initialText" | "onTextChange" | "onCreated" | "onUseForm">) {
   const t = useT();
+  const site = useSite();
   const [text, setText] = useState(initialText);
   // Typing was chosen (or there's already something to read over): the editor shows.
   const [typing, setTyping] = useState(initialText.trim().length > 0);
@@ -143,7 +146,13 @@ export function useStory({ initialText, onTextChange, onCreated }: Pick<StoryPro
     setError("");
     // The AI reads it, so the step for sensitive information comes first. Declined, nothing is made
     // and the story stays as it is.
-    if (!(await ensureAgreed({ askAgain: true }))) {
+    if (!(await ensureAgreed({ askAgain: true, onUseForm }))) {
+      if (site.code === "KR") {
+        setError(transferPublished
+          ? t("Your story was not sent. AI needs both consent choices. You can also use the manual form.")
+          : t("AI story intake is unavailable until the overseas transfer notice is published. You can use the manual form."));
+        return;
+      }
       setError(t("We can’t read your story until you agree to how sensitive information is handled. You can fill in the form instead."));
       return;
     }

@@ -1,3 +1,5 @@
+import { useSite } from "@/components/site/site-provider";
+import { krStoryConsentsGranted, transferPublished } from "./kr-ai";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { ApiError, apiFetch } from "@/lib/api/fetch";
@@ -43,6 +45,7 @@ export function useSetSensitiveInfoMutation(purpose: "SENSITIVE_INFO" | "OVERSEA
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
   return useMutation({
+    mutationKey: ["sensitive-information-choice", userId],
     // "first_login": the new-client flow's privacy step (components/onboarding/privacy-step.tsx).
     mutationFn: ({ granted, source }: { granted: boolean; source: "case_step" | "settings" | "first_login" }) =>
       apiFetch<ConsentState[]>(`/api/consents/${purpose}`, { method: "PUT", body: JSON.stringify({ granted, source }) }),
@@ -66,7 +69,8 @@ interface PromptState {
   settle: ((agreed: boolean) => void) | null;
   /** The answer being waited on, so a second ask while it's open shares it. */
   waiting: Promise<boolean> | null;
-  ask: () => Promise<boolean>;
+  onUseForm: (() => void) | undefined;
+  ask: (onUseForm?: () => void) => Promise<boolean>;
   /** Closes the step: true if agreed, false if declined or dismissed. */
   close: (agreed: boolean) => void;
 }
@@ -75,16 +79,17 @@ interface PromptState {
 export const useSensitiveInfoPrompt = create<PromptState>((set, get) => ({
   settle: null,
   waiting: null,
-  ask: () => {
+  onUseForm: undefined,
+  ask: (onUseForm) => {
     const open = get().waiting;
     if (open) return open;
     const waiting = new Promise<boolean>((resolve) => set({ settle: resolve }));
-    set({ waiting });
+    set({ waiting, onUseForm });
     return waiting;
   },
   close: (agreed) => {
     get().settle?.(agreed);
-    set({ settle: null, waiting: null });
+    set({ settle: null, waiting: null, onUseForm: undefined });
   },
 }));
 
@@ -99,20 +104,25 @@ export const useSensitiveInfoPrompt = create<PromptState>((set, get) => ({
 export function useSensitiveInfoGate() {
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
-  return async function ensure({ askAgain = false }: { askAgain?: boolean } = {}): Promise<boolean> {
+  const site = useSite();
+  return async function ensure({ askAgain = false, onUseForm }: { askAgain?: boolean; onUseForm?: () => void } = {}): Promise<boolean> {
     let status: SensitiveInfoStatus | undefined;
     try {
       const list = await queryClient.fetchQuery({ queryKey: consentKeys.all(userId), queryFn: fetchConsents, staleTime: CONSENTS_STALE_MS });
+      if (site.code === "KR" && askAgain) {
+        return (transferPublished && krStoryConsentsGranted(list)) || useSensitiveInfoPrompt.getState().ask(onUseForm);
+      }
       status = statusOf(list);
       const transfer = list.find((c) => c.purpose === "OVERSEAS_TRANSFER_AI");
       if (status === "granted" && transfer) status = transfer.outdated ? "not_set" : transfer.status;
     } catch {
+      if (site.code === "KR" && askAgain) return useSensitiveInfoPrompt.getState().ask(onUseForm);
       return true;
     }
     if (status === "granted") return true;
     if (status === "withdrawn" && !askAgain) return false;
 
     // The step saves an answer itself; closing it without one leaves the question open.
-    return useSensitiveInfoPrompt.getState().ask();
+    return useSensitiveInfoPrompt.getState().ask(onUseForm);
   }
 }

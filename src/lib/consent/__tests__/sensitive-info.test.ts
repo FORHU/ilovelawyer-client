@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { krStoryConsentsGranted } from "../kr-ai";
 import { ApiError } from "@/lib/api/fetch";
 import { isSensitiveInfoConsentError, useSensitiveInfoPrompt } from "../sensitive-info";
 
@@ -38,5 +39,29 @@ describe("the consent step's prompt", () => {
     expect(next).not.toBe(first);
     useSensitiveInfoPrompt.getState().close(true);
     await expect(next).resolves.toBe(true);
+  });
+});
+
+
+describe("KR story consent", () => {
+  const sensitive = { purpose: "SENSITIVE_INFO", status: "granted", outdated: false } as const;
+  const transfer = { purpose: "OVERSEAS_TRANSFER_AI", status: "granted", outdated: false } as const;
+
+  it("requires both current grants", () => {
+    expect(krStoryConsentsGranted(undefined)).toBe(false);
+    expect(krStoryConsentsGranted([sensitive])).toBe(false);
+    expect(krStoryConsentsGranted([transfer])).toBe(false);
+    expect(krStoryConsentsGranted([sensitive, { ...transfer, outdated: true }])).toBe(false);
+    expect(krStoryConsentsGranted([{ ...sensitive, status: "withdrawn" }, transfer])).toBe(false);
+    expect(krStoryConsentsGranted([sensitive, transfer])).toBe(true);
+  });
+
+  it("clears the story form action when the prompt closes", async () => {
+    const openForm = () => undefined;
+    const prompt = useSensitiveInfoPrompt.getState().ask(openForm);
+    expect(useSensitiveInfoPrompt.getState().onUseForm).toBe(openForm);
+    useSensitiveInfoPrompt.getState().close(false);
+    await expect(prompt).resolves.toBe(false);
+    expect(useSensitiveInfoPrompt.getState().onUseForm).toBeUndefined();
   });
 });

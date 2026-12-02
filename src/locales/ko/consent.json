@@ -23,5 +23,19 @@
   "You can change your mind at any time in Settings under AI use. Withdrawing stops the AI reading your case from then on.": "설정의 AI 사용에서 언제든지 마음을 바꾸실 수 있습니다. 철회하시면 그 시점부터 AI가 사건을 읽지 않습니다.",
   "You haven’t agreed. The AI doesn’t read your messages or documents, so the chat isn’t available.": "동의하지 않으셨습니다. AI가 메시지와 서류를 읽지 않으므로 채팅을 이용할 수 없습니다.",
   "You haven’t answered yet. We’ll ask before the AI first reads your case.": "아직 답변하지 않으셨습니다. AI가 사건을 처음 읽기 전에 여쭤보겠습니다.",
-  "You’ve agreed. The AI can read your messages and documents, including any sensitive information in them.": "동의하셨습니다. AI가 메시지와 서류에 담긴 민감정보를 포함해 읽을 수 있습니다."
+  "You’ve agreed. The AI can read your messages and documents, including any sensitive information in them.": "동의하셨습니다. AI가 메시지와 서류에 담긴 민감정보를 포함해 읽을 수 있습니다.",
+  "Sensitive information processing": "민감정보 처리",
+  "Overseas transfer of personal information for AI": "AI 서비스를 위한 개인정보 국외 이전",
+  "The overseas transfer notice has not been published. This AI option is unavailable.": "AI 수취인과 이전 국가 등 안내를 준비 중입니다. 현재 국외 이전에 동의할 수 없습니다.",
+  "Agreed": "동의함",
+  "Declined or withdrawn": "거부 또는 철회함",
+  "Awaiting your choice": "동의 대기 중",
+  "Decline": "거부",
+  "Sensitive information may include beliefs, joining or leaving trade unions or political parties, political views, health, sex life, genetic information, criminal records, identifying biometric information, race or ethnicity. It is used to analyse questions and documents for your case. Do not enter or upload a resident registration number. You can still create cases, upload documents and request a lawyer if you decline or withdraw.": "사상·신념, 노동조합·정당 가입·탈퇴, 정치적 견해, 건강, 성생활, 유전정보, 범죄경력, 개인을 식별하기 위한 생체정보, 인종·민족에 관한 정보가 포함될 수 있습니다. 사건에 관한 질문과 서류를 분석하는 데 사용합니다. 주민등록번호를 입력하거나 올리지 마세요. 거부하거나 철회해도 사건 생성, 서류 업로드 및 변호사 요청은 이용할 수 있습니다.",
+  "Consent for AI features": "AI 기능 사용 동의",
+  "Use the manual form": "직접 양식 작성하기",
+  "Could not load your choices.": "동의 상태를 불러오지 못했습니다.",
+  "Your story was not sent. AI needs both consent choices. You can also use the manual form.": "이야기를 보내지 않았습니다. AI를 사용하려면 두 항목에 모두 동의해야 합니다. 대신 양식으로 직접 작성할 수 있습니다.",
+  "AI story intake is unavailable until the overseas transfer notice is published. You can use the manual form.": "국외 이전 안내가 게시될 때까지 AI로 이야기를 접수할 수 없습니다. 대신 양식을 직접 작성할 수 있습니다.",
+  "Go back": "돌아가기"
 }
