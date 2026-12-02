@@ -55,7 +55,7 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
     legal: { label: "Legal", terms: "Terms", privacy: "Privacy", refunds: "Refunds" },
     seo: {
       title: "What to prepare before consulting a lawyer | ilovelawyer Philippines",
-      description: "Prepare for a lawyer consultation in the Philippines with a checklist of dates, documents and questions. Lawyer access on ilovelawyer Philippines is coming soon.",
+      description: "Prepare for a lawyer consultation in the Philippines: a checklist of dates, documents and questions. Lawyer access is coming soon.",
     },
   } },
 };
