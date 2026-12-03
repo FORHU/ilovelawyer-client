@@ -131,6 +131,7 @@ function Freshness({
   updatePending: boolean;
   onUpdate: () => void;
 }) {
+  const t = useT();
   if (intake.status === "RUNNING") {
     return (
       <span
@@ -141,7 +142,7 @@ function Freshness({
           className="size-[7px] animate-pulse rounded-full bg-gold"
           aria-hidden
         />
-        Updating your overview — usually a minute or two
+        {t("Updating your overview — usually a minute or two")}
       </span>
     );
   }
@@ -149,7 +150,7 @@ function Freshness({
     return (
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-warn-ink">
         <span className="size-[7px] rounded-full bg-[#b7860b]" aria-hidden />
-        Your latest message isn&apos;t included yet
+        {t("Your latest message isn't included yet")}
         <button
           type="button"
           onClick={onUpdate}
@@ -158,10 +159,10 @@ function Freshness({
           className="h-7 rounded-full border border-warn-line bg-warn-bg px-3 text-xs font-semibold disabled:opacity-40 max-md:h-11 max-md:px-4"
         >
           {updatePending
-            ? "Updating…"
+            ? t("Updating…")
             : canUpdate
-              ? `Update · ${intake.updates.leftToday} left today`
-              : "No updates left today"}
+              ? t("Update · {remaining} left today", { remaining: intake.updates.leftToday })
+              : t("No updates left today")}
         </button>
       </span>
     );
@@ -169,7 +170,7 @@ function Freshness({
   if (intake.status === "FAILED") {
     return (
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-error-ink">
-        We couldn&apos;t put your overview together. Nothing was lost.
+        {t("We couldn't put your overview together. Nothing was lost.")}
         <Button
           variant="soft"
           size="sm"
@@ -178,7 +179,7 @@ function Freshness({
           className="!h-7 !px-3 max-md:!h-11 max-md:!px-4"
         >
           <RotateCw size={12} aria-hidden />
-          Try again
+          {t("Try again")}
         </Button>
       </span>
     );
@@ -187,7 +188,7 @@ function Freshness({
     return (
       <span className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
         <span className="size-[7px] rounded-full bg-success" aria-hidden />
-        Up to date · updated {timeAgo(intake.generatedAt)}
+        {t("Up to date · updated {time}", { time: timeAgo(intake.generatedAt) })}
       </span>
     );
   }

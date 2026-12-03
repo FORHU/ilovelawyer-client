@@ -127,5 +127,12 @@
   "The basics are covered. Keep going in the interview to add the detail.": "기본 내용이 모두 작성되었습니다. 인터뷰를 계속해 세부 내용을 추가하세요.",
   "{met} of {total} things a lawyer needs": "변호사에게 필요한 정보 {total}개 중 {met}개 완료",
   "1 thing left before we can suggest the right lawyer.": "변호사를 추천하기까지 항목 1개가 남았습니다.",
-  "{left} things left before we can suggest the right lawyer.": "변호사를 추천하기까지 항목 {left}개가 남았습니다."
+  "{left} things left before we can suggest the right lawyer.": "변호사를 추천하기까지 항목 {left}개가 남았습니다.",
+  "Updating your overview — usually a minute or two": "사건 개요를 업데이트하고 있습니다. 보통 1~2분 정도 걸립니다.",
+  "Your latest message isn't included yet": "최근 메시지는 아직 반영되지 않았습니다.",
+  "We couldn't put your overview together. Nothing was lost.": "개요를 작성하지 못했습니다. 입력한 내용은 그대로 보관되어 있습니다.",
+  "No updates left today": "오늘 이용 가능한 업데이트를 모두 사용했습니다.",
+  "Updating…": "업데이트 중…",
+  "Update · {remaining} left today": "업데이트 · 오늘 {remaining}회 남음",
+  "Up to date · updated {time}": "최신 상태 · {time} 업데이트됨"
 }
