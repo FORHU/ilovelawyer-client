@@ -30,11 +30,13 @@ export function inviteCardState(invite: CaseLawyerInvite | null | undefined, now
   return { kind: "offer" };
 }
 
-/** The full lawyer-app signup URL a copy-link invite's token resolves to: the lawyer app's unified
- * /login page, on its signup tab, carrying the token it reads as `?caseInviteToken=` (see
- * ilovelawyer-app's unified-auth.tsx and post-auth-invite.ts). */
+/** The full lawyer-app URL a copy-link invite's token resolves to: the read-only preview screen at
+ * /invite/:token, not straight to signup — the invited lawyer gets a look at the case before
+ * they're asked to create an account (see ilovelawyer-app's app/invite/[token]/page.tsx and
+ * ilovelawyer-api's case-lawyer-invite-signup.mjml, which points the emailed link at the same
+ * place). */
 export function inviteSignupUrl(lawyerAppUrl: string, token: string): string {
-  return `${lawyerAppUrl}/login?tab=signup&caseInviteToken=${encodeURIComponent(token)}`;
+  return `${lawyerAppUrl}/invite/${encodeURIComponent(token)}`;
 }
 
 /** A link invite the client just created, kept in local component state since the GET endpoint
@@ -140,6 +142,9 @@ export function InviteOwnLawyerCard({ caseId }: { caseId: string }) {
       {state.kind === "offer" && (
         <>
           <p className="text-[13px] text-ink-2">{t("Already have a lawyer? Invite them to this case.")}</p>
+          <p className="text-[13px] text-ink-2">
+            {t("They'll see a read-only preview of the case first, before they create an account.")}
+          </p>
           <Button variant="soft" size="md" className="self-start" disabled={createLink.isPending} onClick={copyLink}>
             {copied ? t("Copied!") : t("Copy invite link")}
           </Button>

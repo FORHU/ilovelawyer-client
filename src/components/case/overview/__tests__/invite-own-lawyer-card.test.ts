@@ -9,11 +9,11 @@ import type { CaseLawyerInvite } from "@/lib/cases/lawyer-invites/api";
 // same way ilovelawyer-app's post-auth-invite.ts separates its decisions from unified-auth.tsx.
 
 describe("inviteSignupUrl", () => {
-  it("builds a lawyer-app signup URL containing the token", () => {
+  it("builds a lawyer-app preview URL containing the token, not a straight-to-signup one", () => {
     const url = inviteSignupUrl("https://uk.ilovelawyer.com", "tok-abc123");
 
     expect(url).toContain("tok-abc123");
-    expect(url.startsWith("https://uk.ilovelawyer.com/login")).toBe(true);
+    expect(url).toBe("https://uk.ilovelawyer.com/invite/tok-abc123");
   });
 
   it("encodes a token that needs it", () => {
