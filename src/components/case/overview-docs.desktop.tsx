@@ -18,6 +18,7 @@ import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import { documentSyncLabel, gapForDocument } from "@/lib/documents/evidence-gaps";
 import type { DocumentsProps } from "./overview-docs";
+import { CategorySelectionRow, DocumentCategories, useCategorySelection } from "./document-categories";
 import { DocumentListMore } from "./document-list-more";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
@@ -27,9 +28,10 @@ import { rich } from "@/lib/i18n/rich";
 export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
-    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matchCount, loadMore, picked, totalBytes, hasAny, registerRow,
+    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount, loadMore, picked, totalBytes, hasAny, registerRow,
     missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
+  const selection = useCategorySelection(c.id, c.documents);
   const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
@@ -61,7 +63,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
               <input
                 type="search"
                 aria-label={t("Search documents")}
-                placeholder={t("Search filenames or notes")}
+                placeholder={t("Search name, note or category")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="h-[38px] w-[220px] rounded-full border border-line-input bg-surface pl-[38px] pr-3.5 text-[13px] outline-none focus-visible:border-gold"
@@ -148,7 +150,8 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
 
         {hasAny && (
           <>
-            <div role="group" aria-label={t("Filter documents")} className="flex flex-wrap gap-1.5">
+            <DocumentCategories caseId={c.id} documents={c.documents} matches={matches} selection={selection} categoryFilter={categoryFilter} onFilter={setCategoryFilter} />
+              <div role="group" aria-label={t("Filter documents")} className="flex flex-wrap gap-1.5">
               {FILTERS.map((f) => {
                 const on = filter === f.key;
                 return (
@@ -173,22 +176,23 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
               <div className="min-w-0 flex-[999_1_520px] overflow-hidden rounded-card border border-line bg-surface">
                 <TableHead />
                 {visible.map((d) => (
-                  <DocumentRow
-                    key={d.id}
-                    caseId={c.id}
-                    d={d}
-                    selected={selected?.id === d.id}
-                    onSelect={() => setPickedId(d.id)}
-                    confirming={confirmingId === d.id}
-                    onConfirmChange={(on) => setConfirmingId(on ? d.id : null)}
-                    usedIn={usedCount(d)}
-                    onOpen={() => opener.open(d.id)}
-                    opening={opener.openingId === d.id}
-                    rowRef={registerRow(d.id)}
-                  />
+                  <CategorySelectionRow key={d.id} selection={selection} doc={d}>
+                    <DocumentRow
+                      caseId={c.id}
+                      d={d}
+                      selected={selected?.id === d.id}
+                      onSelect={() => setPickedId(d.id)}
+                      confirming={confirmingId === d.id}
+                      onConfirmChange={(on) => setConfirmingId(on ? d.id : null)}
+                      usedIn={usedCount(d)}
+                      onOpen={() => opener.open(d.id)}
+                      opening={opener.openingId === d.id}
+                      rowRef={registerRow(d.id)}
+                    />
+                  </CategorySelectionRow>
                 ))}
-                {filter === "all" && !needle && uploading.map((file, i) => <UploadingRow key={`${file.name}-${i}`} file={file} />)}
-                {visible.length === 0 && (filter !== "all" || needle || uploading.length === 0) && (
+                {filter === "all" && !categoryFilter && !needle && uploading.map((file, i) => <UploadingRow key={`${file.name}-${i}`} file={file} />)}
+                {visible.length === 0 && (filter !== "all" || categoryFilter || needle || uploading.length === 0) && (
                   <div className="px-[18px] py-7 text-center text-[13px] text-ink-2">{t("No documents match.")}</div>
                 )}
                 <DocumentListMore shown={visible.length} total={matchCount} onMore={loadMore} scrollRoot={scrollRoot} />
@@ -260,7 +264,7 @@ function DocumentPanel({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="soft" size="sm" onClick={onOpen} disabled={opening || d.status === "FAILED"} className="!h-[34px] !px-3.5 !text-[12.5px]">
+        <Button variant="soft" size="sm" onClick={onOpen} disabled={opening} className="!h-[34px] !px-3.5 !text-[12.5px]">
           <Eye size={14} aria-hidden />
           {opening ? t("Opening…") : t("Open")}
         </Button>

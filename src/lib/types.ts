@@ -72,6 +72,8 @@ export type DocumentSyncStatus = "uploading" | "processing" | "done" | "failed";
 export type DocumentFailureReason = "CORRUPTED" | "UNSUPPORTED" | "PROCESSING_FAILED";
 
 export interface CaseDocument {
+  category?: string | null;
+  documentType?: string | null;
   evidenceSuggestionId?: string | null;
   evidenceSource?: "FILE" | "GMAIL" | null;
   id: string;

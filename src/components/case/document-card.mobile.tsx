@@ -79,6 +79,7 @@ export function DocumentCardMobile({
               {d.status === "FAILED" && <FailedIcon d={d} />}
             </span>
             <span className="text-[12.5px] text-ink-2">{documentMeta(d)}</span>
+            {d.category && <span className="truncate text-xs text-ink-2" title={d.category}>{d.category}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={cn("rounded-full px-2 py-[2px] text-[11.5px] font-medium", status.className)}>{t(status.text)}</span>
               {used && <span className={cn("text-[12px]", usedIn > 0 ? "text-gold" : "text-ink-2")}>{used}</span>}
@@ -99,7 +100,7 @@ export function DocumentCardMobile({
       {d.status === "FAILED" && (
         <div className="mx-3 mb-3 flex flex-col gap-2 rounded-xl border border-error-line bg-error-bg px-3 py-2.5 text-[13px] text-error-ink">
           <span>
-            {t(failureMessage(d))} {t("It won't be sent to your lawyer.")}
+            {t(failureMessage(d))}
           </span>
           <Button variant="soft" size="lg" className="w-full" onClick={() => retry.mutate(d.id)} disabled={retry.isPending}>
             <RotateCw size={14} aria-hidden />
@@ -116,7 +117,7 @@ export function DocumentCardMobile({
       <BottomSheet open={sheet === "actions"} onClose={close} title={d.name}>
         <SheetRow
           icon={<Eye size={18} />}
-          disabled={opening || d.status === "FAILED"}
+          disabled={opening}
           // Opened inside this tap, before anything else: a tab opened later is blocked on iOS.
           onSelect={() => {
             onOpen();
@@ -185,7 +186,7 @@ export function DocumentCardMobile({
                 variant="dark"
                 size="lg"
                 className="w-full"
-                disabled={opening || d.status === "FAILED"}
+                disabled={opening}
                 // Opened inside this tap, before anything else: a tab opened later is blocked on iOS.
                 onClick={onOpen}
               >
