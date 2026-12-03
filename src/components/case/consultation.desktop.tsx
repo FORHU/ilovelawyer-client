@@ -188,17 +188,17 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
         <div className="mx-auto flex max-w-[768px] flex-col gap-2">
           {/* Starters sit right above the composer, small. */}
           {messages.length === 0 && !thinking && (
-            <div role="group" aria-label="Ways to start" className="flex flex-wrap justify-center gap-1.5">
+            <div role="group" aria-label={t("Ways to start")} className="flex flex-wrap justify-center gap-1.5">
               {PROMPTS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   disabled={out}
-                  onClick={() => send(p)}
+                  onClick={() => send(t(p))}
                   data-no-tap
                   className="min-h-8 rounded-full border border-line-chip bg-subtle px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-gold disabled:opacity-40"
                 >
-                  {p}
+                  {t(p)}
                 </button>
               ))}
             </div>
@@ -329,8 +329,8 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   send(input);
                 }
               }}
-              placeholder="Tell me what's going on…"
-              aria-label="Tell me what's going on"
+              placeholder={t("Tell me what's going on…")}
+              aria-label={t("Tell me what's going on")}
               className="my-1.5 min-w-0 flex-1 resize-none bg-transparent px-3.5 text-[15px] leading-[1.5] text-ink outline-none"
             />
             <span className="mb-1.5 whitespace-nowrap self-end text-[11px] text-muted">
@@ -340,7 +340,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   ? "Transcribing…"
                   : upload.isPending || attachmentPending
                     ? "Uploading…"
-                    : `${credits} credits`}
+                    : t("{credits} credits", { credits })}
             </span>
             {thinking ? (
               <button

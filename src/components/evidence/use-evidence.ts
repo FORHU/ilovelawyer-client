@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/components/site/language-provider";
 import { useSession } from "@/lib/auth/session";
 import {
@@ -15,6 +15,8 @@ import {
   useEvidenceDoneMutation,
   useEvidenceQuery,
 } from "@/lib/cases/evidence";
+import { confirmDraft, listDrafts, removeDraft, stageEmail } from "@/lib/cases/evidence-drafts";
+import type { GmailCaseImport } from "@/lib/gmail/api";
 import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { caseKeys, useCaseQuery, useDeleteDocumentMutation } from "@/lib/cases/queries";
 import { useQuestionsStatusQuery } from "@/lib/cases/questions";
@@ -55,6 +57,14 @@ export function useEvidence(caseId: string) {
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const draftKey = [...caseKeys.all(userId), "evidence-drafts", caseId];
+  const drafts = useQuery({ queryKey: draftKey, queryFn: () => listDrafts(caseId), enabled: !!userId });
+  const refreshDrafts = () => queryClient.invalidateQueries({ queryKey: draftKey });
+  const dropping = useMutation({ mutationFn: (id: string) => removeDraft(caseId, id), onSuccess: refreshDrafts,
+    onError: (err) => setError(err.message) });
+  const finishingRef = useRef(false);
+  const [stagingEmails, setStagingEmails] = useState(0);
+  const [committing, setCommitting] = useState(false);
   const [finished, setFinished] = useState(false);
   // The voice memo recorder and the Gmail picker: closed (undefined), open for no suggestion (null),
   // or open for the suggestion the memo or email will fill.
@@ -90,19 +100,20 @@ export function useEvidence(caseId: string) {
     if (!accepted.length) return;
     setError("");
     setUploading((now) => [...now, ...accepted.map((f) => ({ name: f.name, suggestionId }))]);
-    add.mutate(
-      { files: accepted, suggestionId },
-      {
-        onSuccess: ({ failed: notUploaded }) => {
-          setFailed((now) => [...now, ...notUploaded.map((f) => ({ ...f, suggestionId }))]);
-          setWatchUntil(Date.now() + WORKING_PATIENCE_MS);
-    setGaveUp(false);
-          if (!notUploaded.length) onUploaded?.();
-        },
-        onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t upload that. Try again.")),
-        onSettled: () => setUploading((now) => now.filter((u) => !accepted.some((f) => f.name === u.name))),
-      },
-    );
+    void add.mutateAsync({ files: accepted, suggestionId }).then(({ failed: notUploaded }) => {
+      setFailed(now => [...now, ...notUploaded.map(f => ({ ...f, suggestionId }))]);
+      if (!notUploaded.length) onUploaded?.();
+    }).catch(err => setError(err instanceof Error ? err.message : t("We couldn’t upload that. Try again."))).finally(async () => {
+      await refreshDrafts();
+      setUploading(now => {
+        const next = [...now];
+        for (const f of accepted) {
+          const i = next.findIndex(u => u.name === f.name && u.suggestionId === suggestionId);
+          if (i >= 0) next.splice(i, 1);
+        }
+        return next;
+      });
+    });
   }
 
   /** What an email import changes: the case's documents and which suggestions are filled. */
@@ -126,12 +137,22 @@ export function useEvidence(caseId: string) {
     addingMemo: add.isPending,
     emailFor,
     openEmail: (suggestionId: string | null) => setEmailFor(suggestionId),
-    /** Gmail adds to the case itself: on closing, what it added shows here. */
-    closeEmail: () => {
-      setEmailFor(undefined);
-      refreshAfterImport();
-    },
+    closeEmail: () => setEmailFor(undefined),
     documents,
+    drafts: drafts.data ?? [],
+    loadingDrafts: drafts.isFetching || drafts.isPending || drafts.isError || stagingEmails > 0,
+    draftError: drafts.isError ? drafts.error.message : "",
+    reloadDrafts: drafts.refetch,
+    removeDraft: dropping.mutate,
+    dropping: dropping.isPending,
+    stageEmail: async (input: GmailCaseImport) => {
+      setStagingEmails(count => count + 1);
+      try { return await stageEmail(caseId, input); }
+      finally {
+        await refreshDrafts();
+        setStagingEmails(count => count - 1);
+      }
+    },
     /** Where a document's note is, waiting on it only while the screen still looks. */
     noteStatus: (doc: CaseDocument) => noteStatusOf(doc, { gaveUp, at: openedAt }),
     questions: questions.data,
@@ -160,12 +181,25 @@ export function useEvidence(caseId: string) {
       remove.mutate(documentId, { onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t remove that. Try again.")) }),
     removing: remove.isPending,
     /** Done: the case is read again over the new proof, then the checklist shows. */
-    finish: () =>
-      done.mutate(undefined, {
-        onSuccess: () => setFinished(true),
-        onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t finish just now. Try again.")),
-      }),
-    finishing: done.isPending,
+    finish: async () => {
+      if (finishingRef.current || stagingEmails || drafts.isFetching || dropping.isPending || uploading.length || failed.length || !drafts.isSuccess) return;
+      finishingRef.current = true;
+      setCommitting(true);
+      setError("");
+      try {
+        for (const draft of drafts.data) await confirmDraft(caseId, draft.id);
+        await done.mutateAsync();
+        setFinished(true);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t("We couldn’t finish just now. Try again."));
+      } finally {
+        await refreshDrafts();
+        refreshAfterImport();
+        setCommitting(false);
+        finishingRef.current = false;
+      }
+    },
+    finishing: committing,
     addMore: () => setFinished(false),
   };
 }

@@ -1,12 +1,13 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { CheckCircle2, FileText, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { offeredExtensions, useLimitsQuery } from "@/lib/cases/limits";
 import { formatBytes } from "@/lib/format";
-import type { GmailAttachment, GmailMessage } from "@/lib/gmail/api";
+import type { GmailAttachment, GmailMessage, GmailCaseImport } from "@/lib/gmail/api";
 import { useImportGmailToCaseMutation } from "@/lib/gmail/queries";
 import { useT } from "@/components/site/language-provider";
 
@@ -52,7 +53,9 @@ function Option({
  * case can't take are shown but can't be ticked. Mount with a `key` per message.
  */
 /** `suggestionId`: opened from an evidence suggestion ("Messages from your manager"), which the email then fills. */
-export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: string; message: GmailMessage; suggestionId?: string }) {
+export type StageEmail = (input: GmailCaseImport) => Promise<{ count: number }>;
+
+export function AddToCasePanel({ caseId, message, suggestionId, onStage }: { caseId: string; message: GmailMessage; suggestionId?: string; onStage?: StageEmail }) {
   const { data: limits } = useLimitsQuery();
   const supported = new Set(offeredExtensions(limits));
   const files = message.attachments.filter((a) => !a.inline);
@@ -62,6 +65,7 @@ export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: stri
   // Every attachment a case can take starts ticked; the client unticks what isn't relevant.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(files.filter(canAdd).map((a) => a.partId)));
   const importMutation = useImportGmailToCaseMutation(caseId);
+  const staging = useMutation({ mutationFn: (input: GmailCaseImport) => onStage!(input) });
   const t = useT();
 
   const chosen = files.filter((a) => picked.has(a.partId) && canAdd(a));
@@ -75,7 +79,9 @@ export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: stri
       return next;
     });
 
-  const add = () => importMutation.mutate({ messageId: message.id, includeEmail, attachmentPartIds: chosen.map((a) => a.partId), missingEvidenceId: suggestionId });
+  const add = () => (onStage ? staging : importMutation).mutate({ messageId: message.id, includeEmail, attachmentPartIds: chosen.map((a) => a.partId), missingEvidenceId: suggestionId });
+
+  if (onStage && staging.isSuccess) return <p role="status">{t("Selected for review. Click Done on the evidence screen to add it.")}</p>;
 
   if (importMutation.isSuccess) {
     const added = importMutation.data.documents;
@@ -101,7 +107,7 @@ export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: stri
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <h4 className="text-[13px] font-semibold text-ink">{t("Add to this case")}</h4>
-        <p className="text-[12px] leading-[1.5] text-ink-2">{t("Only what you tick is copied into the case, each as its own document.")}</p>
+        <p className="text-[12px] leading-[1.5] text-ink-2">{onStage ? t("Choose items to review before adding them to the case.") : t("Only what you tick is copied into the case, each as its own document.")}</p>
       </div>
       <div className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
         <Option
@@ -123,9 +129,10 @@ export function AddToCasePanel({ caseId, message, suggestionId }: { caseId: stri
           />
         ))}
       </div>
+      {staging.error && <ErrorBox message={staging.error.message} />}
       {importMutation.error && <ErrorBox message={(importMutation.error as Error).message} />}
-      <Button variant="dark" onClick={add} disabled={count === 0 || importMutation.isPending} className="self-start">
-        {importMutation.isPending ? t("Adding…") : count === 0 ? t("Add to case") : t("Add {n} to case", { n: count })}
+      <Button variant="dark" onClick={add} disabled={count === 0 || importMutation.isPending || staging.isPending} className="self-start">
+        {onStage ? t("Select for review") : importMutation.isPending ? t("Adding…") : count === 0 ? t("Add to case") : t("Add {n} to case", { n: count })}
       </Button>
     </section>
   );

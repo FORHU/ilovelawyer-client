@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/lib/i18n/msg";
+import { useT } from "@/components/site/language-provider";
+
 import { useRef, useState, type CSSProperties } from "react";
 import { X } from "lucide-react";
 import Link from "next/link";
@@ -40,6 +43,7 @@ function Loading() {
  * first download. On a phone held sideways, where 85% of the height would leave a few lines, it
  * takes the whole height. */
 export function SupportPanel() {
+  const t = useT();
   const panel = useRef<HTMLDivElement>(null);
   const audience = useSupport((s) => s.audience);
   const startFlowId = useSupport((s) => s.startFlowId);
@@ -71,7 +75,7 @@ export function SupportPanel() {
             <h2 id="support-title" className="truncate font-display text-[22px] leading-tight tracking-[-0.01em]">
               {settings?.assistantName ?? "Support"}
             </h2>
-            {settings?.responseTimeLine && <p className="text-[12px] leading-snug text-ink-2">{settings.responseTimeLine}</p>}
+            {settings?.responseTimeLine && <p className="text-[12px] leading-snug text-ink-2">{settings.responseTimeLine === msg("If I can't help, a person will reply within one working day.") ? t(settings.responseTimeLine) : settings.responseTimeLine}</p>}
           </div>
           <button type="button" aria-label="Close support" onClick={close} data-no-tap className="flex size-11 shrink-0 items-center justify-center text-ink-2">
             <X size={20} aria-hidden />

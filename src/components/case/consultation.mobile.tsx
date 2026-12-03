@@ -159,17 +159,17 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
         <ResidentNumberWarning />
         {/* Starters sit right above the composer, small, in a row that scrolls sideways. */}
         {messages.length === 0 && !thinking && (
-          <div role="group" aria-label="Ways to start" className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
+          <div role="group" aria-label={t("Ways to start")} className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
             {PROMPTS.map((p) => (
               <button
                 key={p}
                 type="button"
                 disabled={out}
-                onClick={() => send(p)}
+                onClick={() => send(t(p))}
                 data-no-tap
                 className="min-h-9 shrink-0 whitespace-nowrap rounded-full border border-line-chip bg-subtle px-3.5 text-[13px] font-medium text-ink active:bg-chip disabled:opacity-40"
               >
-                {p}
+                {t(p)}
               </button>
             ))}
           </div>
@@ -267,8 +267,8 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                   rows={1}
                   onChange={(e) => setInput(e.target.value)}
                   onPaste={onPaste}
-                  placeholder="Tell me what's going on…"
-                  aria-label="Tell me what's going on"
+                  placeholder={t("Tell me what's going on…")}
+                  aria-label={t("Tell me what's going on")}
                   enterKeyHint="enter"
                   // 24px of text + 10px above and below = 44px, the height of the round buttons beside it.
                   className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-base leading-6 text-ink outline-none placeholder:text-muted"

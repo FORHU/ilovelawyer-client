@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useT } from "@/components/site/language-provider";
 import { usePathname } from "next/navigation";
 import { ArrowUp, ChevronRight, LifeBuoy } from "lucide-react";
 import { ComposerButton, ComposerPill, QuickReplies, ReplyChip } from "@/components/mobile/chat";
 import { INTERACTIVE_ACTIONS, type ActionResult } from "@/lib/support/actions";
-import { COPY, type ChatAction, type Prompt } from "@/lib/support/engine";
+import { COPY, fillGreeting, type ChatAction, type Prompt } from "@/lib/support/engine";
 import { isActiveThread } from "@/lib/support/ticket";
 import { useSupportThreadQuery } from "@/lib/support/ticket-queries";
 import type { PublishedSupportContent, SupportAudience, SupportOutcomeEvent, SupportThread } from "@/lib/support/types";
@@ -152,9 +153,13 @@ export function SupportConversation({
   firstName: string | null;
   startFlowId: string | null;
 }) {
+  const t = useT();
   const { messages, typing, prompt, act, flowPath, report } = useSupportChat({ content, audience, firstName, startFlowId });
   const pathname = usePathname();
   const assistant = content.settings.assistantName;
+  const greeting = content.settings.greeting === "Hi {firstName}, I'm Lexi. I can help you use ilovelawyer. What do you need?"
+    ? firstName ? t("Hi {firstName}, I'm Lexi. I can help you use ilovelawyer. What do you need?", { firstName }) : t("Hi, I'm Lexi. I can help you use ilovelawyer. What do you need?")
+    : null;
   const scroller = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
 
@@ -177,7 +182,7 @@ export function SupportConversation({
 
   if (view === "TEAM") {
     return (
-      <TeamThread thread={thread} responseTimeLine={content.settings.responseTimeLine} flowPath={flowPath} pathname={pathname} onBack={() => setChosen("CHAT")} />
+      <TeamThread thread={thread} responseTimeLine={t(content.settings.responseTimeLine)} flowPath={flowPath} pathname={pathname} onBack={() => setChosen("CHAT")} />
     );
   }
 
@@ -206,7 +211,7 @@ export function SupportConversation({
         {activeThread && <TeamCard thread={activeThread} onOpen={openTeam} />}
         <ol role="log" aria-label="Conversation" className="flex flex-col gap-2.5">
           {messages.map((message) => (
-            <MessageBubble key={message.id} message={message} assistant={assistant} />
+            <MessageBubble key={message.id} message={message.id === 1 && message.from === "bot" && message.text === fillGreeting(content.settings.greeting, firstName) && greeting ? { ...message, text: greeting } : message} assistant={assistant} />
           ))}
         </ol>
         {typing && <TypingBubble />}
@@ -226,7 +231,7 @@ export function SupportConversation({
         <form onSubmit={submit}>
           <ComposerPill>
             <label htmlFor="support-input" className="sr-only">
-              Type your question
+              {t("Type your question")}
             </label>
             <input
               id="support-input"
@@ -236,7 +241,7 @@ export function SupportConversation({
               disabled={composerOff}
               autoComplete="off"
               enterKeyHint="send"
-              placeholder="Type your question…"
+              placeholder={t("Type your question…")}
               className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-[16px] text-ink outline-none placeholder:text-ink-2"
             />
             <ComposerButton type="submit" tone="send" aria-label="Send" disabled={composerOff || text.trim() === ""}>
