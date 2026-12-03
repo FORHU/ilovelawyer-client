@@ -17,14 +17,15 @@ import { useDictation } from "@/lib/voice/use-dictation";
 import { useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useSocketConnected } from "@/lib/socket";
 import { useQuestionsUnderway } from "@/lib/cases/questions";
+import { msg } from "@/lib/i18n/msg";
 import { useSite } from "@/components/site/site-provider";
 import type { Case, ChatMessage, IntakeGap } from "@/lib/types";
 
 export const PROMPTS = [
-  "Tell you what happened",
-  "Add a date or event",
-  "Add someone involved",
-  "I have a question for a lawyer",
+  msg("Tell you what happened"),
+  msg("Add a date or event"),
+  msg("Add someone involved"),
+  msg("I have a question for a lawyer"),
 ];
 
 /** Up to this many of the case's own documents can go with one message (the API's own cap). */

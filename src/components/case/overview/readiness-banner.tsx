@@ -45,10 +45,10 @@ export function ReadinessBanner({
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-[10px] font-semibold uppercase tracking-[1px] text-ink-2">
-            {!fromApi ? t("Your case so far") : left === 0 ? "Ready for a lawyer" : "Lawyer readiness"}
+            {!fromApi ? t("Your case so far") : left === 0 ? t("Ready for a lawyer") : t("Lawyer readiness")}
           </span>
           <span className="font-display text-[22px] tracking-[-0.02em]">
-            {fromApi ? `${met} of ${criteria.length} things a lawyer needs` : t("{met} of {total} basics covered", { met, total: criteria.length })}
+            {fromApi ? t("{met} of {total} things a lawyer needs", { met, total: criteria.length }) : t("{met} of {total} basics covered", { met, total: criteria.length })}
           </span>
         </div>
         <div
@@ -98,7 +98,7 @@ export function ReadinessBanner({
         />
         {aiOpen && (
           <Button variant="dark" size="md" onClick={onContinue}>
-            Continue the interview
+            {t("Continue the interview")}
             <ArrowRight size={14} aria-hidden />
           </Button>
         )}
@@ -109,11 +109,11 @@ export function ReadinessBanner({
               : t("{left} of the basics still to cover. Add them in the case details.", { left })
             : left === 0
               ? fromApi
-                ? "You have what a lawyer needs to get started."
-                : "The basics are covered. Keep going in the interview to add the detail."
+                ? t("You have what a lawyer needs to get started.")
+                : t("The basics are covered. Keep going in the interview to add the detail.")
               : fromApi
-                ? `${left} ${left === 1 ? "thing" : "things"} left before we can suggest the right lawyer.`
-                : `${left} of the basics still to cover — the interview will ask about ${left === 1 ? "it" : "them"}.`}
+                ? left === 1 ? t("1 thing left before we can suggest the right lawyer.") : t("{left} things left before we can suggest the right lawyer.", { left })
+                : left === 1 ? t("1 of the basics still to cover — the interview will ask about it.") : t("{left} of the basics still to cover — the interview will ask about them.", { left })}
         </span>
       </div>
     </section>

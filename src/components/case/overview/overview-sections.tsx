@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Circle, TriangleAlert } from "lucide-react";
 import { NOT_AVAILABLE_TEXT } from "@/components/case/get-lawyer-action";
+import type { T } from "@/lib/i18n/translate";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ const COMPACT_LIST_LIMIT = 5;
  * without is a skeleton while the job runs, and otherwise folded into "Nothing here yet" so the page
  * isn't a stack of empty cards. `compact` is the phone: dates that are coming up come first, and a
  * long timeline or fact list folds. */
-export function buildSections(intake: CaseIntake, running: boolean, sourceProps: SourceProps, compact = false) {
+export function buildSections(intake: CaseIntake, running: boolean, sourceProps: SourceProps, t: T, compact = false) {
   const { onOpenChat } = sourceProps;
   const empties: EmptySection[] = [];
   const section = (title: string, has: boolean, empty: ReactNode, card: () => ReactNode): ReactNode => {
@@ -67,7 +68,7 @@ export function buildSections(intake: CaseIntake, running: boolean, sourceProps:
     "Case draft",
     true,
     null,
-    () => <SectionCard title="Case draft">{caseDraftRows(intake.formFields)}</SectionCard>,
+    () => <SectionCard title={t("Case draft")}>{caseDraftRows(intake.formFields, t)}</SectionCard>,
   );
 
   const timelineItems = intake.timeline.map((t, i) => (
@@ -230,24 +231,24 @@ export function buildSections(intake: CaseIntake, running: boolean, sourceProps:
 /** #157: the ticket's own "case draft" view — each named field as a row, "Not yet known" where
  * nothing's been said yet (never a guess). Timeline isn't repeated here: it already has its own
  * dedicated section above. */
-function caseDraftRows(f: IntakeFormFields) {
+function caseDraftRows(f: IntakeFormFields, t: T) {
   const joined = (items: IntakeItem[]) => items.map((i) => i.text).join(" · ");
   const rows: { label: string; value: string }[] = [
-    { label: "Type of action", value: f.typeOfAction.join(", ") },
-    { label: "Venue", value: f.venue ?? "" },
-    { label: "Parties", value: f.parties.map((p) => `${p.name} (${p.role})`).join(" · ") },
-    { label: "Relationship", value: joined(f.relationship) },
-    { label: "Role & terms", value: joined(f.roleAndTerms) },
-    { label: "Reason given", value: joined(f.reasonGiven) },
-    { label: "Witnesses", value: f.witnesses.map((p) => p.name).join(", ") },
-    { label: "Client wants", value: joined(f.clientGoals) },
+    { label: t("Type of action"), value: f.typeOfAction.map((area) => t(area)).join(", ") },
+    { label: t("Venue"), value: f.venue ?? "" },
+    { label: t("Parties"), value: f.parties.map((p) => `${p.name} (${p.role})`).join(" · ") },
+    { label: t("Relationship"), value: joined(f.relationship) },
+    { label: t("Role & terms"), value: joined(f.roleAndTerms) },
+    { label: t("Reason given"), value: joined(f.reasonGiven) },
+    { label: t("Witnesses"), value: f.witnesses.map((p) => p.name).join(", ") },
+    { label: t("Client wants"), value: joined(f.clientGoals) },
   ];
   return (
     <dl className="flex flex-col">
       {rows.map((r) => (
         <div key={r.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-[9px] last:border-b-0">
           <dt className="text-[12px] font-semibold uppercase tracking-[0.5px] text-ink-2">{r.label}</dt>
-          <dd className="m-0 min-w-0 flex-1 text-right text-[13px]">{r.value || <span className="text-ink-2">Not yet known</span>}</dd>
+          <dd className="m-0 min-w-0 flex-1 text-right text-[13px]">{r.value || <span className="text-ink-2">{t("Not yet known")}</span>}</dd>
         </div>
       ))}
     </dl>
@@ -321,10 +322,11 @@ function Deadline({ text, date, sources, sourceProps }: { text: string; date: st
 }
 
 export function NothingYet({ sections }: { sections: EmptySection[] }) {
+  const t = useT();
   return (
     <details className="rounded-card border border-dashed border-line-input px-5 py-3.5">
       <summary className="cursor-pointer text-[13px] font-medium">
-        Nothing here yet · {sections.length} {sections.length === 1 ? "section" : "sections"}
+        {sections.length === 1 ? t("Nothing here yet · 1 section") : t("Nothing here yet · {count} sections", { count: sections.length })}
       </summary>
       <ul className="flex flex-col gap-3 pt-3">
         {sections.map((s) => (

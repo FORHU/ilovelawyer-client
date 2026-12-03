@@ -24,6 +24,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
     intake,
     !!running,
     { onOpenChat, onOpenDocument },
+    t,
   );
 
   return (
@@ -46,7 +47,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
               {questions}
               {empties.length > 0 && <NothingYet sections={empties} />}
               <p className="pt-1 text-xs text-ink-2">
-                This is what we&apos;ve gathered from you so far, to help a lawyer get up to speed quickly. It isn&apos;t legal advice.
+                {t("This is what we've gathered from you so far, to help a lawyer get up to speed quickly. It isn't legal advice.")}
               </p>
             </div>
 
