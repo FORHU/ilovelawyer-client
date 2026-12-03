@@ -15,6 +15,7 @@ import { formatBytes } from "@/lib/format";
 import { DocumentCardMobile } from "./document-card.mobile";
 import { UploadingRow } from "./document-row";
 import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import type { DocumentsProps } from "./overview-docs";
 import { DocumentListMore } from "./document-list-more";
@@ -50,6 +51,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
             </span>
           </div>
 
+          <HeldEvidencePanel caseId={c.id} documents={c.documents} query={query} />
           <DocumentSuggestions
             caseId={c.id}
             fallback={<EvidenceSuggestionBanner gap={nextGap} message={missingEvidence?.suggestion?.message ?? null} onUpload={uploadForGap} />}

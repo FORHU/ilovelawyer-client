@@ -14,6 +14,7 @@ import { formatBytes } from "@/lib/format";
 import type { CaseDocument, MissingEvidenceItem } from "@/lib/types";
 import { DocumentRow, KindBadge, TableHead, UploadingRow, documentMeta } from "./document-row";
 import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import { documentSyncLabel, gapForDocument } from "@/lib/documents/evidence-gaps";
 import type { DocumentsProps } from "./overview-docs";
@@ -118,6 +119,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
           )}
         </FilePicker>
 
+        <HeldEvidencePanel caseId={c.id} documents={c.documents} query={query} />
         <DocumentSuggestions
           caseId={c.id}
           fallback={<EvidenceSuggestionBanner gap={nextGap} message={missingEvidence?.suggestion?.message ?? null} onUpload={uploadForGap} />}

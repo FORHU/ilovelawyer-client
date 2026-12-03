@@ -18,6 +18,7 @@ import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { FailedIcon, failureMessage } from "@/components/case/document-row";
+import { HeldEvidencePanel } from "./held-evidence-panel";
 import { MemoRecorder } from "./memo-recorder";
 import { useEvidence, type EvidenceController } from "./use-evidence";
 
@@ -137,6 +138,8 @@ function Collect({ e }: { e: EvidenceController }) {
         <AddProof e={e} />
         <PendingProof e={e} />
       </Section>
+
+      <HeldEvidencePanel caseId={e.caseId} documents={e.documents} />
 
       {e.memoFor !== undefined && <MemoRecorder onAdd={e.addMemo} onClose={e.closeMemo} adding={e.addingMemo} />}
       <GmailImportModal caseId={e.caseId} open={e.emailFor !== undefined} onClose={e.closeEmail} onStage={e.stageEmail} suggestionId={e.emailFor ?? undefined} />
@@ -503,6 +506,7 @@ function AllSet({ e }: { e: EvidenceController }) {
         </span>
         <p className="text-[15px] leading-[1.55] text-ink-2">{t("Here’s what your case has. You can add more any time.")}</p>
       </div>
+      <HeldEvidencePanel caseId={e.caseId} documents={e.documents} />
       <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
         {rows.map((r) => (
           <li key={r.label} className="flex items-center justify-between gap-3 px-4 py-3 text-[14.5px]">
