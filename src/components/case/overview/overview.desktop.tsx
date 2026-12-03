@@ -7,6 +7,7 @@ import { DownloadSummaryButton } from "./download-summary";
 import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
 import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
+import { CaseTimeline } from "./case-timeline";
 import { useOverview } from "./use-overview";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -14,19 +15,23 @@ import { useSite } from "@/components/site/site-provider";
 export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }: OverviewProps) {
   const { intake, error, running, updatePending, updateError, onUpdate } = useOverview(c);
   const t = useT();
-  const aiOpen = useSite().intakeChat === "open";
+  const site = useSite();
+  const aiOpen = site.intakeChat === "open";
+  const editableTimeline = site.code === "KR" ? <CaseTimeline key={c.id} c={c} generated={intake?.timeline ?? []} onOpenChat={onOpenChat} onOpenDocument={onOpenDocument} /> : null;
 
   if (!intake) {
+    if (editableTimeline && error) return <div className="min-h-0 flex-1 overflow-y-auto p-4">{editableTimeline}{error && <p role="alert">{t("Couldn't load your overview.")}</p>}</div>;
     return error ? <div className="p-6 text-sm text-ink-2">{t("Couldn't load your overview.")}</div> : null;
   }
 
-  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
+  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties: allEmpties } = buildSections(
     intake,
     !!running,
     { onOpenChat, onOpenDocument, documents: new Map(c.documents.map((doc) => [doc.id, doc])) },
     t,
   );
 
+  const empties = editableTimeline ? allEmpties.filter(section => section.title !== "Timeline") : allEmpties;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-14 pt-7 md:px-10">
@@ -40,7 +45,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
             <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5">
               {summary}
               {caseDraft}
-              {timeline}
+              {editableTimeline ?? timeline}
               {facts}
               {people}
               {goals}

@@ -8,6 +8,7 @@ import { DownloadSummaryButton } from "./download-summary";
 import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
 import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
+import { CaseTimeline } from "./case-timeline";
 import { useOverview } from "./use-overview";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -19,13 +20,16 @@ import { useSite } from "@/components/site/site-provider";
 export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: OverviewProps) {
   const { intake, error, running, updatePending, updateError, onUpdate } = useOverview(c);
   const t = useT();
-  const aiOpen = useSite().intakeChat === "open";
+  const site = useSite();
+  const aiOpen = site.intakeChat === "open";
+  const editableTimeline = site.code === "KR" ? <CaseTimeline key={c.id} c={c} generated={intake?.timeline ?? []} onOpenChat={onOpenChat} onOpenDocument={onOpenDocument} /> : null;
 
   if (!intake) {
+    if (editableTimeline && error) return <div className="min-h-0 flex-1 overflow-y-auto p-4">{editableTimeline}{error && <p role="alert">{t("Couldn't load your overview.")}</p>}</div>;
     return error ? <div className="p-5 text-[15px] text-ink-2">{t("Couldn't load your overview.")}</div> : null;
   }
 
-  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
+  const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties: allEmpties } = buildSections(
     intake,
     !!running,
     { onOpenChat, onOpenDocument, documents: new Map(c.documents.map((doc) => [doc.id, doc])) },
@@ -33,6 +37,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
     true,
   );
 
+  const empties = editableTimeline ? allEmpties.filter(section => section.title !== "Timeline") : allEmpties;
   return (
     <PullToRefresh>
       <div className="flex w-full flex-col gap-4 px-4 pb-[max(32px,env(safe-area-inset-bottom))] pt-4">
@@ -50,7 +55,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
             {doubleCheck}
             {summary}
             {caseDraft}
-            {timeline}
+            {editableTimeline ?? timeline}
             {facts}
             {people}
             {goals}
