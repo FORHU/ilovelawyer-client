@@ -24,6 +24,11 @@ export function krStoryConsentsGranted(list: ConsentState[] | undefined, notice?
   );
 }
 
+export function krEvidenceAiAllowed(list: ConsentState[] | undefined, notice?: KrAiTransferNotice | null) {
+  return krStoryConsentsGranted(list, notice) &&
+    !!list?.some(entry => entry.purpose === "AI_PROCESSING" && entry.status === "granted" && !entry.outdated);
+}
+
 export function krAiNoticePending(site: string, notice?: KrAiTransferNotice | null): boolean {
   return site === "KR" && !notice;
 }

@@ -94,6 +94,7 @@ export interface CaseDocument {
   /** Who wrote the note: null before one has been drafted; "AI" with no note means the AI had nothing
    * to say. */
   noteBy?: "AI" | "CLIENT" | null;
+  noteReview?: import("./cases/evidence-note-review").NoteReview;
 }
 
 /** #159: one open CaseMissingEvidence row (GET /api/client/cases/:id/missing-evidence) — "need a

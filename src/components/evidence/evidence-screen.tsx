@@ -19,6 +19,9 @@ import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { FailedIcon, failureMessage } from "@/components/case/document-row";
 import type { EvidenceDraft } from "@/lib/cases/evidence-drafts";
+import { useSite } from "@/components/site/site-provider";
+import { EvidenceNoteReview } from "./evidence-note-review";
+import { NoteDictation, StagedOriginal } from "./note-tools";
 import { HeldEvidencePanel } from "./held-evidence-panel";
 import { MemoRecorder } from "./memo-recorder";
 import { useEvidence, type EvidenceController } from "./use-evidence";
@@ -97,16 +100,19 @@ function PendingProof({ e, suggestionId }: { e: EvidenceController; suggestionId
 function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController }) {
   const t = useT();
   const [text, setText] = useState("");
+  const kr = useSite().code === "KR";
   const editing = e.noteEditor === draft.id;
   return <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-3 text-sm">
     <div className="flex items-center gap-2">
       <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
       <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.editingDraft || e.finishing || !e.online}>{t("Remove")}</Button>
     </div>
+    {kr && <StagedOriginal caseId={e.caseId} id={draft.id} name={draft.name} />}
     {editing ? <>
       <label className="block">{t("Note about {name}", { name: draft.name })}
         <textarea className="block w-full rounded-lg border border-line-input px-3 py-2 text-base" autoFocus maxLength={500} value={text} onChange={(ev) => setText(ev.target.value)} />
       </label>
+      {kr && <NoteDictation disabled={e.savingDraftNote || !e.online} onWords={words => setText(current => [current, words].filter(Boolean).join(" ").slice(0, 500))} />}
       <div className="flex gap-2">
         <Button variant="soft" size="sm" disabled={e.savingDraftNote || !e.online} onClick={() => e.saveDraftNote(draft.id, text)}>{t("Save note")}</Button>
         <Button variant="quiet" size="sm" disabled={e.savingDraftNote} onClick={() => e.editDraftNote(null)}>{t("Cancel")}</Button>
@@ -389,6 +395,7 @@ function DocIcon({ name }: { name: string }) {
  * or removing it. */
 function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   const status = e.noteStatus(doc);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -406,7 +413,7 @@ function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
         <span className="shrink-0 text-[12px] text-ink-2">{t(kindOf(doc.name))}</span>
       </div>
 
-      {editing ? (
+      {kr ? <EvidenceNoteReview caseId={e.caseId} document={doc} /> : editing ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={`note-${doc.id}`} className="sr-only">
             {t("Note about {name}", { name: doc.name })}

@@ -1,0 +1,19 @@
+{
+  "Review note for {name}": "{name} 메모 검토하기",
+  "Evidence note": "증거 메모",
+  "AI suggestion · unconfirmed": "AI 제안 · 미확인",
+  "Check the wording against the original. Leave any uncertain date open.": "원본과 비교해 내용을 확인하세요. 날짜가 확실하지 않다면 미정으로 두세요.",
+  "Accept suggestion": "제안 수락",
+  "Edit suggestion": "제안 수정",
+  "Decline suggestion": "제안 거절",
+  "Suggestion declined": "제안을 거절했습니다",
+  "Write my own note": "직접 메모 작성",
+  "Your note": "내 메모",
+  "You accepted this suggestion": "수락한 제안",
+  "You corrected this suggestion": "수정한 제안",
+  "Add a few words about what this shows": "이 자료가 무엇을 보여 주는지 짧게 적어 주세요",
+  "Say the note instead": "음성으로 메모 입력",
+  "This note changed. Review the latest version before saving.": "메모가 변경되었습니다. 최신 내용을 확인한 뒤 저장해 주세요.",
+  "Reload note": "메모 다시 불러오기",
+  "Review saved": "검토 결과를 저장했습니다"
+}
