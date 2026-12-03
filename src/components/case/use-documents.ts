@@ -99,7 +99,9 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const focusInView = Boolean(focusDocumentId && visible.some((d) => d.id === focusDocumentId));
   useEffect(() => {
     if (!focusDocumentId || !focusInView) return;
-    rows.current[focusDocumentId]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const row = rows.current[focusDocumentId];
+    row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    row?.scrollIntoView({ behavior: "smooth", block: "center" });
     const timer = setTimeout(() => onFocused?.(), 1600);
     return () => clearTimeout(timer);
   }, [focusDocumentId, focusInView, onFocused]);
