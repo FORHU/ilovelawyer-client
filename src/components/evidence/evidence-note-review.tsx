@@ -8,7 +8,7 @@ import { useT } from "@/components/site/language-provider";
 import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
 import { caseKeys } from "@/lib/cases/queries";
-import { useConsents } from "@/lib/consent/consents";
+import { useKrEvidenceAiAllowed } from "@/lib/consent/kr-ai-query";
 import { noteStatusOf } from "@/lib/cases/evidence";
 import { NOTE_WAIT_MS, reviewNote, reviewOf, type NoteAction } from "@/lib/cases/evidence-note-review";
 import type { Case, CaseDocument } from "@/lib/types";
@@ -36,8 +36,7 @@ function ReviewFields({ caseId, doc, close }: { caseId: string; doc: CaseDocumen
   const [editor, setEditor] = useState<Edit | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const [feedback, setFeedback] = useState(false);
-  const consents = useConsents();
-  const aiAllowed = consents.data?.some(c => c.purpose === "AI_PROCESSING" && c.status === "granted" && !c.outdated);
+  const aiAllowed = useKrEvidenceAiAllowed();
   const processing = noteStatusOf(doc);
   const waiting = aiAllowed && review.status === "NONE" && (processing === "reading" || processing === "drafting");
   useEffect(() => {

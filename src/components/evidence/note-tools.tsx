@@ -6,15 +6,18 @@ import { Button } from "@/components/ui/button";
 import { DocumentPreviewModal } from "@/components/case/document-preview-modal";
 import { useT } from "@/components/site/language-provider";
 import { useDictation } from "@/lib/voice/use-dictation";
-import { useConsents } from "@/lib/consent/consents";
+import { useKrEvidenceAiAllowed } from "@/lib/consent/kr-ai-query";
 import { apiFetch } from "@/lib/api/fetch";
 
-export function NoteDictation({ onWords, disabled }: { onWords: (words: string) => void; disabled: boolean }) {
+type DictationProps = { onWords: (words: string) => void; disabled: boolean };
+
+export function NoteDictation(props: DictationProps) {
+  return useKrEvidenceAiAllowed() ? <DictationControl {...props} /> : null;
+}
+
+function DictationControl({ onWords, disabled }: DictationProps) {
   const t = useT();
-  const consents = useConsents();
-  const allowed = consents.data?.some(c => c.purpose === "AI_PROCESSING" && c.status === "granted" && !c.outdated);
   const voice = useDictation({ onText: onWords });
-  if (!allowed) return null;
   return <div>
     <Button type="button" size="sm" variant="quiet" disabled={disabled || voice.phase === "transcribing"} onClick={voice.phase === "recording" ? voice.stop : voice.start}>
       {voice.phase === "recording" ? t("Stop recording") : voice.phase === "transcribing" ? t("Transcribing…") : t("Say the note instead")}
