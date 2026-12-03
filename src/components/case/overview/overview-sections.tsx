@@ -18,11 +18,11 @@ import { useEligibilityQuery, useLawyerRequestForm, useOpenLawyerRequestQuery } 
 import { pickAnotherLawyer, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useChosenLawyerCard } from "@/lib/lawyers/use-chosen-lawyer-card";
 import { isInvitePending, useCaseLawyerInviteQuery } from "@/lib/cases/lawyer-invites/api";
-import { areasLabel, type CaseIntake, type IntakeFormFields, type IntakeItem } from "@/lib/types";
+import { areasLabel, type CaseIntake, type CaseDocument, type IntakeFormFields, type IntakeItem } from "@/lib/types";
 import { useQuestionsUnderway } from "@/lib/cases/questions";
 import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
 
-export type SourceProps = { onOpenChat: () => void; onOpenDocument: (id: string) => void };
+export type SourceProps = { documents: ReadonlyMap<string, CaseDocument>; onOpenChat: () => void; onOpenDocument: (id: string) => void };
 
 /** A section with nothing to show yet: its title, and what will appear there. */
 export interface EmptySection {

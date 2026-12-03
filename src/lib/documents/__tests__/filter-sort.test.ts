@@ -56,6 +56,14 @@ describe("applyDocumentView", () => {
     expect(view({ query: "xyz" })).toEqual([]);
   });
 
+  it("finds the right original by its visible note when filenames match", () => {
+    const original = doc("payment", "IMG_1042.png", "READY", "2026-10-01T10:00:00Z");
+    const items = [original, { ...original, id: "rent", note: "March Rent paid", noteBy: "CLIENT" as const }];
+    const query = { filter: "all" as const, sort: "newest" as const, query: "  RENT  " };
+    expect(ids(applyDocumentView(items, query, used))).toEqual(["rent"]);
+    expect(applyDocumentView(items, { ...query, filter: "attention" }, used)).toEqual([]);
+  });
+
   it("combines a filter with a search, and does not change the list it was given", () => {
     expect(view({ filter: "unused", query: "bank" })).toEqual(["b"]);
     expect(ids(docs)).toEqual(["a", "b", "c", "d"]);

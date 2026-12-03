@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUpDown, Mail, RotateCw, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -17,6 +17,7 @@ import { UploadingRow } from "./document-row";
 import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import type { DocumentsProps } from "./overview-docs";
+import { DocumentListMore } from "./document-list-more";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -26,9 +27,10 @@ import { useSite } from "@/components/site/site-provider";
 export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, filter, setFilter, sort, setSort, query, setQuery,
-    add, retry, usedCount, tests, needle, visible, totalBytes, hasAny, registerRow, missingEvidence, nextGap, uploadForGap,
+    add, retry, usedCount, tests, needle, visible, matchCount, loadMore, totalBytes, hasAny, registerRow, missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
   const [sorting, setSorting] = useState(false);
+  const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
   const aiOpen = useSite().intakeChat === "open";
@@ -36,7 +38,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {opener.modal}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div ref={scrollRoot} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="flex flex-col gap-3.5 px-4 pb-6 pt-4">
           <ResidentNumberWarning />
           <div className="flex flex-col gap-0.5">
@@ -86,7 +88,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                   <input
                     type="search"
                     aria-label={t("Search documents")}
-                    placeholder={t("Search documents")}
+                    placeholder={t("Search filenames or notes")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="h-11 w-full rounded-full border border-line-input bg-surface pl-10 pr-3.5 outline-none focus-visible:border-gold"
@@ -150,6 +152,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                 {visible.length === 0 && (filter !== "all" || needle || uploading.length === 0) && (
                   <div className="py-8 text-center text-[14px] text-ink-2">{t("No documents match.")}</div>
                 )}
+                <DocumentListMore shown={visible.length} total={matchCount} onMore={loadMore} scrollRoot={scrollRoot} />
               </div>
             </>
           )}
