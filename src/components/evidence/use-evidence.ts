@@ -137,11 +137,7 @@ export function useEvidence(caseId: string) {
     addingMemo: add.isPending,
     emailFor,
     openEmail: (suggestionId: string | null) => setEmailFor(suggestionId),
-    /** Gmail adds to the case itself: on closing, what it added shows here. */
-    closeEmail: () => {
-      setEmailFor(undefined);
-      refreshAfterImport();
-    },
+    closeEmail: () => setEmailFor(undefined),
     documents,
     drafts: drafts.data ?? [],
     loadingDrafts: drafts.isFetching || drafts.isPending || drafts.isError || stagingEmails > 0,

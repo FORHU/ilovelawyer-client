@@ -151,8 +151,8 @@ function Collect({ e }: { e: EvidenceController }) {
         </div>
       )}
 
-      {(e.uploading.length > 0 || e.failed.length > 0 || e.documents.length > 0) && (
-        <Section title={t("In your case")}>
+      {(e.uploading.length > 0 || e.failed.length > 0) && (
+        <Section title={t("Uploads")}>
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {e.uploading.map((u, i) => (
               <li key={`up-${u.name}-${i}`} className="flex items-center gap-3 px-4 py-3 text-[14px]">
@@ -173,6 +173,12 @@ function Collect({ e }: { e: EvidenceController }) {
                 </Button>
               </li>
             ))}
+          </ul>
+        </Section>
+      )}
+      {e.documents.length > 0 && (
+        <Section title={t("In your case")}>
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {e.documents.map((d) => (
               <DocumentRow key={d.id} doc={d} e={e} />
             ))}
