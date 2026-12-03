@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { rememberPageForPrivacy } from "@/lib/marketing/privacy-return";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -36,13 +36,20 @@ function getQueryClient() {
   return browserQueryClient;
 }
 
+function PrivacyRouteTracker() {
+  const pathname = usePathname();
+  useEffect(rememberPageForPrivacy, [pathname]);
+  return null;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   // Light / dark mode on every page (lib/theme.ts).
   useSiteTheme();
-  const pathname = usePathname();
-  useEffect(rememberPageForPrivacy, [pathname]);
   return (
     <QueryClientProvider client={getQueryClient()}>
+      <Suspense fallback={null}>
+        <PrivacyRouteTracker />
+      </Suspense>
       <SiteProvider>
         <LanguageProvider>{children}</LanguageProvider>
       </SiteProvider>
