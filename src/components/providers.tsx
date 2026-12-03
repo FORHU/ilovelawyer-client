@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { rememberPageForPrivacy } from "@/lib/marketing/privacy-return";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ApiError } from "@/lib/api/fetch";
@@ -36,6 +39,8 @@ function getQueryClient() {
 export function Providers({ children }: { children: React.ReactNode }) {
   // Light / dark mode on every page (lib/theme.ts).
   useSiteTheme();
+  const pathname = usePathname();
+  useEffect(rememberPageForPrivacy, [pathname]);
   return (
     <QueryClientProvider client={getQueryClient()}>
       <SiteProvider>

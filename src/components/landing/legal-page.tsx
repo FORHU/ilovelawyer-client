@@ -115,7 +115,7 @@ export function LegalPage({ title, updated, sections, showBack = false }: { titl
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[120px] pt-[72px] md:px-8">
         <div className="mb-12 flex flex-col gap-[18px] border-b border-(--band-ink)/12 pb-12">
           {showBack && (
-            <button type="button" onClick={() => returnFromPrivacy(() => router.replace("/"))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
+            <button type="button" onClick={() => returnFromPrivacy((href) => router.replace(href))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
               <ArrowLeft size={16} aria-hidden />{t("Go back")}
             </button>
           )}

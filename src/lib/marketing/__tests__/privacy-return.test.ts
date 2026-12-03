@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { returnFromPrivacy } from "../privacy-return";
+import { rememberPageForPrivacy, returnFromPrivacy } from "../privacy-return";
 
 const origin = "https://kr-client.example";
 afterEach(() => vi.unstubAllGlobals());
@@ -18,4 +18,16 @@ it.each([
   returnFromPrivacy(home);
   if (expected) expect(go).toHaveBeenCalledWith(expected);
   else expect(home).toHaveBeenCalledOnce();
+});
+
+it("returns to an in-app screen across contents links without the Navigation API", () => {
+  vi.stubGlobal("location", new URL("/settings?tab=privacy", origin));
+  rememberPageForPrivacy();
+  vi.stubGlobal("location", new URL("/privacy#details", origin));
+  rememberPageForPrivacy();
+  vi.stubGlobal("window", { history: { length: 3 } });
+  vi.stubGlobal("document", { referrer: "" });
+  const replace = vi.fn();
+  returnFromPrivacy(replace);
+  expect(replace).toHaveBeenCalledWith("/settings?tab=privacy");
 });
