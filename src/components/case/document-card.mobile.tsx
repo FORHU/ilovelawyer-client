@@ -9,6 +9,8 @@ import { useDeleteDocumentMutation, useRetryDocumentMutation } from "@/lib/cases
 import { cn } from "@/lib/cn";
 import type { CaseDocument } from "@/lib/types";
 import { FailedIcon, KindBadge, documentMeta, failureMessage, useDocumentStatus, usedLabel } from "./document-row";
+import { EvidenceNoteReview } from "@/components/evidence/evidence-note-review";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 
 /** One document on a phone: a card. Tapping it opens its details in a sheet; the "…" opens the
@@ -44,6 +46,7 @@ export function DocumentCardMobile({
   const [confirming, setConfirming] = useState(false);
 
   const t = useT();
+  const site = useSite();
   const status = useDocumentStatus(d);
   const used = usedLabel(t, usedIn, d.status === "READY", "");
   const close = () => {
@@ -161,6 +164,7 @@ export function DocumentCardMobile({
             </div>
           </div>
 
+          {site.code === "KR" && !confirming && <EvidenceNoteReview key={d.id} caseId={caseId} document={d} />}
           {confirming ? (
             <div className="flex flex-col gap-3 rounded-xl border border-error-line bg-error-bg p-3.5">
               <span className="text-[14px] leading-[1.45] text-error-ink">{t("Remove this document? The overview will need updating.")}</span>

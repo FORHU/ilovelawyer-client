@@ -22,7 +22,11 @@ export function sourceLabels(t: T, sources: IntakeSource[], documents?: Readonly
   const labels = sources.map((source, i) => {
     const doc = source.documentId && documents?.get(source.documentId);
     if (!doc || !duplicates(names, i)) return names[i];
-    const note = doc.note?.trim();
+    // Labels accompany originals outside the review screen, where a draft could be read as fact.
+    const reviewed = doc.noteReview
+      ? ["ACCEPTED", "EDITED", "MANUAL"].some(status => status === doc.noteReview?.status)
+      : doc.noteBy === "CLIENT";
+    const note = reviewed && doc.note?.trim();
     if (note) return t("{source} · {note}", { source: names[i], note });
     const uploaded = t("Uploaded {date}", { date: formatDateTime(doc.uploadedAt) });
     return [names[i], uploaded, doc.size != null ? formatBytes(doc.size) : null].filter(Boolean).join(" · ");

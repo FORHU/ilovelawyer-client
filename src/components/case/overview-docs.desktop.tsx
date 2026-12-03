@@ -14,6 +14,7 @@ import { formatBytes } from "@/lib/format";
 import type { CaseDocument, MissingEvidenceItem } from "@/lib/types";
 import { DocumentRow, KindBadge, TableHead, UploadingRow, documentMeta } from "./document-row";
 import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { EvidenceNoteReview } from "@/components/evidence/evidence-note-review";
 import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import { documentSyncLabel, gapForDocument } from "@/lib/documents/evidence-gaps";
@@ -200,6 +201,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
 
               {selected && (
                 <DocumentPanel
+                  caseId={c.id}
                   d={selected}
                   cites={citations.get(selected.id) ?? []}
                   resolvedGap={gapForDocument(selected, missingEvidence?.gaps)}
@@ -220,6 +222,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
 }
 
 function DocumentPanel({
+  caseId,
   d,
   cites,
   resolvedGap,
@@ -229,6 +232,7 @@ function DocumentPanel({
   onRemove,
   onOpenOverview,
 }: {
+  caseId: string;
   d: CaseDocument;
   cites: { label: string }[];
   /** #159: the CaseMissingEvidence gap this document resolved, if any. */
@@ -240,6 +244,7 @@ function DocumentPanel({
   onOpenOverview: () => void;
 }) {
   const t = useT();
+  const site = useSite();
   const none =
     d.status === "PENDING"
       ? t("Still reading this file — it will show up here when it is done.")
@@ -273,6 +278,7 @@ function DocumentPanel({
         </Button>
       </div>
       {openError && <span role="alert" className="text-xs text-error">{openError}</span>}
+      {site.code === "KR" && <EvidenceNoteReview key={d.id} caseId={caseId} document={d} />}
 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <h3 className="text-[10px] font-semibold uppercase tracking-[1px] text-ink-2">{t("Cited in your overview")}</h3>
