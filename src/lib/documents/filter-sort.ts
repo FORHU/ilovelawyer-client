@@ -22,7 +22,8 @@ export const SORTS: { key: SortKey; label: string }[] = [
 export function filterTests(usedCount: (d: CaseDocument) => number): Record<FilterKey, (d: CaseDocument) => boolean> {
   return {
     all: () => true,
-    attention: (d) => d.status === "FAILED",
+    // A failed file being read again keeps its reason until it's READY (#192), so it stays here meanwhile.
+    attention: (d) => d.status === "FAILED" || (d.status === "PENDING" && !!d.failureReason),
     used: (d) => usedCount(d) > 0,
     unused: (d) => d.status === "READY" && usedCount(d) === 0,
   };
