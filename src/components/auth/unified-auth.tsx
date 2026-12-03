@@ -734,7 +734,17 @@ export function UnifiedAuth() {
 
               {site.asksAgeConfirmation && <AgeConfirmationCheckbox checked={ageConfirmed} onChange={setAgeConfirmed} />}
 
-              {site.code === "KR" && <p className="text-sm">사건 자료는 해외에서 저장될 수 있습니다. <a href="/privacy" target="_blank" rel="noreferrer" className="underline">개인정보처리방침</a>에서 저장 및 이전 정보를 확인하세요.</p>}
+              {site.code === "KR" && (
+                <p className="text-sm">
+                  {rich(t("Your case files may be stored outside Korea. See the {privacy} for how they are stored and transferred."), {
+                    privacy: (
+                      <a href="/privacy" target="_blank" rel="noreferrer" className="underline">
+                        {t("Privacy Policy")}
+                      </a>
+                    ),
+                  })}
+                </p>
+              )}
               <TermsReviewDialog
                 open={termsDialogOpen}
                 onOpenChange={setTermsDialogOpen}
