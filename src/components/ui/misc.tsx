@@ -19,14 +19,14 @@ export function Logo({ height = 22, className }: { height?: number; className?: 
 /** Round AI avatar mark. */
 export function AiMark({ size = 26, className }: { size?: number; className?: string }) {
   return (
-    <Image
-      src="/brand/mark-light.png"
-      alt=""
-      width={size}
-      height={size}
-      className={cn("shrink-0 self-start rounded-full border border-line", className)}
+    <span
+      aria-hidden="true"
+      className={cn("shrink-0 self-start overflow-hidden rounded-full border border-line", className)}
       style={{ width: size, height: size }}
-    />
+    >
+      <Image src="/brand/mark-light.png" alt="" width={size} height={size} className="size-full dark:hidden" />
+      <Image src="/brand/mark-dark.png" alt="" width={size} height={size} className="hidden size-full dark:block" />
+    </span>
   );
 }
 
