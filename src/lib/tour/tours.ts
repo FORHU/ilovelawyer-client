@@ -152,25 +152,25 @@ export function guideQuestions(context: GuideContext | null, tour: TourContext):
     const [start, credits] = tourFor("T1", tour).steps;
     if (!tour.ai) return [{ question: tr("How do I start a case?"), step: start }];
     return [
-      { question: "How do I start a case?", step: start },
-      { question: "What are credits?", step: credits },
+      { question: tr("How do I start a case?"), step: start },
+      { question: tr("What are credits?"), step: credits },
     ];
   }
   if (context === "new-case") {
     if (!tour.ai) return [];
     const [chat, , , form] = tourFor("T5", tour).steps;
     return [
-      { question: "How do I start a case?", step: chat },
-      { question: "Can I use a form instead?", step: form },
+      { question: tr("How do I start a case?"), step: chat },
+      { question: tr("Can I use a form instead?"), step: form },
     ];
   }
   if (context === "case") {
     const steps = tourFor("T3", tour).steps;
     if (!tour.ai) return [{ question: tr("Where do I add documents?"), step: steps[1] }];
     return [
-      { question: "Where do I add documents?", step: steps[2] },
-      { question: "How do I get a lawyer?", step: steps[4] },
-      { question: "How many credits do I have?", step: steps[3] },
+      { question: tr("Where do I add documents?"), step: steps[2] },
+      { question: tr("How do I get a lawyer?"), step: steps[4] },
+      { question: tr("How many credits do I have?"), step: steps[3] },
     ];
   }
   if (context === "lawyer" && tour.lawyers) {

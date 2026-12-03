@@ -45,10 +45,10 @@ export function ReadinessBanner({
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-[10px] font-semibold uppercase tracking-[1px] text-ink-2">
-            {!fromApi ? t("Your case so far") : left === 0 ? "Ready for a lawyer" : "Lawyer readiness"}
+            {!fromApi ? t("Your case so far") : left === 0 ? t("Ready for a lawyer") : t("Lawyer readiness")}
           </span>
           <span className="font-display text-[22px] tracking-[-0.02em]">
-            {fromApi ? `${met} of ${criteria.length} things a lawyer needs` : t("{met} of {total} basics covered", { met, total: criteria.length })}
+            {fromApi ? t("{met} of {total} things a lawyer needs", { met, total: criteria.length }) : t("{met} of {total} basics covered", { met, total: criteria.length })}
           </span>
         </div>
         <div
@@ -98,7 +98,7 @@ export function ReadinessBanner({
         />
         {aiOpen && (
           <Button variant="dark" size="md" onClick={onContinue}>
-            Continue the interview
+            {t("Continue the interview")}
             <ArrowRight size={14} aria-hidden />
           </Button>
         )}
@@ -109,11 +109,11 @@ export function ReadinessBanner({
               : t("{left} of the basics still to cover. Add them in the case details.", { left })
             : left === 0
               ? fromApi
-                ? "You have what a lawyer needs to get started."
-                : "The basics are covered. Keep going in the interview to add the detail."
+                ? t("You have what a lawyer needs to get started.")
+                : t("The basics are covered. Keep going in the interview to add the detail.")
               : fromApi
-                ? `${left} ${left === 1 ? "thing" : "things"} left before we can suggest the right lawyer.`
-                : `${left} of the basics still to cover — the interview will ask about ${left === 1 ? "it" : "them"}.`}
+                ? left === 1 ? t("1 thing left before we can suggest the right lawyer.") : t("{left} things left before we can suggest the right lawyer.", { left })
+                : left === 1 ? t("1 of the basics still to cover — the interview will ask about it.") : t("{left} of the basics still to cover — the interview will ask about them.", { left })}
         </span>
       </div>
     </section>
@@ -131,6 +131,7 @@ function Freshness({
   updatePending: boolean;
   onUpdate: () => void;
 }) {
+  const t = useT();
   if (intake.status === "RUNNING") {
     return (
       <span
@@ -141,7 +142,7 @@ function Freshness({
           className="size-[7px] animate-pulse rounded-full bg-gold"
           aria-hidden
         />
-        Updating your overview — usually a minute or two
+        {t("Updating your overview — usually a minute or two")}
       </span>
     );
   }
@@ -149,7 +150,7 @@ function Freshness({
     return (
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-warn-ink">
         <span className="size-[7px] rounded-full bg-[#b7860b]" aria-hidden />
-        Your latest message isn&apos;t included yet
+        {t("Your latest message isn't included yet")}
         <button
           type="button"
           onClick={onUpdate}
@@ -158,10 +159,10 @@ function Freshness({
           className="h-7 rounded-full border border-warn-line bg-warn-bg px-3 text-xs font-semibold disabled:opacity-40 max-md:h-11 max-md:px-4"
         >
           {updatePending
-            ? "Updating…"
+            ? t("Updating…")
             : canUpdate
-              ? `Update · ${intake.updates.leftToday} left today`
-              : "No updates left today"}
+              ? t("Update · {remaining} left today", { remaining: intake.updates.leftToday })
+              : t("No updates left today")}
         </button>
       </span>
     );
@@ -169,7 +170,7 @@ function Freshness({
   if (intake.status === "FAILED") {
     return (
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-error-ink">
-        We couldn&apos;t put your overview together. Nothing was lost.
+        {t("We couldn't put your overview together. Nothing was lost.")}
         <Button
           variant="soft"
           size="sm"
@@ -178,7 +179,7 @@ function Freshness({
           className="!h-7 !px-3 max-md:!h-11 max-md:!px-4"
         >
           <RotateCw size={12} aria-hidden />
-          Try again
+          {t("Try again")}
         </Button>
       </span>
     );
@@ -187,7 +188,7 @@ function Freshness({
     return (
       <span className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
         <span className="size-[7px] rounded-full bg-success" aria-hidden />
-        Up to date · updated {timeAgo(intake.generatedAt)}
+        {t("Up to date · updated {time}", { time: timeAgo(intake.generatedAt) })}
       </span>
     );
   }
