@@ -29,7 +29,7 @@ export function filterTests(usedCount: (d: CaseDocument) => number): Record<Filt
   };
 }
 
-/** The documents the list shows: the chosen filter, a case-insensitive name search, and the sort.
+/** The documents the list shows: the chosen filter, a case-insensitive filename or note search, and the sort.
  * Ties keep the order the API gave them. */
 export function applyDocumentView(
   docs: CaseDocument[],
@@ -39,7 +39,7 @@ export function applyDocumentView(
   const test = filterTests(usedCount)[view.filter];
   const needle = view.query.trim().toLowerCase();
   return docs
-    .filter((d) => test(d) && (!needle || d.name.toLowerCase().includes(needle)))
+    .filter((d) => test(d) && (!needle || d.name.toLowerCase().includes(needle) || d.note?.toLowerCase().includes(needle)))
     .sort((a, b) => {
       if (view.sort === "name") return a.name.localeCompare(b.name);
       if (view.sort === "cited") return usedCount(b) - usedCount(a);

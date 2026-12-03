@@ -145,6 +145,7 @@ export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
   return {
     open,
     openingId: link.isPending ? (link.variables ?? null) : null,
+    failure,
     errorFor: (id: string) => (failure?.id === id ? failure.message : undefined),
     modal: opened ? <DocumentPreviewModal name={opened.name} url={opened.url} onClose={() => setOpened(null)} /> : null,
   };

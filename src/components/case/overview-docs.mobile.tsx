@@ -86,7 +86,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                   <input
                     type="search"
                     aria-label={t("Search documents")}
-                    placeholder={t("Search documents")}
+                    placeholder={t("Search filenames or notes")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="h-11 w-full rounded-full border border-line-input bg-surface pl-10 pr-3.5 outline-none focus-visible:border-gold"

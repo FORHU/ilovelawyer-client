@@ -58,7 +58,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
               <input
                 type="search"
                 aria-label={t("Search documents")}
-                placeholder={t("Search documents")}
+                placeholder={t("Search filenames or notes")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="h-[38px] w-[220px] rounded-full border border-line-input bg-surface pl-[38px] pr-3.5 text-[13px] outline-none focus-visible:border-gold"
