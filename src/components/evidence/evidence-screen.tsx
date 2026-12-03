@@ -320,7 +320,8 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
               )}
             </FilePicker>
           )}
-          <Button variant="quiet" size="sm" onClick={() => e.setDismissed(s.id, true)} disabled={e.dismissing}>
+          <Button variant="quiet" size="sm" onClick={() => e.setDismissed(s.id, true)}
+            disabled={e.dismissing || e.loadingDrafts || e.drafts.some(d => d.suggestionId === s.id) || e.uploading.some(u => u.suggestionId === s.id)}>
             {t("I don’t have this")}
           </Button>
         </div>
