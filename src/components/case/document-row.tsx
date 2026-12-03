@@ -8,6 +8,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { useDeleteDocumentMutation, useDocumentUrlMutation, useRetryDocumentMutation } from "@/lib/cases/queries";
 import { formatBytes, formatDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { ApiError } from "@/lib/api/fetch";
 import { DocumentPreviewModal } from "./document-preview-modal";
 import type { CaseDocument, DocumentStatus } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
@@ -47,16 +48,24 @@ export function useDocumentStatus(d: CaseDocument) {
 }
 
 /** #193: why a file couldn't be read. Such a file isn't sent to the lawyer and can't be opened. */
-export function failureMessage(d: CaseDocument) {
+export function failureMessage(d: Pick<CaseDocument, "failureReason">) {
   if (d.failureReason === "CORRUPTED") return msg("This file is corrupted and cannot be processed.");
   if (d.failureReason === "UNSUPPORTED") return msg("This file format is not supported.");
   return msg("We couldn't read this file. Try again, or upload a PDF or a clearer scan.");
 }
 
-/** The warning beside a file that couldn't be read; hovering it says why. */
-export function FailedIcon({ d }: { d: CaseDocument }) {
+/** The warning beside a file that couldn't be read; hovering it says why. `decorative` drops the
+ * label where the reason is already written next to it, so a screen reader doesn't say it twice. */
+export function FailedIcon({ d, decorative = false }: { d: CaseDocument; decorative?: boolean }) {
   const t = useT();
   const why = t(failureMessage(d));
+  if (decorative) {
+    return (
+      <span className="inline-flex shrink-0 text-error-ink">
+        <TriangleAlert size={15} aria-hidden />
+      </span>
+    );
+  }
   return (
     <span title={why} className="inline-flex shrink-0 text-error-ink">
       <TriangleAlert size={15} aria-hidden />
@@ -128,7 +137,9 @@ export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
         const name = documents.find((d) => d.id === id)?.name ?? tr("Document");
         setOpened({ name, url: new URL(url, window.location.origin).href });
       },
-      onError: (err) => setFailure({ id, message: err.message }),
+      // The file failed after the list loaded: say why in the client's language, not the API's English.
+      onError: (err) =>
+        setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_UNREADABLE" ? tr(failureMessage(doc ?? {})) : err.message }),
     });
   };
   return {
