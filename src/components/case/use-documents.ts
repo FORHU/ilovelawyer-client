@@ -34,6 +34,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [query, setQuery] = useState("");
   const [pickedId, setPickedId] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   if (focusDocumentId && focusDocumentId !== seenFocus) {
     setPickedId(focusDocumentId);
     setFilter("all");
+    setCategoryFilter("");
     setQuery("");
   }
 
@@ -75,9 +77,9 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const usedCount = (d: CaseDocument) => citations.get(d.id)?.length ?? 0;
   const tests = filterTests(usedCount);
   const needle = query.trim().toLowerCase();
-  const matches = useMemo(() => applyDocumentView(c.documents, { filter, sort, query },
-    (document) => citations.get(document.id)?.length ?? 0), [c.documents, filter, sort, query, citations]);
-  const viewKey = JSON.stringify([c.id, filter, sort, needle]);
+  const matches = useMemo(() => applyDocumentView(c.documents, { filter, sort, query, category: categoryFilter },
+    (document) => citations.get(document.id)?.length ?? 0), [c.documents, filter, sort, query, categoryFilter, citations]);
+  const viewKey = JSON.stringify([c.id, filter, sort, needle, categoryFilter]);
   const [window, setWindow] = useState({ viewKey, limit: DOCUMENT_BATCH_SIZE });
   const limit = documentWindowLimit(window, viewKey, matches, focusDocumentId);
   if (window.viewKey !== viewKey || window.limit !== limit) setWindow({ viewKey, limit });
@@ -122,7 +124,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
 
   return {
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
-    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
+    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
     missingEvidence, nextGap, uploadForGap,
     registerRow: (id: string) => (el: HTMLDivElement | null) => {
       rows.current[id] = el;

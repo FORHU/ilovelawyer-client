@@ -15,8 +15,10 @@ import { formatBytes } from "@/lib/format";
 import { DocumentCardMobile } from "./document-card.mobile";
 import { UploadingRow } from "./document-row";
 import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
+import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import type { DocumentsProps } from "./overview-docs";
+import { CategorySelectionRow, DocumentCategories, useCategorySelection } from "./document-categories";
 import { DocumentListMore } from "./document-list-more";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
@@ -27,9 +29,10 @@ import { useSite } from "@/components/site/site-provider";
 export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, filter, setFilter, sort, setSort, query, setQuery,
-    add, retry, usedCount, tests, needle, visible, matchCount, loadMore, totalBytes, hasAny, registerRow, missingEvidence, nextGap, uploadForGap,
+    add, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount, loadMore, totalBytes, hasAny, registerRow, missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
   const [sorting, setSorting] = useState(false);
+  const selection = useCategorySelection(c.id, c.documents);
   const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
@@ -50,6 +53,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
             </span>
           </div>
 
+          <HeldEvidencePanel caseId={c.id} documents={c.documents} query={query} />
           <DocumentSuggestions
             caseId={c.id}
             fallback={<EvidenceSuggestionBanner gap={nextGap} message={missingEvidence?.suggestion?.message ?? null} onUpload={uploadForGap} />}
@@ -88,7 +92,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                   <input
                     type="search"
                     aria-label={t("Search documents")}
-                    placeholder={t("Search filenames or notes")}
+                    placeholder={t("Search name, note or category")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="h-11 w-full rounded-full border border-line-input bg-surface pl-10 pr-3.5 outline-none focus-visible:border-gold"
@@ -105,6 +109,7 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
                 </button>
               </div>
 
+              <DocumentCategories caseId={c.id} documents={c.documents} matches={matches} selection={selection} categoryFilter={categoryFilter} onFilter={setCategoryFilter} />
               <div role="group" aria-label={t("Filter documents")} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
                 {FILTERS.map((f) => {
                   const on = filter === f.key;
@@ -128,28 +133,29 @@ export function DocumentsMobile({ c, focusDocumentId, onFocused, onOpenOverview 
 
               <div className="flex flex-col gap-2.5">
                 {visible.map((d) => (
-                  <DocumentCardMobile
-                    key={d.id}
-                    caseId={c.id}
-                    d={d}
-                    usedIn={usedCount(d)}
-                    cites={citations.get(d.id) ?? []}
-                    highlighted={focusDocumentId === d.id}
-                    onOpen={() => opener.open(d.id)}
-                    opening={opener.openingId === d.id}
-                    openError={opener.errorFor(d.id)}
-                    onOpenOverview={onOpenOverview}
-                    rowRef={registerRow(d.id)}
-                  />
+                  <CategorySelectionRow key={d.id} selection={selection} doc={d}>
+                    <DocumentCardMobile
+                      caseId={c.id}
+                      d={d}
+                      usedIn={usedCount(d)}
+                      cites={citations.get(d.id) ?? []}
+                      highlighted={focusDocumentId === d.id}
+                      onOpen={() => opener.open(d.id)}
+                      opening={opener.openingId === d.id}
+                      openError={opener.errorFor(d.id)}
+                      onOpenOverview={onOpenOverview}
+                      rowRef={registerRow(d.id)}
+                    />
+                  </CategorySelectionRow>
                 ))}
-                {filter === "all" && !needle && uploading.length > 0 && (
+                {filter === "all" && !categoryFilter && !needle && uploading.length > 0 && (
                   <div className="overflow-hidden rounded-card border border-line bg-surface">
                     {uploading.map((file, i) => (
                       <UploadingRow key={`${file.name}-${i}`} file={file} />
                     ))}
                   </div>
                 )}
-                {visible.length === 0 && (filter !== "all" || needle || uploading.length === 0) && (
+                {visible.length === 0 && (filter !== "all" || categoryFilter || needle || uploading.length === 0) && (
                   <div className="py-8 text-center text-[14px] text-ink-2">{t("No documents match.")}</div>
                 )}
                 <DocumentListMore shown={visible.length} total={matchCount} onMore={loadMore} scrollRoot={scrollRoot} />

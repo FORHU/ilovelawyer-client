@@ -59,7 +59,14 @@ export function DocumentSuggestions({ caseId, fallback }: { caseId: string; fall
   const storyIntake = useSite().storyIntake === "open";
   const { data } = useEvidenceStatusQuery(caseId, storyIntake);
   const open = data?.suggestions.filter((s) => s.state === "OPEN") ?? [];
-  if (!open.length) return <>{fallback}</>;
+  if (!open.length) return <>
+    {fallback}
+    {storyIntake && (
+      <Link href={`/cases/${caseId}/evidence`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold underline underline-offset-4">
+        {t("Review evidence before adding it")} <ArrowRight size={13} aria-hidden="true" />
+      </Link>
+    )}
+  </>;
 
   return (
     <div className="flex flex-col gap-2 rounded-card border border-dashed border-line-input bg-subtle px-4 py-3 text-[13px] leading-normal">

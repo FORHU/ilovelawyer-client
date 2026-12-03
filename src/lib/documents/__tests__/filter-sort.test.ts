@@ -69,3 +69,14 @@ describe("applyDocumentView", () => {
     expect(ids(docs)).toEqual(["a", "b", "c", "d"]);
   });
 });
+
+it("searches the full case by document type or category and combines exact category and status filters", () => {
+  const many = Array.from({ length: 45 }, (_, i) => ({ ...docs[0], id: `row-${i}`, category: "Contracts" }));
+  const receipt = { ...docs[2], documentType: "Payment confirmation", category: "Bank receipts" };
+  const documents = [...many, receipt];
+  for (const query of ["CONFIRMATION", "RECEIPTS"]) {
+    expect(ids(applyDocumentView(documents, { filter: "all", sort: "newest", query }, used))).toEqual([receipt.id]);
+  }
+  expect(ids(applyDocumentView(documents, { filter: "attention", sort: "name", query: "", category: "Bank receipts" }, used))).toEqual([receipt.id]);
+  expect(applyDocumentView(documents, { filter: "all", sort: "name", query: "", category: "Bank" }, used)).toHaveLength(0);
+});

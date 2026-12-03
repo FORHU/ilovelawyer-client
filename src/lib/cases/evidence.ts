@@ -3,7 +3,7 @@ import { ApiError, apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { msg } from "@/lib/i18n/msg";
 import type { CaseDocument } from "@/lib/types";
-import { stageFile, type EvidenceDraft } from "./evidence-drafts";
+import { acknowledgeDraft, DraftAcknowledgementError, stageFile, type EvidenceDraft } from "./evidence-drafts";
 import { caseKeys } from "./queries";
 import type { QuestionsState } from "./questions";
 
@@ -206,14 +206,14 @@ function useRefreshEvidence(caseId: string) {
 export function useAddEvidenceMutation(caseId: string) {
   const refresh = useRefreshEvidence(caseId);
   return useMutation({
-    mutationFn: async ({ files, suggestionId }: { files: File[]; suggestionId?: string }) => {
+    mutationFn: async ({ files, suggestionId, resume }: { files: File[]; suggestionId?: string; resume?: { file: File; draftId: string } }) => {
       const added: EvidenceDraft[] = [];
-      const failed: { file: File; reason: string }[] = [];
+      const failed: { file: File; reason: string; draftId?: string }[] = [];
       for (const file of files) {
         try {
-          added.push(await stageFile(caseId, file, suggestionId));
+          added.push(resume?.file === file ? await acknowledgeDraft(caseId, resume.draftId) : await stageFile(caseId, file, suggestionId));
         } catch (err) {
-          failed.push({ file, reason: err instanceof Error ? err.message : "Upload failed" });
+          failed.push({ file, reason: err instanceof Error ? err.message : "Upload failed", draftId: err instanceof DraftAcknowledgementError ? err.draftId : undefined });
         }
       }
       return { added, failed };

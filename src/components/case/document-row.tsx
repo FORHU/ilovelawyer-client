@@ -126,20 +126,14 @@ export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
   const open = (id: string) => {
     if (link.isPending) return;
     setFailure(null);
-    const doc = documents.find((d) => d.id === id);
-    if (doc?.status === "FAILED") {
-      setFailure({ id, message: tr(failureMessage(doc)) });
-      return;
-    }
     link.mutate(id, {
       onSuccess: ({ url }) => {
         // The API's link is a path on this app (app/files/[token]); the viewer needs it absolute to fetch it.
         const name = documents.find((d) => d.id === id)?.name ?? tr("Document");
         setOpened({ name, url: new URL(url, window.location.origin).href });
       },
-      // The file failed after the list loaded: say why in the client's language, not the API's English.
       onError: (err) =>
-        setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_UNREADABLE" ? tr(failureMessage(doc ?? {})) : err.message }),
+        setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_ORIGINAL_UNAVAILABLE" ? tr("The original file is unavailable.") : err.message }),
     });
   };
   return {
@@ -229,13 +223,14 @@ export function DocumentRow({
               {d.status === "FAILED" && <FailedIcon d={d} />}
             </span>
             <span className="text-xs text-ink-2">{documentMeta(d)}</span>
+              {d.category && <span className="truncate text-xs text-ink-2" title={d.category}>{d.category}</span>}
           </span>
         </button>
         <ActionMenu
           label={t("More actions for {name}", { name: d.name })}
           className="md:order-last"
           items={[
-            { label: opening ? t("Opening…") : t("Open"), onSelect: onOpen, disabled: opening || d.status === "FAILED" },
+            { label: opening ? t("Opening…") : t("Open"), onSelect: onOpen, disabled: opening },
             ...(d.status === "FAILED" ? [{ label: retry.isPending ? t("Retrying…") : t("Retry reading"), onSelect: () => retry.mutate(d.id), disabled: retry.isPending }] : []),
             { label: t("Remove"), onSelect: askRemove, danger: true },
           ]}
@@ -249,7 +244,7 @@ export function DocumentRow({
       {d.status === "FAILED" && !confirming && (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-error-line bg-error-bg px-3 py-2.5 text-[12.5px] text-error-ink">
           <span className="min-w-[200px] flex-1">
-            {t(failureMessage(d))} {t("It won't be sent to your lawyer.")}
+            {t(failureMessage(d))}
           </span>
           <Button variant="soft" size="sm" className="!h-[30px] !px-3 !text-xs" onClick={() => retry.mutate(d.id)} disabled={retry.isPending}>
             {retry.isPending ? t("Retrying…") : t("Retry")}
