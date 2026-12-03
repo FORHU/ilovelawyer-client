@@ -1,4 +1,7 @@
 {
+  "{source} · {note}": "{source} · {note}",
+  "Uploaded {date}": "업로드 {date}",
+  "{source} · ID {id}": "{source} · ID {id}",
   "+{n} more": "+{n}개 더 보기",
   "Show fewer sources": "출처 접기",
   "Where this came from": "출처 보기",

@@ -28,7 +28,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
   const { summary, caseDraft, timeline, facts, people, goals, questions, stillNeeded, doubleCheck, deadlines, empties } = buildSections(
     intake,
     !!running,
-    { onOpenChat, onOpenDocument },
+    { onOpenChat, onOpenDocument, documents: new Map(c.documents.map((doc) => [doc.id, doc])) },
     t,
     true,
   );
