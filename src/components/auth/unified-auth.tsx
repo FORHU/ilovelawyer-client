@@ -17,8 +17,16 @@ import {
 import { GoogleButton, GoogleDivider } from "@/components/auth/google-button";
 import { PasswordRequirements } from "@/components/auth/password-requirements";
 import { TermsReviewDialog } from "@/components/auth/terms-review-dialog";
+import { AgeConfirmationCheckbox, AgeConfirmationDialog } from "@/components/auth/age-confirmation";
 import { normalizeEmail } from "@/lib/auth/api";
-import { EMAIL_REGISTERED_AS_LAWYER, authErrorMessage, isApiError, isLawyerAccountError, wrongSiteUrl } from "@/lib/auth/errors";
+import {
+  AGE_CONFIRMATION_REQUIRED,
+  EMAIL_REGISTERED_AS_LAWYER,
+  authErrorMessage,
+  isApiError,
+  isLawyerAccountError,
+  wrongSiteUrl,
+} from "@/lib/auth/errors";
 import {
   signedInPath,
   useCancelSignupMutation,
@@ -96,6 +104,8 @@ export function UnifiedAuth() {
   const [agreed, setAgreed] = useState(false);
   const [hasReadTerms, setHasReadTerms] = useState(false);
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
+  // "I am 18 or older", on a site with asksAgeConfirmation only (KR).
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   // Recover
   const [recoverEmail, setRecoverEmail] = useState("");
@@ -114,6 +124,12 @@ export function UnifiedAuth() {
   // from (possibly stale) state inside the callback.
   const googleTokenRef = useRef<string | null>(null);
   const googleRememberRef = useRef(true);
+  // The Sign Up form's 18+ box was ticked when its Google button was pressed: sent with the token,
+  // so a new account there needs no extra step.
+  const googleAdultRef = useRef(false);
+  // Set by an AGE_CONFIRMATION_REQUIRED 428: a new account from a Google button with no 18+ box
+  // beside it. The dialog asks, then retries with googleTokenRef's token.
+  const [googleAgeDialogOpen, setGoogleAgeDialogOpen] = useState(false);
   // Set by a GOOGLE_LINK_REQUIRED 409 — the existing password account's email, which the
   // link step asks the password for.
   const [googleLinkEmail, setGoogleLinkEmail] = useState<string | null>(null);
@@ -169,6 +185,7 @@ export function UnifiedAuth() {
     setConfirmSignupPassword("");
     setAgreed(false);
     setHasReadTerms(false);
+    setAgeConfirmed(false);
     setRecoverEmail("");
     setRecoverSent(false);
     setOtpStep(false);
@@ -177,7 +194,9 @@ export function UnifiedAuth() {
     setResendCooldown(0);
     setGoogleLinkEmail(null);
     setLinkPassword("");
+    setGoogleAgeDialogOpen(false);
     googleTokenRef.current = null;
+    googleAdultRef.current = false;
   }
 
   function openOtp(email: string, source: "signup" | "signin") {
@@ -224,8 +243,12 @@ export function UnifiedAuth() {
       setError(t("You must agree to the Terms of Service."));
       return;
     }
+    if (site.asksAgeConfirmation && !ageConfirmed) {
+      setError(t("Confirm that you are 18 or older to create an account."));
+      return;
+    }
     signupMutation.mutate(
-      { name, email: signupEmail, password: signupPassword },
+      { name, email: signupEmail, password: signupPassword, confirmedAdult: site.asksAgeConfirmation && ageConfirmed },
       {
         onSuccess: () => {
           openOtp(signupEmail, "signup");
@@ -239,10 +262,10 @@ export function UnifiedAuth() {
     );
   }
 
-  function submitGoogle(idToken: string, remember: boolean) {
+  function submitGoogle(idToken: string, remember: boolean, confirmedAdult: boolean) {
     clearMessages();
     googleLoginMutation.mutate(
-      { idToken, remember },
+      { idToken, remember, confirmedAdult },
       {
         onSuccess: resetForms,
         onError: (err) => {
@@ -253,21 +276,42 @@ export function UnifiedAuth() {
             setGoogleLinkEmail(err.body.email);
             return;
           }
+          // A new account here must confirm 18+ first; nothing was created. Ask, keeping the token.
+          if (isApiError(err) && err.code === AGE_CONFIRMATION_REQUIRED && err.status === 428 && !confirmedAdult) {
+            setGoogleAgeDialogOpen(true);
+            return;
+          }
           googleTokenRef.current = null;
+          setGoogleAgeDialogOpen(false);
           fail(err, tab === "signup" ? "signup" : "signin");
         },
       },
     );
   }
 
+  function confirmGoogleAge() {
+    const idToken = googleTokenRef.current;
+    if (!idToken) {
+      setGoogleAgeDialogOpen(false);
+      return;
+    }
+    submitGoogle(idToken, googleRememberRef.current, true);
+  }
+
+  function cancelGoogleAge() {
+    googleTokenRef.current = null;
+    setGoogleAgeDialogOpen(false);
+  }
+
   const googleButtonProps = {
     beforeLogin: () => {
       clearMessages();
       googleRememberRef.current = tab === "signin" ? remember : true;
+      googleAdultRef.current = tab === "signup" && site.asksAgeConfirmation && ageConfirmed;
     },
     onToken: (token: string) => {
       googleTokenRef.current = token;
-      submitGoogle(token, googleRememberRef.current);
+      submitGoogle(token, googleRememberRef.current, googleAdultRef.current);
     },
     onError: () => setError(t("Couldn't connect to Google. Try again.")),
     pending: googleLoginMutation.isPending,
@@ -688,6 +732,8 @@ export function UnifiedAuth() {
                 </p>
               </div>
 
+              {site.asksAgeConfirmation && <AgeConfirmationCheckbox checked={ageConfirmed} onChange={setAgeConfirmed} />}
+
               {site.code === "KR" && <p className="text-sm">사건 자료는 해외에서 저장될 수 있습니다. <a href="/privacy" target="_blank" rel="noreferrer" className="underline">개인정보처리방침</a>에서 저장 및 이전 정보를 확인하세요.</p>}
               <TermsReviewDialog
                 open={termsDialogOpen}
@@ -766,6 +812,15 @@ export function UnifiedAuth() {
               </div>
             ))}
         </>
+      )}
+
+      {site.asksAgeConfirmation && (
+        <AgeConfirmationDialog
+          open={googleAgeDialogOpen}
+          pending={googleLoginMutation.isPending}
+          onConfirm={confirmGoogleAge}
+          onCancel={cancelGoogleAge}
+        />
       )}
     </AuthFrame>
   );
