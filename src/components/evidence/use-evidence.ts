@@ -15,7 +15,7 @@ import {
   useEvidenceDoneMutation,
   useEvidenceQuery,
 } from "@/lib/cases/evidence";
-import { confirmDraft, listDrafts, removeDraft, stageEmail } from "@/lib/cases/evidence-drafts";
+import { confirmDraft, listDrafts, removeDraft, saveDraftNote, stageEmail } from "@/lib/cases/evidence-drafts";
 import type { GmailCaseImport } from "@/lib/gmail/api";
 import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { caseKeys, useCaseQuery, useDeleteDocumentMutation } from "@/lib/cases/queries";
@@ -30,6 +30,7 @@ const WORKING_PATIENCE_MS = 3 * 60 * 1000;
 
 /** A file that didn't upload, kept to try again. */
 export interface FailedUpload {
+  draftId?: string;
   file: File;
   reason: string;
   suggestionId?: string;
@@ -62,6 +63,11 @@ export function useEvidence(caseId: string) {
   const refreshDrafts = () => queryClient.invalidateQueries({ queryKey: draftKey });
   const dropping = useMutation({ mutationFn: (id: string) => removeDraft(caseId, id), onSuccess: refreshDrafts,
     onError: (err) => setError(err.message) });
+  const [noteEditor, setNoteEditor] = useState<string | null>(null);
+  const pendingNote = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => saveDraftNote(caseId, id, note),
+    onSuccess: async () => { await refreshDrafts(); setNoteEditor(null); },
+  });
+  const editingDraft = drafts.data?.some((draft) => draft.id === noteEditor) ?? false;
   const finishingRef = useRef(false);
   const [stagingEmails, setStagingEmails] = useState(0);
   const [committing, setCommitting] = useState(false);
@@ -93,14 +99,14 @@ export function useEvidence(caseId: string) {
   }, [working, watchUntil, queryClient, userId, caseId]);
 
   /** `onUploaded` runs once every file went up (none failed). */
-  function upload(files: File[], suggestionId?: string, onUploaded?: () => void) {
+  function upload(files: File[], suggestionId?: string, onUploaded?: () => void, resume?: { file: File; draftId: string }) {
     if (!online) return;
     const { accepted, rejected: refused } = checkFiles(files, limits);
     setRejected(refused);
     if (!accepted.length) return;
     setError("");
     setUploading((now) => [...now, ...accepted.map((f) => ({ name: f.name, suggestionId }))]);
-    void add.mutateAsync({ files: accepted, suggestionId }).then(({ failed: notUploaded }) => {
+    void add.mutateAsync({ files: accepted, suggestionId, resume }).then(({ failed: notUploaded }) => {
       setFailed(now => [...now, ...notUploaded.map(f => ({ ...f, suggestionId }))]);
       if (!notUploaded.length) onUploaded?.();
     }).catch(err => setError(err instanceof Error ? err.message : t("We couldn’t upload that. Try again."))).finally(async () => {
@@ -140,6 +146,9 @@ export function useEvidence(caseId: string) {
     closeEmail: () => setEmailFor(undefined),
     documents,
     drafts: drafts.data ?? [],
+    noteEditor, editingDraft, savingDraftNote: pendingNote.isPending, draftNoteFailed: pendingNote.isError,
+    editDraftNote: (id: string | null) => { pendingNote.reset(); setNoteEditor(id); },
+    saveDraftNote: (id: string, note: string) => pendingNote.mutate({ id, note }),
     loadingDrafts: drafts.isFetching || drafts.isPending || drafts.isError || stagingEmails > 0,
     draftError: drafts.isError ? drafts.error.message : "",
     reloadDrafts: drafts.refetch,
@@ -166,9 +175,13 @@ export function useEvidence(caseId: string) {
     upload,
     retry: (item: FailedUpload) => {
       setFailed((now) => now.filter((f) => f !== item));
-      upload([item.file], item.suggestionId);
+      upload([item.file], item.suggestionId, undefined, item.draftId ? { file: item.file, draftId: item.draftId } : undefined);
     },
-    forget: (item: FailedUpload) => setFailed((now) => now.filter((f) => f !== item)),
+    forget: (item: FailedUpload) => {
+      const forget = () => setFailed(now => now.filter(f => f !== item));
+      if (item.draftId) dropping.mutate(item.draftId, { onSuccess: forget });
+      else forget();
+    },
     setDismissed: (suggestionId: string, dismissed: boolean) => dismiss.mutate({ suggestionId, dismissed }),
     dismissing: dismiss.isPending,
     saveNote: (documentId: string, text: string, onSaved: () => void) =>
@@ -182,7 +195,7 @@ export function useEvidence(caseId: string) {
     removing: remove.isPending,
     /** Done: the case is read again over the new proof, then the checklist shows. */
     finish: async () => {
-      if (finishingRef.current || stagingEmails || drafts.isFetching || dropping.isPending || uploading.length || failed.length || !drafts.isSuccess) return;
+      if (finishingRef.current || editingDraft || pendingNote.isPending || stagingEmails || drafts.isFetching || dropping.isPending || uploading.length || failed.length || !drafts.isSuccess) return;
       finishingRef.current = true;
       setCommitting(true);
       setError("");

@@ -24,7 +24,7 @@ export function HeldEvidencePanel(props: Props) {
   return site.code === "KR" ? <ReferenceList key={props.caseId} {...props} /> : null;
 }
 
-function ReferenceList({ caseId, documents, query = "" }: Props) {
+function ReferenceList({ caseId, documents, query }: Props) {
   const t = useT();
   const userId = useSession((s) => s.user?.id);
   const cache = useQueryClient();
@@ -32,7 +32,8 @@ function ReferenceList({ caseId, documents, query = "" }: Props) {
   const refs = useQuery({ queryKey: key, queryFn: () => listReferences(caseId), enabled: Boolean(userId) });
   const [editor, setEditor] = useState<Editor | null>(null);
   const [localQuery, setLocalQuery] = useState("");
-  const search = query || localQuery;
+  const showSearch = query === undefined || !documents.length;
+  const search = query?.trim() || (showSearch ? localQuery : "");
   const matches = matchingReferences(refs.data ?? [], search);
   const documentsById = new Map(documents.map((d) => [d.id, d]));
   const finish = (saved: EvidenceReference) => {
@@ -46,7 +47,7 @@ function ReferenceList({ caseId, documents, query = "" }: Props) {
       <h2 className="font-semibold">{t("Evidence held elsewhere")}</h2>
       {!editor && <Button variant="soft" size="sm" onClick={() => setEditor({ mode: "new", id: crypto.randomUUID() })}>{t("Record an item")}</Button>}
     </div>
-    {!documents.length && Boolean(refs.data?.length) && <label className="block text-sm">{t("Search held items")}<input type="search" className={inputStyle} value={localQuery} onChange={(e) => setLocalQuery(e.target.value)} /></label>}
+    {showSearch && Boolean(refs.data?.length) && <label className="block text-sm">{t("Search held items")}<input type="search" className={inputStyle} value={localQuery} onChange={(e) => setLocalQuery(e.target.value)} /></label>}
     {refs.isPending && <p role="status">{t("Loading…")}</p>}
     {refs.isError && <p role="alert">{t("Could not load held evidence.")} <Button variant="quiet" size="sm" onClick={() => void refs.refetch()}>{t("Try again")}</Button></p>}
     {!refs.isPending && !refs.isError && !matches.length && !editor && <p className="text-sm text-ink-2">{search.trim() ? t("No held items match.") : t("Record a paper receipt, a witness statement, or another item you cannot upload yet.")}</p>}

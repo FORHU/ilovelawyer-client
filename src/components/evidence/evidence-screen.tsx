@@ -18,6 +18,7 @@ import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { FailedIcon, failureMessage } from "@/components/case/document-row";
+import type { EvidenceDraft } from "@/lib/cases/evidence-drafts";
 import { HeldEvidencePanel } from "./held-evidence-panel";
 import { MemoRecorder } from "./memo-recorder";
 import { useEvidence, type EvidenceController } from "./use-evidence";
@@ -89,12 +90,37 @@ function PendingProof({ e, suggestionId }: { e: EvidenceController; suggestionId
   const rows = e.drafts.filter(draft => draft.suggestionId === (suggestionId ?? null));
   if (!rows.length) return null;
   return <ul className="flex flex-col gap-1" aria-label={t("Pending confirmation")}>
-    {rows.map(draft => <li key={draft.id} className="flex items-center gap-2 text-sm">
-      <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
-      <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.finishing || !e.online}>{t("Remove")}</Button>
-    </li>)}
+    {rows.map((draft) => <PendingItem key={draft.id} draft={draft} e={e} />)}
   </ul>;
 }
+
+function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const editing = e.noteEditor === draft.id;
+  return <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-3 text-sm">
+    <div className="flex items-center gap-2">
+      <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
+      <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.editingDraft || e.finishing || !e.online}>{t("Remove")}</Button>
+    </div>
+    {editing ? <>
+      <label className="block">{t("Note about {name}", { name: draft.name })}
+        <textarea className="block w-full rounded-lg border border-line-input px-3 py-2 text-base" autoFocus maxLength={500} value={text} onChange={(ev) => setText(ev.target.value)} />
+      </label>
+      <div className="flex gap-2">
+        <Button variant="soft" size="sm" disabled={e.savingDraftNote || !e.online} onClick={() => e.saveDraftNote(draft.id, text)}>{t("Save note")}</Button>
+        <Button variant="quiet" size="sm" disabled={e.savingDraftNote} onClick={() => e.editDraftNote(null)}>{t("Cancel")}</Button>
+      </div>
+      {e.draftNoteFailed && <p role="alert">{t("Could not save this note. Try again.")}</p>}
+    </> : <>
+      {draft.note && <p className="whitespace-pre-wrap break-words">{draft.note}</p>}
+      <Button variant="quiet" size="sm" className="self-start" disabled={e.editingDraft || e.dropping || !e.online} onClick={() => { setText(draft.note ?? ""); e.editDraftNote(draft.id); }}>
+        {draft.note ? t("Edit note") : t("Add a note")}
+      </Button>
+    </>}
+  </li>;
+}
+
 
 function Collect({ e }: { e: EvidenceController }) {
   const t = useT();
@@ -485,7 +511,7 @@ function CollectActions({ e, caseHref }: { e: EvidenceController; caseHref: stri
       size="lg"
       className={cn(label, mobile && "w-full")}
       onClick={e.finish}
-      disabled={e.finishing || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
+      disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
       aria-busy={e.finishing}
     >
       {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
