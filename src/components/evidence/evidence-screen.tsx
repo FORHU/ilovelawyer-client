@@ -52,7 +52,7 @@ export function EvidenceScreen({ caseId }: { caseId: string }) {
     </header>
   );
 
-  const body = e.finished ? <AllSet e={e} /> : <Collect e={e} />;
+  const body = e.finished ? <AllSet e={e} /> : <fieldset disabled={e.finishing} className="min-w-0"><Collect e={e} /></fieldset>;
   const bar = e.finished ? <AllSetActions e={e} caseHref={caseHref} /> : <CollectActions e={e} caseHref={caseHref} />;
 
   if (mobile) {
@@ -83,6 +83,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Adding proof: the suggestions, + Add proof, and what's in the case. */
+function PendingProof({ e, suggestionId }: { e: EvidenceController; suggestionId?: string }) {
+  const t = useT();
+  const rows = e.drafts.filter(draft => draft.suggestionId === (suggestionId ?? null));
+  if (!rows.length) return null;
+  return <ul className="flex flex-col gap-1" aria-label={t("Pending confirmation")}>
+    {rows.map(draft => <li key={draft.id} className="flex items-center gap-2 text-sm">
+      <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
+      <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.finishing || !e.online}>{t("Remove")}</Button>
+    </li>)}
+  </ul>;
+}
+
 function Collect({ e }: { e: EvidenceController }) {
   const t = useT();
   return (
@@ -123,11 +135,13 @@ function Collect({ e }: { e: EvidenceController }) {
 
       <Section title={t("Add other proof")}>
         <AddProof e={e} />
+        <PendingProof e={e} />
       </Section>
 
       {e.memoFor !== undefined && <MemoRecorder onAdd={e.addMemo} onClose={e.closeMemo} adding={e.addingMemo} />}
-      <GmailImportModal caseId={e.caseId} open={e.emailFor !== undefined} onClose={e.closeEmail} suggestionId={e.emailFor ?? undefined} />
+      <GmailImportModal caseId={e.caseId} open={e.emailFor !== undefined} onClose={e.closeEmail} onStage={e.stageEmail} suggestionId={e.emailFor ?? undefined} />
 
+      {e.draftError && <p role="alert">{e.draftError} <Button variant="quiet" size="sm" onClick={() => void e.reloadDrafts()}>{t("Try again")}</Button></p>}
       {(e.rejected.length > 0 || e.error) && (
         <div role="alert" className="flex flex-col gap-1 text-[13.5px] text-error">
           {e.rejected.map((r) => (
@@ -247,7 +261,7 @@ function AddProof({ e }: { e: EvidenceController }) {
 function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController }) {
   const t = useT();
   const Icon = SOURCE_ICON[s.source];
-  const filledBy = s.documentId ? e.documents.find((d) => d.id === s.documentId) : null;
+  const filled = e.documents.filter(d => d.id === s.documentId || d.evidenceSuggestionId === s.id);
   return (
     <li className={cn("flex flex-col gap-2 px-4 py-3.5", s.state === "DISMISSED" && "bg-subtle opacity-75")}>
       <div className="flex items-start gap-2.5">
@@ -265,7 +279,11 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
       </div>
       {s.state === "ADDED" && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-[13px]">
-          {filledBy && <span className="min-w-0 max-w-full truncate text-ink-2">{filledBy.name}</span>}
+          {filled.map(doc => <span key={doc.id} className="flex items-center gap-2">
+            <span className="text-ink-2">{doc.name}</span>
+            <Button variant="quiet" size="sm" onClick={() => e.remove(doc.id)} disabled={e.removing || !e.online}>{t("Remove")}</Button>
+          </span>)}
+          {s.source === "email" && <Button variant="quiet" size="sm" onClick={() => e.openEmail(s.id)} disabled={!e.online}>{t(SOURCE_ACTION.email)}</Button>}
           <FilePicker accept={SOURCE_ACCEPT[s.source]} onPick={(files) => e.upload(files, s.id)}>
             {(open) => (
               <Button variant="quiet" size="sm" className="min-h-11" onClick={open} disabled={!e.online}>
@@ -273,11 +291,7 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
               </Button>
             )}
           </FilePicker>
-          {filledBy && (
-            <Button variant="quiet" size="sm" className="min-h-11" onClick={() => e.remove(filledBy.id)} disabled={e.removing || !e.online}>
-              {t("Remove")}
-            </Button>
-          )}
+
         </div>
       )}
       {s.state === "OPEN" && (
@@ -311,6 +325,7 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
           </Button>
         </div>
       )}
+      <PendingProof e={e} suggestionId={s.id} />
       {s.state === "DISMISSED" && (
         <div className="flex flex-wrap items-center gap-2 pl-7 text-[13px] text-ink-2">
           <span>{t("You don’t have this. Your lawyer can ask about it.")}</span>
@@ -447,7 +462,7 @@ function CollectActions({ e, caseHref }: { e: EvidenceController; caseHref: stri
   const added = e.documents.length;
   const allDismissed = e.suggestions.length > 0 && e.suggestions.every((s) => s.state === "DISMISSED");
   const label = "!normal-case !text-[15px] !tracking-normal";
-  if (!added && !allDismissed) {
+  if (!added && !allDismissed && !e.drafts.length && !e.loadingDrafts && !e.uploading.length && !e.failed.length) {
     return (
       <Link href={caseHref} className={buttonClass("soft", "lg", cn(label, mobile && "w-full"))}>
         {t("Continue without proof")}
@@ -460,11 +475,11 @@ function CollectActions({ e, caseHref }: { e: EvidenceController; caseHref: stri
       size="lg"
       className={cn(label, mobile && "w-full")}
       onClick={e.finish}
-      disabled={e.finishing || e.uploading.length > 0 || !e.online}
+      disabled={e.finishing || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
       aria-busy={e.finishing}
     >
       {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
-      {added ? t("Done · {count} added", { count: added }) : t("Continue")}
+      {e.drafts.length ? t("Done · add {count}", { count: e.drafts.length }) : added ? t("Done · {count} added", { count: added }) : t("Continue")}
     </Button>
   );
 }

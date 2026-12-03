@@ -3,7 +3,7 @@ import { ApiError, apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { msg } from "@/lib/i18n/msg";
 import type { CaseDocument } from "@/lib/types";
-import { uploadDocument } from "./api";
+import { stageFile, type EvidenceDraft } from "./evidence-drafts";
 import { caseKeys } from "./queries";
 import type { QuestionsState } from "./questions";
 
@@ -207,11 +207,11 @@ export function useAddEvidenceMutation(caseId: string) {
   const refresh = useRefreshEvidence(caseId);
   return useMutation({
     mutationFn: async ({ files, suggestionId }: { files: File[]; suggestionId?: string }) => {
-      const added: CaseDocument[] = [];
+      const added: EvidenceDraft[] = [];
       const failed: { file: File; reason: string }[] = [];
       for (const file of files) {
         try {
-          added.push(await uploadDocument(caseId, file, suggestionId));
+          added.push(await stageFile(caseId, file, suggestionId));
         } catch (err) {
           failed.push({ file, reason: err instanceof Error ? err.message : "Upload failed" });
         }

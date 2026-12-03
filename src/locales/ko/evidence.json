@@ -1,4 +1,10 @@
 {
+  "Email": "이메일",
+  "Pending confirmation": "확인 대기 중",
+  "Done · add {count}": "완료 · {count}개 추가",
+  "Select for review": "검토할 항목 선택",
+  "Choose items to review before adding them to the case.": "사건에 추가하기 전에 검토할 항목을 선택하세요.",
+  "Selected for review. Click Done on the evidence screen to add it.": "검토할 항목을 선택했습니다. 증거 화면에서 완료를 눌러 추가하세요.",
   "Add a file": "파일 추가",
   "Add emails": "이메일 추가",
   "Told": "말씀하셨어요",
