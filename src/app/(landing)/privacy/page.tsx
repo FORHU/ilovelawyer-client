@@ -38,5 +38,5 @@ export async function generateMetadata(): Promise<Metadata> {
 // Reads the request's host, like /terms and /refunds (the landing layout's Suspense covers it).
 export default async function PrivacyPage() {
   const { page } = await requestNotice();
-  return <LegalPage title={page.title} updated={page.updated} sections={page.sections} />;
+  return <LegalPage showBack title={page.title} updated={page.updated} sections={page.sections} />;
 }
