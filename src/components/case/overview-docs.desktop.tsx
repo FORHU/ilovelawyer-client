@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye, Lock, Mail, RotateCw, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropOverlay } from "@/components/ui/drop-overlay";
@@ -17,6 +17,7 @@ import { EvidenceSuggestionBanner } from "./evidence-suggestion-banner";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import { documentSyncLabel, gapForDocument } from "@/lib/documents/evidence-gaps";
 import type { DocumentsProps } from "./overview-docs";
+import { DocumentListMore } from "./document-list-more";
 import { useDocuments } from "./use-documents";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -25,9 +26,10 @@ import { rich } from "@/lib/i18n/rich";
 export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const {
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
-    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, picked, totalBytes, hasAny, registerRow,
-    intake, missingEvidence, nextGap, uploadForGap,
+    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matchCount, loadMore, picked, totalBytes, hasAny, registerRow,
+    missingEvidence, nextGap, uploadForGap,
   } = useDocuments(c, focusDocumentId, onFocused);
+  const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
   const aiOpen = useSite().intakeChat === "open";
@@ -40,7 +42,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
       {opener.modal}
       <GmailImportModal caseId={c.id} open={gmailOpen} onClose={() => setGmailOpen(false)} />
       {dragging && <DropOverlay label={t("Drop to upload")} />}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div ref={scrollRoot} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[18px] px-4 pb-14 pt-7 md:px-10">
         <ResidentNumberWarning />
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -187,6 +189,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
                 {visible.length === 0 && (filter !== "all" || needle || uploading.length === 0) && (
                   <div className="px-[18px] py-7 text-center text-[13px] text-ink-2">{t("No documents match.")}</div>
                 )}
+                <DocumentListMore shown={visible.length} total={matchCount} onMore={loadMore} scrollRoot={scrollRoot} />
               </div>
 
               {selected && (

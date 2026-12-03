@@ -1,4 +1,6 @@
 {
+  "Showing {shown} of {total} documents": "전체 {total}개 문서 중 {shown}개 표시",
+  "Load more documents": "문서 더 보기",
   "{source} · {note}": "{source} · {note}",
   "Uploaded {date}": "업로드 {date}",
   "{source} · ID {id}": "{source} · ID {id}",

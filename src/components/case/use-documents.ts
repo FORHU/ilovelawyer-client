@@ -6,6 +6,7 @@ import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { citationsByDocument } from "@/lib/cases/citations";
 import { useIntakeQuery, useUploadDocumentsMutation, useUploadForGapMutation, useUploadingFiles } from "@/lib/cases/queries";
 import { applyDocumentView, filterTests, type FilterKey, type SortKey } from "@/lib/documents/filter-sort";
+import { DOCUMENT_BATCH_SIZE, documentWindowLimit } from "@/lib/documents/document-window";
 import { nextSuggestedGap, useMissingEvidenceQuery } from "@/lib/documents/evidence-gaps";
 import { useFailedUploads, useFailedUploadsOf } from "@/lib/failed-uploads";
 import type { Case, CaseDocument } from "@/lib/types";
@@ -38,19 +39,12 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
 
   // A document link from Overview selects that file: adjust state while rendering, not in an effect.
   const [seenFocus, setSeenFocus] = useState<string | null>(null);
+  if ((focusDocumentId ?? null) !== seenFocus) setSeenFocus(focusDocumentId ?? null);
   if (focusDocumentId && focusDocumentId !== seenFocus) {
-    setSeenFocus(focusDocumentId);
     setPickedId(focusDocumentId);
     setFilter("all");
     setQuery("");
   }
-
-  useEffect(() => {
-    if (!focusDocumentId) return;
-    rows.current[focusDocumentId]?.scrollIntoView({ behavior: "smooth", block: "center" });
-    const timer = setTimeout(() => onFocused?.(), 1600);
-    return () => clearTimeout(timer);
-  }, [focusDocumentId, onFocused]);
 
   const add = async (picked: File[]) => {
     const { accepted, rejected } = checkFiles(picked, limits);
@@ -81,7 +75,34 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const usedCount = (d: CaseDocument) => citations.get(d.id)?.length ?? 0;
   const tests = filterTests(usedCount);
   const needle = query.trim().toLowerCase();
-  const visible = applyDocumentView(c.documents, { filter, sort, query }, usedCount);
+  const matches = useMemo(() => applyDocumentView(c.documents, { filter, sort, query },
+    (document) => citations.get(document.id)?.length ?? 0), [c.documents, filter, sort, query, citations]);
+  const viewKey = JSON.stringify([c.id, filter, sort, needle]);
+  const [window, setWindow] = useState({ viewKey, limit: DOCUMENT_BATCH_SIZE });
+  const limit = documentWindowLimit(window, viewKey, matches, focusDocumentId);
+  if (window.viewKey !== viewKey || window.limit !== limit) setWindow({ viewKey, limit });
+  const visible = matches.slice(0, limit);
+  const nextId = matches[visible.length]?.id;
+  const keyboardTarget = useRef<string | null>(null);
+  const loadMore = (keyboard = false) => {
+    if (!nextId) return;
+    if (keyboard) keyboardTarget.current = nextId;
+    setWindow({ viewKey, limit: limit + DOCUMENT_BATCH_SIZE });
+  };
+
+  useEffect(() => {
+    if (!keyboardTarget.current) return;
+    rows.current[keyboardTarget.current]?.querySelector<HTMLButtonElement>("button")?.focus();
+    keyboardTarget.current = null;
+  }, [limit]);
+
+  const focusInView = Boolean(focusDocumentId && visible.some((d) => d.id === focusDocumentId));
+  useEffect(() => {
+    if (!focusDocumentId || !focusInView) return;
+    rows.current[focusDocumentId]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => onFocused?.(), 1600);
+    return () => clearTimeout(timer);
+  }, [focusDocumentId, focusInView, onFocused]);
 
   // Only a document the list is showing can be the one picked, so its Remove has a row to confirm in.
   const picked = visible.find((d) => d.id === pickedId) ?? null;
@@ -99,7 +120,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
 
   return {
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
-    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, picked, totalBytes, hasAny, intake,
+    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
     missingEvidence, nextGap, uploadForGap,
     registerRow: (id: string) => (el: HTMLDivElement | null) => {
       rows.current[id] = el;
