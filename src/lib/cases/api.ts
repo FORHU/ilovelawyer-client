@@ -175,7 +175,7 @@ export function retryDocument(caseId: string, documentId: string) {
 }
 
 /** Browsers often give no type for .docx and friends; S3 still needs one to sign. */
-function contentTypeOf(file: File) {
+export function contentTypeOf(file: File) {
   return file.type || "application/octet-stream";
 }
 
@@ -190,6 +190,11 @@ export async function uploadDocument(caseId: string, file: File, missingEvidence
     contentType,
     fileSize: file.size,
   });
+  await putDocumentBytes(uploadUrl, file, contentType);
+  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size, missingEvidenceId });
+}
+
+export async function putDocumentBytes(uploadUrl: string, file: File, contentType: string) {
   const put = await fetch(uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": contentType } }).catch((err: unknown) => {
     // A blocked CORS preflight (the bucket not allowing this app's origin) lands here, not as a status.
     console.error(`Upload of ${file.name} to S3 failed`, err);
@@ -197,5 +202,4 @@ export async function uploadDocument(caseId: string, file: File, missingEvidence
   });
   if (put && !put.ok) console.error(`Upload of ${file.name} to S3 failed with ${put.status}`);
   if (!put?.ok) throw new Error(`Couldn't upload ${file.name}. Try again.`);
-  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size, missingEvidenceId });
 }

@@ -10,7 +10,7 @@ import { useSession } from "@/lib/auth/session";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { downloadGmailAttachment, type GmailAttachment, type GmailMessage } from "@/lib/gmail/api";
 import { useGmailMessage, useGmailSearch, useSuggestGmailMutation } from "@/lib/gmail/queries";
-import { AddToCasePanel } from "./add-to-case-panel";
+import { AddToCasePanel, type StageEmail } from "./add-to-case-panel";
 import { useAgreeToEmailImportMutation, useEmailImportConsent } from "@/lib/gmail/consent";
 import { ConnectGmailButton, EmailImportConsentPoints } from "./connect-gmail-button";
 import { EmailBodyFrame } from "./email-body-frame";
@@ -212,7 +212,7 @@ function AttachmentRow({ messageId, attachment }: { messageId: string; attachmen
   );
 }
 
-function MessageDetails({ caseId, message, suggestionId }: { caseId: string; message: GmailMessage; suggestionId?: string }) {
+function MessageDetails({ caseId, message, suggestionId, onStage }: { caseId: string; message: GmailMessage; suggestionId?: string; onStage?: StageEmail }) {
   const files = [...message.attachments].sort((a, b) => Number(a.inline) - Number(b.inline));
   const t = useT();
   return (
@@ -238,12 +238,12 @@ function MessageDetails({ caseId, message, suggestionId }: { caseId: string; mes
           </ul>
         </section>
       )}
-      <AddToCasePanel caseId={caseId} message={message} suggestionId={suggestionId} />
+      <AddToCasePanel caseId={caseId} message={message} suggestionId={suggestionId} onStage={onStage} />
     </div>
   );
 }
 
-function MessageView({ caseId, id, onBack, suggestionId }: { caseId: string; id: string; onBack: () => void; suggestionId?: string }) {
+function MessageView({ caseId, id, onBack, suggestionId, onStage }: { caseId: string; id: string; onBack: () => void; suggestionId?: string; onStage?: StageEmail }) {
   const { data, error, isPending } = useGmailMessage(id);
   const t = useT();
   return (
@@ -258,7 +258,7 @@ function MessageView({ caseId, id, onBack, suggestionId }: { caseId: string; id:
         <p className="py-6 text-center text-[13px] text-ink-2">{t("Opening email…")}</p>
       ) : (
         // Keyed by email so "Show images", the ticks and "Added" never carry over to the next one.
-        <MessageDetails key={data.id} caseId={caseId} message={data} suggestionId={suggestionId} />
+        <MessageDetails key={data.id} caseId={caseId} message={data} suggestionId={suggestionId} onStage={onStage} />
       )}
     </div>
   );
@@ -271,7 +271,7 @@ function MessageView({ caseId, id, onBack, suggestionId }: { caseId: string; id:
  * bottom sheet on a phone (Modal).
  */
 /** `suggestionId`: opened from an evidence suggestion, which the email added then fills. */
-export function GmailImportModal({ caseId, open, onClose, suggestionId }: { caseId: string; open: boolean; onClose: () => void; suggestionId?: string }) {
+export function GmailImportModal({ caseId, open, onClose, suggestionId, onStage }: { caseId: string; open: boolean; onClose: () => void; suggestionId?: string; onStage?: StageEmail }) {
   const connected = useSession((s) => !!s.user?.gmailConnected);
   const gmailEmail = useSession((s) => s.user?.gmailEmail);
   const consented = useEmailImportConsent();
@@ -321,7 +321,7 @@ export function GmailImportModal({ caseId, open, onClose, suggestionId }: { case
       ) : !consented ? (
         <ConsentGate />
       ) : openId ? (
-        <MessageView caseId={caseId} id={openId} onBack={() => setOpenId(null)} suggestionId={suggestionId} />
+        <MessageView caseId={caseId} id={openId} onBack={() => setOpenId(null)} suggestionId={suggestionId} onStage={onStage} />
       ) : showSuggestions ? (
         <SuggestionsView suggest={suggest} onBack={() => setShowSuggestions(false)} onOpen={setOpenId} />
       ) : (
