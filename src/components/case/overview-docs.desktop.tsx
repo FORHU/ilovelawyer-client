@@ -255,7 +255,7 @@ function DocumentPanel({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="soft" size="sm" onClick={onOpen} disabled={opening} className="!h-[34px] !px-3.5 !text-[12.5px]">
+        <Button variant="soft" size="sm" onClick={onOpen} disabled={opening || d.status === "FAILED"} className="!h-[34px] !px-3.5 !text-[12.5px]">
           <Eye size={14} aria-hidden />
           {opening ? t("Opening…") : t("Open")}
         </Button>

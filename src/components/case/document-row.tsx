@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type Ref } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { useDeleteDocumentMutation, useDocumentUrlMutation, useRetryDocumentMutation } from "@/lib/cases/queries";
 import { formatBytes, formatDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { ApiError } from "@/lib/api/fetch";
 import { DocumentPreviewModal } from "./document-preview-modal";
 import type { CaseDocument, DocumentStatus } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
@@ -43,6 +45,33 @@ export function useDocumentStatus(d: CaseDocument) {
     return { text: msg("Waiting for your agreement"), className: "bg-chip text-ink-2" };
   }
   return DOCUMENT_STATUS[d.status];
+}
+
+/** #193: why a file couldn't be read. Such a file isn't sent to the lawyer and can't be opened. */
+export function failureMessage(d: Pick<CaseDocument, "failureReason">) {
+  if (d.failureReason === "CORRUPTED") return msg("This file is corrupted and cannot be processed.");
+  if (d.failureReason === "UNSUPPORTED") return msg("This file format is not supported.");
+  return msg("We couldn't read this file. Try again, or upload a PDF or a clearer scan.");
+}
+
+/** The warning beside a file that couldn't be read; hovering it says why. `decorative` drops the
+ * label where the reason is already written next to it, so a screen reader doesn't say it twice. */
+export function FailedIcon({ d, decorative = false }: { d: CaseDocument; decorative?: boolean }) {
+  const t = useT();
+  const why = t(failureMessage(d));
+  if (decorative) {
+    return (
+      <span className="inline-flex shrink-0 text-error-ink">
+        <TriangleAlert size={15} aria-hidden />
+      </span>
+    );
+  }
+  return (
+    <span title={why} className="inline-flex shrink-0 text-error-ink">
+      <TriangleAlert size={15} aria-hidden />
+      <span className="sr-only">{why}</span>
+    </span>
+  );
 }
 
 /** "Used in 2 items", "Not used yet", or `none` while it isn't ready. */
@@ -97,13 +126,20 @@ export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
   const open = (id: string) => {
     if (link.isPending) return;
     setFailure(null);
+    const doc = documents.find((d) => d.id === id);
+    if (doc?.status === "FAILED") {
+      setFailure({ id, message: tr(failureMessage(doc)) });
+      return;
+    }
     link.mutate(id, {
       onSuccess: ({ url }) => {
         // The API's link is a path on this app (app/files/[token]); the viewer needs it absolute to fetch it.
         const name = documents.find((d) => d.id === id)?.name ?? tr("Document");
         setOpened({ name, url: new URL(url, window.location.origin).href });
       },
-      onError: (err) => setFailure({ id, message: err.message }),
+      // The file failed after the list loaded: say why in the client's language, not the API's English.
+      onError: (err) =>
+        setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_UNREADABLE" ? tr(failureMessage(doc ?? {})) : err.message }),
     });
   };
   return {
@@ -187,7 +223,10 @@ export function DocumentRow({
         >
           <KindBadge name={d.name} />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{d.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-medium">{d.name}</span>
+              {d.status === "FAILED" && <FailedIcon d={d} />}
+            </span>
             <span className="text-xs text-ink-2">{documentMeta(d)}</span>
           </span>
         </button>
@@ -195,7 +234,7 @@ export function DocumentRow({
           label={t("More actions for {name}", { name: d.name })}
           className="md:order-last"
           items={[
-            { label: opening ? t("Opening…") : t("Open"), onSelect: onOpen, disabled: opening },
+            { label: opening ? t("Opening…") : t("Open"), onSelect: onOpen, disabled: opening || d.status === "FAILED" },
             ...(d.status === "FAILED" ? [{ label: retry.isPending ? t("Retrying…") : t("Retry reading"), onSelect: () => retry.mutate(d.id), disabled: retry.isPending }] : []),
             { label: t("Remove"), onSelect: askRemove, danger: true },
           ]}
@@ -208,7 +247,9 @@ export function DocumentRow({
 
       {d.status === "FAILED" && !confirming && (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-error-line bg-error-bg px-3 py-2.5 text-[12.5px] text-error-ink">
-          <span className="min-w-[200px] flex-1">{t("We couldn't read this file. Try a PDF or a clearer scan — your lawyer can still see it.")}</span>
+          <span className="min-w-[200px] flex-1">
+            {t(failureMessage(d))} {t("It won't be sent to your lawyer.")}
+          </span>
           <Button variant="soft" size="sm" className="!h-[30px] !px-3 !text-xs" onClick={() => retry.mutate(d.id)} disabled={retry.isPending}>
             {retry.isPending ? t("Retrying…") : t("Retry")}
           </Button>

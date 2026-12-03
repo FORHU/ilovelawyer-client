@@ -68,10 +68,14 @@ export type DocumentStatus = "PENDING" | "READY" | "FAILED";
  * written; adjust once its actual shape is confirmed. Falls back to `status` when absent. */
 export type DocumentSyncStatus = "uploading" | "processing" | "done" | "failed";
 
+/** #193: why a FAILED document couldn't be read. Null on older APIs or a document that never failed. */
+export type DocumentFailureReason = "CORRUPTED" | "UNSUPPORTED" | "PROCESSING_FAILED";
+
 export interface CaseDocument {
   id: string;
   name: string;
   status: DocumentStatus;
+  failureReason?: DocumentFailureReason | null;
   /** Bytes. Null when the upload didn't say. */
   size: number | null;
   uploadedAt: string;

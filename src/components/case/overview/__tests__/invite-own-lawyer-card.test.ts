@@ -48,7 +48,7 @@ describe("inviteCardState", () => {
   it("is 'accepted' when the invite was accepted — no revoke action applies to it", () => {
     const invite: CaseLawyerInvite = { status: "ACCEPTED", email: "lawyer@x.com", expiresAt: "2026-12-03T00:00:00Z", acceptedAt: "2026-12-01T00:00:00Z", revokedAt: null };
 
-    expect(inviteCardState(invite)).toEqual({ kind: "accepted" });
+    expect(inviteCardState(invite, NOW)).toEqual({ kind: "accepted" });
     expect(inviteCardState(invite).kind).not.toBe("pending");
   });
 

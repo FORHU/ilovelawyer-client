@@ -17,6 +17,7 @@ import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
+import { FailedIcon, failureMessage } from "@/components/case/document-row";
 import { MemoRecorder } from "./memo-recorder";
 import { useEvidence, type EvidenceController } from "./use-evidence";
 
@@ -400,7 +401,12 @@ function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-ink-2">
-          {status === "failed" && <span className="text-error">{t("We couldn’t read this one.")}</span>}
+          {status === "failed" && (
+            <span className="flex items-center gap-1.5 text-error">
+              <FailedIcon d={doc} decorative />
+              {t(failureMessage(doc))} {t("It won't be sent to your lawyer.")}
+            </span>
+          )}
           <button type="button" onClick={startEditing} className="min-h-9 font-medium underline underline-offset-4 hover:text-ink">
             {t("Add a note")}
           </button>
