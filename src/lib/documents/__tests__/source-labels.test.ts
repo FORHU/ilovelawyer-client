@@ -24,6 +24,10 @@ describe("sourceLabels", () => {
     expect(draft).toContain("Uploaded");
     expect(confirmed).toContain("Landlord acknowledged payment");
   });
+  it("preserves the existing citation labels outside the review pilot", () => {
+    const docs: CaseDocument[] = [{ ...bank, noteBy: "AI", note: "Suggested wording" }, chat];
+    expect(sourceLabels(en, docs.map(source), new Map(docs.map(d => [d.id, d])), false)[0]).toContain("Suggested wording");
+  });
   it("uses file metadata and distinguishable stable identifiers when neither version has notes", () => {
     const labels = labelsFor([{ ...bank, note: null }, { ...chat, note: null }]);
     expect(labels[0]).toContain("Uploaded");

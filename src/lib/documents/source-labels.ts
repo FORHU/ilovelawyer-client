@@ -15,7 +15,7 @@ function labelFor(t: T, s: IntakeSource): string {
 
 /** Disambiguate equally named citations with case context. Use the record ID only when
  * the available note and file metadata still leave different originals indistinguishable. */
-export function sourceLabels(t: T, sources: IntakeSource[], documents?: ReadonlyMap<string, CaseDocument>): string[] {
+export function sourceLabels(t: T, sources: IntakeSource[], documents?: ReadonlyMap<string, CaseDocument>, requireReviewed = true): string[] {
   const names = sources.map((source) => labelFor(t, source));
   const duplicates = (values: string[], i: number) => sources.some((other, j) =>
     values[i] === values[j] && other.documentId && other.documentId !== sources[i].documentId);
@@ -26,7 +26,7 @@ export function sourceLabels(t: T, sources: IntakeSource[], documents?: Readonly
     const reviewed = doc.noteReview
       ? ["ACCEPTED", "EDITED", "MANUAL"].some(status => status === doc.noteReview?.status)
       : doc.noteBy === "CLIENT";
-    const note = reviewed && doc.note?.trim();
+    const note = (!requireReviewed || reviewed) && doc.note?.trim();
     if (note) return t("{source} · {note}", { source: names[i], note });
     const uploaded = t("Uploaded {date}", { date: formatDateTime(doc.uploadedAt) });
     return [names[i], uploaded, doc.size != null ? formatBytes(doc.size) : null].filter(Boolean).join(" · ");

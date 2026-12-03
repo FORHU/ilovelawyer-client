@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { sourceLabels } from "@/lib/documents/source-labels";
 import { useState } from "react";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
@@ -27,10 +28,11 @@ export function SourceBadge({
   onOpenDocument: (documentId: string) => void;
 }) {
   const device = useDevice();
+  const requireReviewed = useSite().code === "KR";
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   if (!sources.length) return null;
-  const labels = sourceLabels(t, sources, documents);
+  const labels = sourceLabels(t, sources, documents, requireReviewed);
   if (device === "mobile") return <SourceChip labels={labels} sources={sources} onOpenChat={onOpenChat} onOpenDocument={onOpenDocument} tone={tone} />;
   const link = `underline decoration-from-font underline-offset-2 ${tone === "warn" ? "text-warn-ink hover:text-gold-hover" : "text-gold hover:text-gold-hover"}`;
   const visible = expanded ? sources : sources.slice(0, 1);
