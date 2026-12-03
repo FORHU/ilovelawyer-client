@@ -114,7 +114,8 @@ export function useLoginMutation() {
 export function useGoogleLoginMutation() {
   const complete = useCompleteSignIn();
   return useMutation({
-    mutationFn: ({ idToken, remember }: { idToken: string; remember: boolean }) => googleLogin(idToken, remember),
+    mutationFn: ({ idToken, remember, confirmedAdult }: { idToken: string; remember: boolean; confirmedAdult?: boolean }) =>
+      googleLogin(idToken, remember, confirmedAdult),
     onSuccess: (data) => complete(data, data.deletionCancelled ? DELETION_CANCELLED_BANNER : NO_BANNER, { isNewAccount: data.isNewAccount === true }),
   });
 }

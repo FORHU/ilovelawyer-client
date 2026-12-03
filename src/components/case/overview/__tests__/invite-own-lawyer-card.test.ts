@@ -30,7 +30,7 @@ describe("inviteCardState", () => {
   it("is 'pending' with the email when PENDING and addressed to one", () => {
     const invite: CaseLawyerInvite = { status: "PENDING", email: "lawyer@x.com", expiresAt: "2026-12-03T00:00:00Z", acceptedAt: null, revokedAt: null };
 
-    expect(inviteCardState(invite)).toEqual({ kind: "pending", email: "lawyer@x.com" });
+    expect(inviteCardState(invite, NOW)).toEqual({ kind: "pending", email: "lawyer@x.com" });
   });
 
   it("is 'offer' for a PENDING invite whose expiresAt has already passed — nobody ever opened it", () => {
@@ -42,7 +42,7 @@ describe("inviteCardState", () => {
   it("is 'pending' with a null email for a bare link invite", () => {
     const invite: CaseLawyerInvite = { status: "PENDING", email: null, expiresAt: "2026-12-03T00:00:00Z", acceptedAt: null, revokedAt: null };
 
-    expect(inviteCardState(invite)).toEqual({ kind: "pending", email: null });
+    expect(inviteCardState(invite, NOW)).toEqual({ kind: "pending", email: null });
   });
 
   it("is 'accepted' when the invite was accepted — no revoke action applies to it", () => {

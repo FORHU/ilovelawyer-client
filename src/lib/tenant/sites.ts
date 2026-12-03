@@ -30,6 +30,10 @@ export interface SiteConfig {
    * #694). The API's `paysLawyerDirectly` on a request says the same; this is for screens with no
    * request, like Find a lawyer. */
   paysLawyerDirectly: boolean;
+  /** A new account must tick "I am 18 or older" (password sign-up's form, or the Google step). The
+   * API refuses a sign-up on these sites without it (its requiresAgeConfirmation,
+   * AGE_CONFIRMATION_REQUIRED; ilovelawyer-api#771). */
+  asksAgeConfirmation: boolean;
   /** The lawyer app on this site, for a lawyer account that signed in here. */
   lawyerAppUrl: string;
 }
@@ -45,6 +49,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     storyIntake: "open",
     regionQuestion: true,
     paysLawyerDirectly: true,
+    asksAgeConfirmation: false,
     lawyerAppUrl: lawyerAppUrl("UK"),
   },
   PH: {
@@ -57,6 +62,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     storyIntake: "off",
     regionQuestion: false,
     paysLawyerDirectly: true,
+    asksAgeConfirmation: false,
     lawyerAppUrl: lawyerAppUrl("PH"),
   },
   KR: {
@@ -72,6 +78,8 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     regionQuestion: false,
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,
+    // The KR policy says the service is for people 18 and over.
+    asksAgeConfirmation: true,
     lawyerAppUrl: lawyerAppUrl("KR"),
   },
 };

@@ -35,8 +35,10 @@ function post<T>(path: string, body: unknown): Promise<T> {
   return apiFetch<T>(path, { method: "POST", body: JSON.stringify(body), skipAuthRefresh: true });
 }
 
-/** Creates an unverified account; no session yet. Follow with sendOtp + verifyOtp. */
-export function signup(input: { name: string; email: string; password: string }) {
+/** Creates an unverified account; no session yet. Follow with sendOtp + verifyOtp.
+ * `confirmedAdult`: the "I am 18 or older" box was ticked (asked only on a site with
+ * asksAgeConfirmation). Sent only when true, the one value the API accepts. */
+export function signup(input: { name: string; email: string; password: string; confirmedAdult?: boolean }) {
   return post<{ id: string; email: string; name: string | null }>("/api/auth/signup", {
     username: generateUsername(input.name),
     name: input.name.trim(),
@@ -44,6 +46,7 @@ export function signup(input: { name: string; email: string; password: string })
     password: input.password,
     // Callers only sign up after the Terms dialog and checkbox (unified-auth.tsx).
     acceptedTerms: true,
+    ...(input.confirmedAdult && { confirmedAdult: true }),
   });
 }
 
@@ -68,9 +71,11 @@ export function login(input: { email: string; password: string; remember: boolea
 
 /** `acceptedTerms` is always sent true: this app has no separate Terms step for Google (the
  * password signup's checkbox already covers it), so a brand-new Google identity is created
- * straight away instead of the API's 428 TERMS_ACCEPTANCE_REQUIRED round trip. */
-export function googleLogin(idToken: string, remember: boolean) {
-  return post<AuthResponse>("/api/auth/google", { idToken, remember, acceptedTerms: true });
+ * straight away instead of the API's 428 TERMS_ACCEPTANCE_REQUIRED round trip.
+ * `confirmedAdult` is different: a new account on a site with asksAgeConfirmation that didn't send
+ * it gets 428 AGE_CONFIRMATION_REQUIRED, and the screen asks, then retries with the same token. */
+export function googleLogin(idToken: string, remember: boolean, confirmedAdult = false) {
+  return post<AuthResponse>("/api/auth/google", { idToken, remember, acceptedTerms: true, ...(confirmedAdult && { confirmedAdult: true }) });
 }
 
 /** The GOOGLE_LINK_REQUIRED follow-up: attaches the Google identity to the existing password

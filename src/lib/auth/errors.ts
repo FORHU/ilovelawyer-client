@@ -8,6 +8,9 @@ export const EMAIL_REGISTERED_AS_LAWYER = "EMAIL_REGISTERED_AS_LAWYER";
 /** The account was opened on another site (uk-client / ph-client / kr-client); the API says which,
  * and where that site is (`siteUrl`, null when it has none configured). */
 export const WRONG_SITE = "WRONG_SITE";
+/** A new account on a site with asksAgeConfirmation came without the 18+ box: 400 from password
+ * sign-up, 428 from Google (the screen asks, then retries with the same token). */
+export const AGE_CONFIRMATION_REQUIRED = "AGE_CONFIRMATION_REQUIRED";
 
 export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError;
@@ -33,6 +36,7 @@ const CODED: Record<string, string> = {
   [WRONG_APP]: msg("This is a lawyer account. Sign in from the ilovelawyer lawyer app."),
   [EMAIL_REGISTERED_AS_LAWYER]: msg("This email is registered as a lawyer account. Use another email, or sign in from the lawyer app."),
   [WRONG_SITE]: msg("This account is on another ilovelawyer site. Sign in there instead."),
+  [AGE_CONFIRMATION_REQUIRED]: msg("Confirm that you are 18 or older to create an account."),
 };
 
 /** What to tell the person when an auth call fails, in `t`'s language. The API's own message is used
