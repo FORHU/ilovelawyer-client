@@ -24,6 +24,16 @@ describe("filterTests", () => {
     // A file still being read is not "not used yet": it hasn't been read.
     expect(ids(docs.filter(filterTests(used).unused))).toEqual(["b"]);
   });
+
+  it("keeps a failed file under attention while it's read again, until it's READY (#192)", () => {
+    const retrying = { ...doc("e", "scan2.png", "PENDING", "2026-10-05T10:00:00Z"), failureReason: "CORRUPTED" as const };
+    const attention = filterTests(used).attention;
+    expect(attention(retrying)).toBe(true);
+    expect(attention({ ...retrying, status: "FAILED" })).toBe(true);
+    expect(attention({ ...retrying, status: "READY", failureReason: null })).toBe(false);
+    // A first upload still being read has no reason: not under attention.
+    expect(attention(doc("f", "new.pdf", "PENDING", "2026-10-06T10:00:00Z"))).toBe(false);
+  });
 });
 
 describe("applyDocumentView", () => {

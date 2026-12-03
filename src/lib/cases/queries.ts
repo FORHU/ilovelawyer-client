@@ -28,6 +28,9 @@ import {
 
 /** How often to check while a document is being read. */
 const DOCUMENT_POLL_MS = 4000;
+/** While a document couldn't be read: the API reads failed ones again every 5 minutes, and a
+ * slower check shows one that came through, or that's being read again, without a reload (#192). */
+const FAILED_DOCUMENT_POLL_MS = 60_000;
 /** While the intake's job is running, how often to check for it to finish. */
 const INTAKE_POLL_MS = 3000;
 
@@ -58,8 +61,10 @@ export function useArchivedCasesQuery(enabled: boolean) {
   return useQuery({ queryKey: caseKeys.archived(userId), queryFn: () => listCases(true), enabled: !!userId && enabled });
 }
 
-function stillReading(c: Case | undefined) {
-  return !!c?.documents.some((d) => d.status === "PENDING");
+export function documentPollMs(c: Pick<Case, "documents"> | undefined): number | false {
+  if (c?.documents.some((d) => d.status === "PENDING")) return DOCUMENT_POLL_MS;
+  if (c?.documents.some((d) => d.status === "FAILED")) return FAILED_DOCUMENT_POLL_MS;
+  return false;
 }
 
 export function useCaseQuery(id: string) {
@@ -69,7 +74,7 @@ export function useCaseQuery(id: string) {
     queryFn: () => getCase(id),
     enabled: !!userId,
     // Picks up a document once the API has read it.
-    refetchInterval: (q) => (stillReading(q.state.data) ? DOCUMENT_POLL_MS : false),
+    refetchInterval: (q) => documentPollMs(q.state.data),
   });
 }
 
