@@ -19,6 +19,25 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("shows the town recorded from the opening story on the first question and after reopening", () => {
+    const place = { where: "Leeds", ukJurisdiction: "England and Wales" as const };
+    const rows = caseFileOf({ history: [], current: current("terms") }, fields(), place);
+    expect(rows.find((r) => r.detail === "place")).toMatchObject({ value: "Leeds, England and Wales", state: "filled" });
+    expect(caseFileOf(null, null, place)).toContainEqual(rows.find((r) => r.detail === "place"));
+  });
+
+  it("shows a known town while intake asks for the missing region", () => {
+    const incidentTown = { id: "m1", text: "Newport", sources: [] };
+    const rows = caseFileOf({ history: [], current: current("place") }, fields({ incidentTown }));
+    expect(rows).toContainEqual({ detail: "place", label: "Where", value: "Newport", state: "filled" });
+  });
+
+  it("keeps the saved region when an earlier story places the incident in another region", () => {
+    const incidentTown = { id: "m1", text: "Stirling", ukJurisdiction: "Scotland" as const, sources: [] };
+    const rows = caseFileOf(null, fields({ incidentTown }), { where: "", ukJurisdiction: "Northern Ireland" });
+    expect(rows).toContainEqual({ detail: "place", label: "Where", value: "Northern Ireland", state: "filled" });
+  });
+
   it("does not count the client, a witness, or an unclassified participant as an opponent", () => {
     const person = { id: "p", name: "Priya", text: "", role: "tenant", sources: [] };
     expect(caseFileOf(null, fields({ parties: [person, { ...person, name: "Sam", kind: "witness" }, { ...person, kind: "client" }] }))).toEqual([]);

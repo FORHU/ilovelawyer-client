@@ -1,5 +1,5 @@
 import { msg } from "@/lib/i18n/msg";
-import type { IntakeFormFields, IntakePerson } from "@/lib/types";
+import type { Case, IntakeFormFields, IntakePerson } from "@/lib/types";
 import type { QuestionDetail, QuestionsState } from "./questions";
 
 // "Your case" beside the questions and evidence (components/steps/case-rail.tsx): each detail the
@@ -62,7 +62,8 @@ export function withSeparators(text: string, locale?: string): string {
  * told us; the question being asked now shows as asking, one skipped as skipped. Details nobody has
  * mentioned yet aren't listed: the questions are the way to them.
  */
-export function caseFileOf(questions: Pick<QuestionsState, "history" | "current" | "correctedDetails"> | null | undefined, fields: IntakeFormFields | null | undefined): CaseFileRow[] {
+export function caseFileOf(questions: Pick<QuestionsState, "history" | "current" | "correctedDetails"> | null | undefined, fields: IntakeFormFields | null | undefined,
+  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">): CaseFileRow[] {
   const rows: CaseFileRow[] = [];
   for (const { detail, label } of DETAILS) {
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
@@ -73,6 +74,16 @@ export function caseFileOf(questions: Pick<QuestionsState, "history" | "current"
     if (said.length) {
       rows.push({ detail, label, value: withSeparators(said.join(" · "), "en"), state: "filled" });
       continue;
+    }
+    if (detail === "place" && corrected === undefined) {
+      const region = casePlace?.ukJurisdiction;
+      const storyTown = fields?.incidentTown;
+      const town = casePlace?.where?.trim() || (region && storyTown?.ukJurisdiction !== region ? null : storyTown?.text);
+      const value = casePlace?.outsideUk ? "Outside the UK" : [town, region].filter(Boolean).join(", ");
+      if (value) {
+        rows.push({ detail, label, value, state: "filled" });
+        continue;
+      }
     }
     if (questions?.current && detailOf(questions.current.id) === detail) {
       rows.push({ detail, label, value: null, state: "asking" });

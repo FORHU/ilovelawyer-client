@@ -159,6 +159,8 @@ export function useQuestionsQuery(caseId: string) {
     queryFn: async () => {
       const state = await startQuestions(caseId);
       queryClient.setQueryData(questionsStatusKey(userId, caseId), state);
+      void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+      void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
       return state;
     },
     enabled: !!userId,

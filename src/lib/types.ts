@@ -245,7 +245,7 @@ export interface IntakeCompleteness {
  * client-intake-extract.ts (deriveFormFields), which this mirrors. */
 export interface IntakeFormFields {
   opponents?: IntakePerson[];
-  incidentTown?: IntakeItem;
+  incidentTown?: (IntakeItem & { ukJurisdiction?: UkJurisdiction | null }) | null;
   parties: IntakePerson[];
   witnesses: IntakePerson[];
   /** The case's own area names, e.g. "Employment" — set at case creation. */

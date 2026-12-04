@@ -18,7 +18,7 @@ function useCaseFile(caseId: string) {
   const theCase = useCaseQuery(caseId).data;
   return {
     title: theCase?.title ?? "",
-    rows: caseFileOf(questions, fields),
+    rows: caseFileOf(questions, fields, theCase),
     documents: theCase?.documents.length ?? 0,
   };
 }
