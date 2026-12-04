@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyDocumentView, filterTests } from "../filter-sort";
+import { applyDocumentView, documentKind, filterTests } from "../filter-sort";
 import type { CaseDocument } from "@/lib/types";
 
 const doc = (id: string, name: string, status: CaseDocument["status"], uploadedAt: string): CaseDocument =>
@@ -79,4 +79,14 @@ it("searches the full case by document type or category and combines exact categ
   }
   expect(ids(applyDocumentView(documents, { filter: "attention", sort: "name", query: "", category: "Bank receipts" }, used))).toEqual([receipt.id]);
   expect(applyDocumentView(documents, { filter: "all", sort: "name", query: "", category: "Bank" }, used)).toHaveLength(0);
+});
+
+
+it("combines folder, file kind and note search across 295 originals before pagination", () => {
+  const earlier = Array.from({ length: 294 }, (_, i) => ({ ...docs[0], id: `receipt-${i}`, category: "Rent" }));
+  const last = { ...docs[2], id: "older-photo", name: "IMG_4431.HEIC", category: "Rent", note: "Receipt from landlord" };
+  expect(ids(applyDocumentView([...earlier, last], { filter: "all", sort: "name", query: "landlord", category: "Rent", kind: "Image" }, used))).toEqual([last.id]);
+  expect(documentKind("Voice memo 2026-12-04 10.22.webm")).toBe("Audio");
+  expect(documentKind("phone.mp4")).toBe("Video");
+  expect(documentKind("records.xlsx")).toBe("Document");
 });

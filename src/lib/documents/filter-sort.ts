@@ -2,6 +2,22 @@ import type { CaseDocument } from "@/lib/types";
 import { msg } from "@/lib/i18n/msg";
 
 export type FilterKey = "all" | "attention" | "used" | "unused";
+export const documentKinds = ["PDF", "Image", "Audio", "Video", "Document"] as const;
+export type DocumentKind = (typeof documentKinds)[number];
+export const documentKindLabels: Record<DocumentKind, string> = {
+  PDF: msg("PDF"), Image: msg("Image"), Audio: msg("Audio"), Video: msg("Video"), Document: msg("Document"),
+};
+
+export function documentKind(name: string): DocumentKind {
+  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  if (ext === "pdf") return "PDF";
+  if (["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp"].includes(ext)) return "Image";
+  if (ext === "webm" && /^voice memo /i.test(name)) return "Audio";
+  if (["mp3", "m4a", "wav", "aac", "ogg", "flac"].includes(ext)) return "Audio";
+  if (["mp4", "mov", "webm", "m4v", "avi"].includes(ext)) return "Video";
+  return "Document";
+}
+
 export type SortKey = "newest" | "oldest" | "name" | "cited";
 
 export const FILTERS: { key: FilterKey; label: string }[] = [
@@ -33,13 +49,13 @@ export function filterTests(usedCount: (d: CaseDocument) => number): Record<Filt
  * Ties keep the order the API gave them. */
 export function applyDocumentView(
   docs: CaseDocument[],
-  view: { filter: FilterKey; sort: SortKey; query: string; category?: string },
+  view: { filter: FilterKey; sort: SortKey; query: string; category?: string; kind?: DocumentKind | "" },
   usedCount: (d: CaseDocument) => number,
 ): CaseDocument[] {
   const test = filterTests(usedCount)[view.filter];
   const needle = view.query.trim().toLowerCase();
   return docs
-    .filter((d) => test(d) && (!view.category || d.category === view.category) && (!needle || [d.name, d.note, d.category, d.documentType].some((value) => value?.toLowerCase().includes(needle))))
+    .filter((d) => test(d) && (!view.kind || documentKind(d.name) === view.kind) && (!view.category || d.category === view.category) && (!needle || [d.name, d.note, d.category, d.documentType].some((value) => value?.toLowerCase().includes(needle))))
     .sort((a, b) => {
       if (view.sort === "name") return a.name.localeCompare(b.name);
       if (view.sort === "cited") return usedCount(b) - usedCount(a);

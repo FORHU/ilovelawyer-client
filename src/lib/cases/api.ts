@@ -163,6 +163,20 @@ export function deleteDocument(caseId: string, documentId: string) {
   return apiFetch<void>(`/api/client/cases/${caseId}/documents/${documentId}`, { method: "DELETE" });
 }
 
+export function listDocumentFolders(caseId: string) {
+  return apiFetch<{ folders: string[] }>(`/api/client/cases/${caseId}/documents/folders`);
+}
+
+export function createDocumentFolder(caseId: string, name: string) {
+  return post<{ name: string }>(`/api/client/cases/${caseId}/documents/folders`, { name });
+}
+
+export function moveDocuments(caseId: string, documentIds: string[], category: string | null) {
+  return apiFetch<{ category: string | null; count: number }>(`/api/client/cases/${caseId}/documents/category`, {
+    method: "PATCH", body: JSON.stringify({ documentIds, category }),
+  });
+}
+
 /** A same-origin /files/<token> link that opens the document, good for a few minutes. Ask for a
  * new one each time it's opened. */
 export function getDocumentUrl(caseId: string, documentId: string) {
@@ -183,7 +197,7 @@ export function contentTypeOf(file: File) {
  * S3, then the API records it on the case and starts reading it. */
 /** `missingEvidenceId` set only when this upload is the client's direct answer to a suggested
  * evidence gap (#159's "fill this gap" action) — an explicit link, never an AI guess. */
-export async function uploadDocument(caseId: string, file: File, missingEvidenceId?: string): Promise<CaseDocument> {
+export async function uploadDocument(caseId: string, file: File, missingEvidenceId?: string, category?: string): Promise<CaseDocument> {
   const contentType = contentTypeOf(file);
   const { uploadUrl, key } = await post<{ uploadUrl: string; key: string }>(`/api/client/cases/${caseId}/documents/presign`, {
     filename: file.name,
@@ -191,7 +205,7 @@ export async function uploadDocument(caseId: string, file: File, missingEvidence
     fileSize: file.size,
   });
   await putDocumentBytes(uploadUrl, file, contentType);
-  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size, missingEvidenceId });
+  return post<CaseDocument>(`/api/client/cases/${caseId}/documents`, { key, name: file.name, contentType, fileSize: file.size, missingEvidenceId, category });
 }
 
 export async function putDocumentBytes(uploadUrl: string, file: File, contentType: string) {

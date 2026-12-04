@@ -1,6 +1,8 @@
 "use client";
 
 import { Responsive } from "@/components/device/responsive";
+import { useSite } from "@/components/site/site-provider";
+import { KrCaseDocuments } from "./kr-documents/workspace";
 import type { Case } from "@/lib/types";
 import { DocumentsDesktop } from "./overview-docs.desktop";
 import { DocumentsMobile } from "./overview-docs.mobile";
@@ -19,5 +21,6 @@ export interface DocumentsProps {
 
 /** The case's files: one view per device, one hook (use-documents). */
 export function Documents(props: DocumentsProps) {
+  if (useSite().code === "KR") return <KrCaseDocuments key={props.c.id} {...props} />;
   return <Responsive desktop={<DocumentsDesktop {...props} />} mobile={<DocumentsMobile {...props} />} />;
 }

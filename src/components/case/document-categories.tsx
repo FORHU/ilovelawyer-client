@@ -1,12 +1,9 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/components/site/language-provider";
-import { apiFetch } from "@/lib/api/fetch";
-import { useSession } from "@/lib/auth/session";
-import { caseKeys } from "@/lib/cases/queries";
-import type { Case, CaseDocument } from "@/lib/types";
+import { useMoveDocuments } from "@/lib/cases/queries";
+import type { CaseDocument } from "@/lib/types";
 
 export function useCategorySelection(caseId: string, documents: CaseDocument[]) {
   const [active, setActive] = useState(false);
@@ -59,24 +56,14 @@ export function DocumentCategories({ caseId, documents, matches, selection, cate
   const listId = useId();
   const [value, setValue] = useState("");
   const [feedback, setFeedback] = useState("");
-  const userId = useSession((state) => state.user?.id);
-  const cache = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (input: { documentIds: string[]; category: string }) => apiFetch<{ category: string; count: number }>(
-      `/api/client/cases/${caseId}/documents/category`, { method: "PATCH", body: JSON.stringify(input) },
-    ),
-    onSuccess: (result, input) => {
-      const changed = new Set(input.documentIds);
-      const detail = caseKeys.detail(userId, caseId);
-      cache.setQueryData<Case>(detail, (previous) => previous && ({ ...previous, documents: previous.documents.map((doc) =>
-        changed.has(doc.id) ? { ...doc, category: result.category } : doc) }));
-      void cache.invalidateQueries({ queryKey: detail });
-      void cache.invalidateQueries({ queryKey: caseKeys.list(userId) });
+  const mutation = useMoveDocuments(caseId);
+  function apply() {
+    mutation.mutate({ documentIds: [...selection.selected], category: value.trim() }, { onSuccess: (result) => {
       setFeedback(t("Updated category for {n} documents", { n: result.count }));
       setValue("");
       selection.close();
-    },
-  });
+    } });
+  }
   const categories = [...new Set(documents.map((doc) => doc.category).filter((label): label is string => !!label))].sort((a, b) => a.localeCompare(b));
   const allChecked = matches.length > 0 && matches.every((doc) => selection.selected.has(doc.id));
   return (
@@ -103,7 +90,7 @@ export function DocumentCategories({ caseId, documents, matches, selection, cate
         </label>
         <datalist id={listId}>{categories.map((name) => <option key={name} value={name} />)}</datalist>
         <button type="button" className="min-h-11 rounded-full bg-ink px-4 text-white disabled:opacity-50"
-          disabled={!value.trim() || !selection.selected.size} onClick={() => mutation.mutate({ documentIds: [...selection.selected], category: value.trim() })}>{t("Apply category")}</button>
+          disabled={!value.trim() || !selection.selected.size} onClick={apply}>{t("Apply category")}</button>
         <button type="button" className="min-h-11 px-2" onClick={() => { selection.close(); setValue(""); }}>{t("Cancel")}</button>
       </fieldset>}
       {selection.active && mutation.isError && <p role="alert">{t("Could not update the selected documents. Refresh and try again.")}</p>}
