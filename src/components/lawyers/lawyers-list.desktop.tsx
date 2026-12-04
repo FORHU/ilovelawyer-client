@@ -206,11 +206,12 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                     </Button>
                   </div>
                 ) : (
-                  // One column, two from xl. A short or odd last row is centred in the column instead of
-                  // stranded at its left. min-w-0 lets a card shrink to the screen on a phone.
-                  <div className={cn("flex flex-wrap justify-center gap-4 transition-opacity", isPlaceholderData && "opacity-60")}>
+                  // One column, two from xl, the same grid as the loading cards. An odd last card sits under
+                  // the first column, left-aligned like every other row (#1084). min-w-0 lets a card shrink
+                  // to the screen on a phone.
+                  <div className={cn("grid grid-cols-1 gap-4 transition-opacity xl:grid-cols-2", isPlaceholderData && "opacity-60")}>
                     {shown.map((l) => (
-                      <div key={l.id} className="flex w-full min-w-0 xl:w-[calc(50%-0.5rem)]">
+                      <div key={l.id} className="flex min-w-0">
                         <LawyerCard lawyer={l} />
                       </div>
                     ))}
