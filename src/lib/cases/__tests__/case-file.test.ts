@@ -19,6 +19,21 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("does not count the client, a witness, or an unclassified participant as an opponent", () => {
+    const person = { id: "p", name: "Priya", text: "", role: "tenant", sources: [] };
+    expect(caseFileOf(null, fields({ parties: [person, { ...person, name: "Sam", kind: "witness" }, { ...person, kind: "client" }] }))).toEqual([]);
+  });
+  it("keeps Priya's correction in the thread while showing the corrected opponent and open location", () => {
+    const questions = {
+      history: [{ id: "place", question: "Where?", why: "", answer: "I am Priya. I am not the other side.", value: null, skipped: false }],
+      current: current("place"),
+      correctedDetails: { otherSide: "Mr Whitfield" },
+    };
+    expect(caseFileOf(questions, fields()).map((r) => [r.detail, r.value, r.state])).toEqual([
+      ["otherSide", "Mr Whitfield", "filled"], ["place", null, "asking"],
+    ]);
+  });
+
   it("shows an answer as soon as it's given, in the client's words", () => {
     const rows = caseFileOf(
       { history: [{ id: "otherSide", question: "Who?", why: "", answer: "ABC Corporation", skipped: false }], current: current("reasonGiven") },
@@ -60,7 +75,7 @@ describe("caseFileOf", () => {
   it("fills what the story already told, and marks a skipped detail", () => {
     const rows = caseFileOf(
       { history: [{ id: "witnesses", question: "Anyone saw?", why: "", answer: null, skipped: true }], current: null },
-      fields({ parties: [{ id: "p", text: "", sources: [], name: "Acme Logistics", role: "the employer" }], venue: "Seoul" }),
+      fields({ parties: [{ id: "p", text: "", sources: [], name: "Acme Logistics", role: "the employer", kind: "opponent" }], venue: "Seoul" }),
     );
     expect(rows.map((r) => [r.detail, r.value, r.state])).toEqual([
       ["otherSide", "Acme Logistics", "filled"],

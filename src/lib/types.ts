@@ -207,6 +207,7 @@ export interface IntakeEvent extends IntakeItem {
 }
 
 export interface IntakePerson extends IntakeItem {
+  kind?: "client" | "opponent" | "witness" | "other" | "unknown";
   name: string;
   /** How they're involved, e.g. "the employer", "a witness". */
   role: string;
@@ -243,6 +244,8 @@ export interface IntakeCompleteness {
  * "employee and employer" / "job title and salary") — see ilovelawyer-api's
  * client-intake-extract.ts (deriveFormFields), which this mirrors. */
 export interface IntakeFormFields {
+  opponents?: IntakePerson[];
+  incidentTown?: IntakeItem;
   parties: IntakePerson[];
   witnesses: IntakePerson[];
   /** The case's own area names, e.g. "Employment" — set at case creation. */

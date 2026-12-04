@@ -50,12 +50,21 @@ describe("threadOf", () => {
       { kind: "answer", key: "a-place", text: "Scotland", skipped: false },
       { kind: "question", key: "q-place.followUp", text: "Which town or city?", why: "" },
       { kind: "answer", key: "a-place.followUp", text: null, skipped: true },
-      { kind: "question", key: "q-terms", text: "What was your pay?", why: "It sets what you're owed." },
+      { kind: "question", key: "current-terms", text: "What was your pay?", why: "It sets what you're owed." },
     ]);
   });
 
   it("has no question at the end once done", () => {
     expect(threadOf(state({ status: "DONE", current: null }))).toEqual([]);
+  });
+
+  it("shows the clarification, then the client's reply and acknowledgement, before returning to the unanswered question", () => {
+    const current = { id: "place", detail: "place" as const, question: "Where?", why: "", chips: [], followUp: false };
+    const first = { id: "place", question: "Where?", why: "", answer: "The amount is wrong", value: null, skipped: false, clarification: true, reply: "Which amount?", messageId: "1" };
+    const second = { ...first, clarification: false, answer: "He kept £1,020", reply: "I've updated the deduction.", messageId: "2" };
+    const turns = threadOf({ current, history: [first, second] });
+    expect(turns.map((t) => t.text)).toEqual(["Where?", "The amount is wrong", "Which amount?", "He kept £1,020", "I've updated the deduction.", "Where?"]);
+    expect(new Set(turns.map((t) => t.key)).size).toBe(turns.length);
   });
 });
 

@@ -134,7 +134,8 @@ function MyBubble({ text, skipped, live }: { text: string | null; skipped: boole
 }
 
 function Turn({ turn }: { turn: ThreadTurn }) {
-  return turn.kind === "question" ? <AiBubble text={turn.text} why={turn.why} /> : <MyBubble text={turn.text} skipped={turn.skipped} />;
+  if (turn.kind === "answer") return <MyBubble text={turn.text} skipped={turn.skipped} />;
+  return <AiBubble text={turn.text} why={turn.kind === "question" ? turn.why : undefined} />;
 }
 
 /** The conversation: what's been asked and answered, the question now, the answer being saved, and

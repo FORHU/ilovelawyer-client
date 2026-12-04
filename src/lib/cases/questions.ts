@@ -28,7 +28,8 @@ export interface QuestionsState {
   answered: number;
   skipped: number;
   current: QuestionView | null;
-  history: { id: string; question: string; why: string; answer: string | null; skipped: boolean }[];
+  history: { id: string; question: string; why: string; answer: string | null; skipped: boolean; value?: string | null; reply?: string; messageId?: string; clarification?: boolean }[];
+  correctedDetails?: Partial<Record<QuestionDetail, string>>;
 }
 
 export type AnswerVia = "tap" | "typed" | "voice";
@@ -72,6 +73,7 @@ export function remainingOf(state: QuestionsState | null | undefined): number {
 
 export type ThreadTurn =
   | { kind: "question"; key: string; text: string; why: string }
+  | { kind: "reply"; key: string; text: string }
   | { kind: "answer"; key: string; text: string | null; skipped: boolean };
 
 /** The conversation so far, oldest first: each question and what the client said to it, then the
@@ -79,11 +81,15 @@ export type ThreadTurn =
  * client's language. */
 export function threadOf(state: Pick<QuestionsState, "history" | "current">): ThreadTurn[] {
   const turns: ThreadTurn[] = [];
+  let clarification: string | undefined;
   for (const h of state.history) {
-    turns.push({ kind: "question", key: `q-${h.id}`, text: h.question, why: h.why });
-    turns.push({ kind: "answer", key: `a-${h.id}`, text: h.answer, skipped: h.skipped });
+    const key = h.messageId ?? h.id;
+    if (clarification !== h.id) turns.push({ kind: "question", key: `q-${key}`, text: h.question, why: h.why });
+    turns.push({ kind: "answer", key: `a-${key}`, text: h.answer, skipped: h.skipped });
+    if (h.reply) turns.push({ kind: "reply", key: `reply-${key}`, text: h.reply });
+    clarification = h.clarification ? h.id : undefined;
   }
-  if (state.current) turns.push({ kind: "question", key: `q-${state.current.id}`, text: state.current.question, why: state.current.why });
+  if (state.current && state.current.id !== clarification) turns.push({ kind: "question", key: `current-${state.current.id}`, text: state.current.question, why: state.current.why });
   return turns;
 }
 
@@ -175,7 +181,7 @@ function useQuestionMutation<V>(caseId: string, call: (input: V) => Promise<Ques
       queryClient.setQueryData(questionsKey(userId, caseId), state);
       queryClient.setQueryData(questionsStatusKey(userId, caseId), state);
       void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      if (state.status === "DONE") {
+      if (state.status === "DONE" || state.history.at(-1)?.reply) {
         void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
         void queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) });
         void queryClient.invalidateQueries({ queryKey: caseKeys.lawyerReadiness(userId, caseId) });
