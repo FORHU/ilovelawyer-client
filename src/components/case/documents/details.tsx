@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { EvidenceNoteReview } from "@/components/evidence/evidence-note-review";
 import { useDeleteDocumentMutation, useMoveDocuments, useRetryDocumentMutation } from "@/lib/cases/queries";
@@ -32,6 +33,7 @@ export function DocumentDetails({
   folders: string[];
   gap: MissingEvidenceItem | null;
 }) {
+  const site = useSite();
   const t = useT(),
     status = useDocumentStatus(doc);
   const retry = useRetryDocumentMutation(caseId),
@@ -105,7 +107,7 @@ export function DocumentDetails({
       )}
       {retry.error && <p role="alert">{retry.error.message}</p>}
       {doc.note && <p className="whitespace-pre-wrap break-words text-sm">{doc.note}</p>}
-      <EvidenceNoteReview caseId={caseId} document={doc} />
+      {site.code === "KR" && <EvidenceNoteReview caseId={caseId} document={doc} />}
       {gap && (
         <p className="text-sm">
           {t("Resolved evidence gap")}: {gap.label}

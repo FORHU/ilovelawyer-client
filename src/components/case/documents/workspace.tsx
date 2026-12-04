@@ -34,7 +34,7 @@ import { DocumentDiscovery, DocumentsHead, LibraryRow, ListHeading } from "./lib
 
 const control = "min-h-11 max-w-full rounded-lg border border-line-input bg-surface px-2 text-sm";
 
-export function KrCaseDocuments({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
+export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const t = useT();
   const v = useDocuments(c, focusDocumentId, onFocused, true);
   const selection = useCategorySelection(c.id, c.documents);
