@@ -5,7 +5,7 @@ import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { citationsByDocument } from "@/lib/cases/citations";
 import { useIntakeQuery, useUploadDocumentsMutation, useUploadForGapMutation, useUploadingFiles } from "@/lib/cases/queries";
-import { applyDocumentView, filterTests, type FilterKey, type SortKey } from "@/lib/documents/filter-sort";
+import { applyDocumentView, filterTests, type DocumentKind, type FilterKey, type SortKey } from "@/lib/documents/filter-sort";
 import { DOCUMENT_BATCH_SIZE, documentWindowLimit } from "@/lib/documents/document-window";
 import { nextSuggestedGap, useMissingEvidenceQuery } from "@/lib/documents/evidence-gaps";
 import { useFailedUploads, useFailedUploadsOf } from "@/lib/failed-uploads";
@@ -15,7 +15,7 @@ import { useOpenDocument } from "./document-row";
 
 /** Everything the Documents tab reads and does, shared by its desktop and mobile views. The views
  * only decide how it is laid out. */
-export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused?: () => void) {
+export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused?: () => void, uploadToFolder = false) {
   const upload = useUploadDocumentsMutation(c.id);
   const uploadForGapMutation = useUploadForGapMutation(c.id);
   const ensureAgreed = useSensitiveInfoGate();
@@ -33,6 +33,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   /** The row asking whether to remove its document, if any. */
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [kind, setKind] = useState<DocumentKind | "">("");
   const [sort, setSort] = useState<SortKey>("newest");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -45,6 +46,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
     setPickedId(focusDocumentId);
     setFilter("all");
     setCategoryFilter("");
+    setKind("");
     setQuery("");
   }
 
@@ -55,7 +57,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
     // Asked once, before the first file would reach the AI (#173). Without agreeing it still uploads,
     // and waits, unread, until they do.
     await ensureAgreed();
-    upload.mutate(accepted, { onSuccess: (r) => setFailed((prev) => [...prev, ...r.failed.map((f) => f.reason)]) });
+    upload.mutate(uploadToFolder && categoryFilter ? { files: accepted, category: categoryFilter } : accepted, { onSuccess: (r) => setFailed((prev) => [...prev, ...r.failed.map((f) => f.reason)]) });
   };
 
   const { dragging, dragProps } = useFileDrop(add);
@@ -77,9 +79,9 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const usedCount = (d: CaseDocument) => citations.get(d.id)?.length ?? 0;
   const tests = filterTests(usedCount);
   const needle = query.trim().toLowerCase();
-  const matches = useMemo(() => applyDocumentView(c.documents, { filter, sort, query, category: categoryFilter },
-    (document) => citations.get(document.id)?.length ?? 0), [c.documents, filter, sort, query, categoryFilter, citations]);
-  const viewKey = JSON.stringify([c.id, filter, sort, needle, categoryFilter]);
+  const matches = useMemo(() => applyDocumentView(c.documents, { filter, sort, query, category: categoryFilter, kind },
+    (document) => citations.get(document.id)?.length ?? 0), [c.documents, filter, sort, query, categoryFilter, kind, citations]);
+  const viewKey = JSON.stringify([c.id, filter, sort, needle, categoryFilter, kind]);
   const [window, setWindow] = useState({ viewKey, limit: DOCUMENT_BATCH_SIZE });
   const limit = documentWindowLimit(window, viewKey, matches, focusDocumentId);
   if (window.viewKey !== viewKey || window.limit !== limit) setWindow({ viewKey, limit });
@@ -102,7 +104,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   useEffect(() => {
     if (!focusDocumentId || !focusInView) return;
     const row = rows.current[focusDocumentId];
-    row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    if (!document.querySelector('[role="dialog"]')) row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
     row?.scrollIntoView({ behavior: "smooth", block: "center" });
     const timer = setTimeout(() => onFocused?.(), 1600);
     return () => clearTimeout(timer);
@@ -123,8 +125,8 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   };
 
   return {
-    upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, sort, setSort,
-    query, setQuery, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
+    upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, kind, setKind, sort, setSort,
+    query, setQuery, pickedId, setPickedId, dragging, dragProps, add, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
     missingEvidence, nextGap, uploadForGap,
     registerRow: (id: string) => (el: HTMLDivElement | null) => {
       rows.current[id] = el;

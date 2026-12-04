@@ -1,9 +1,7 @@
 "use client";
 
-import { Responsive } from "@/components/device/responsive";
+import { CaseDocumentsWorkspace } from "./documents/workspace";
 import type { Case } from "@/lib/types";
-import { DocumentsDesktop } from "./overview-docs.desktop";
-import { DocumentsMobile } from "./overview-docs.mobile";
 
 // Overview moved to components/case/overview/overview.tsx (#45). This file keeps the Documents
 // tab, which Overview's document links switch to (via focusDocumentId below).
@@ -17,7 +15,6 @@ export interface DocumentsProps {
   onOpenOverview: () => void;
 }
 
-/** The case's files: one view per device, one hook (use-documents). */
 export function Documents(props: DocumentsProps) {
-  return <Responsive desktop={<DocumentsDesktop {...props} />} mobile={<DocumentsMobile {...props} />} />;
+  return <CaseDocumentsWorkspace key={props.c.id} {...props} />;
 }

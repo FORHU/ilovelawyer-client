@@ -1,0 +1,354 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Mail, Search, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropOverlay } from "@/components/ui/drop-overlay";
+import { FilePicker } from "@/components/ui/file-picker";
+import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
+import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
+import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
+import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
+import { useT } from "@/components/site/language-provider";
+import { Modal } from "@/components/ui/modal";
+import { useDocumentFolders } from "@/lib/cases/queries";
+import { describeLimits } from "@/lib/cases/limits";
+import {
+  documentKinds,
+  documentKindLabels,
+  FILTERS,
+  SORTS,
+  type DocumentKind,
+  type SortKey,
+  type FilterKey,
+} from "@/lib/documents/filter-sort";
+import { gapForDocument } from "@/lib/documents/evidence-gaps";
+import { CategorySelectionRow, DocumentCategories, useCategorySelection } from "../document-categories";
+import { DocumentListMore } from "../document-list-more";
+import { UploadingRow } from "../document-row";
+import { EvidenceSuggestionBanner } from "../evidence-suggestion-banner";
+import type { DocumentsProps } from "../overview-docs";
+import { useDocuments } from "../use-documents";
+import { DocumentDetails } from "./details";
+import { DocumentDiscovery, DocumentsHead, LibraryRow, ListHeading } from "./library";
+
+const control = "min-h-11 max-w-full rounded-lg border border-line-input bg-surface px-2 text-sm";
+
+export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
+  const t = useT();
+  const v = useDocuments(c, focusDocumentId, onFocused, true);
+  const selection = useCategorySelection(c.id, c.documents);
+  const { list: folderList, create: createFolder } = useDocumentFolders(c.id);
+  const [folderName, setFolderName] = useState<string | null>(null);
+  const [recentIds, setRecent] = useState<string[]>([]);
+  const [gmail, setGmail] = useState(false);
+  const scrollRoot = useRef<HTMLDivElement>(null),
+    search = useRef<HTMLInputElement>(null),
+    list = useRef<HTMLElement>(null);
+  const selected = c.documents.find((d) => d.id === v.pickedId);
+  const folders = useMemo(() => {
+    const result = new Map<string, number>((folderList.data?.folders ?? []).map((name) => [name, 0]));
+    for (const d of c.documents) if (d.category) result.set(d.category, (result.get(d.category) ?? 0) + 1);
+    return result;
+  }, [c.documents, folderList.data]);
+  const recent = useMemo(() => {
+    const docs = [...c.documents].sort((a, b) => Date.parse(b.uploadedAt) - Date.parse(a.uploadedAt));
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    return [...new Set([...recentIds, ...byId.keys()])]
+      .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
+      .slice(0, 3);
+  }, [c.documents, recentIds]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest("input,select,textarea"))
+      )
+        return;
+      event.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+  const open = (id: string) => {
+    v.setPickedId(id);
+    setRecent((previous) => [id, ...previous.filter((item) => item !== id)].slice(0, 3));
+  };
+  const organize = () => {
+    selection.start();
+    requestAnimationFrame(() => list.current?.scrollIntoView({ block: "start" }));
+  };
+  const discovery = !v.needle && !v.categoryFilter && !v.kind && v.filter === "all" && !selection.active;
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col" {...v.dragProps}>
+      {v.opener.modal}
+      {selected && !v.opener.modal && (
+        <DocumentDetails
+          key={selected.id}
+          caseId={c.id}
+          doc={selected}
+          close={() => v.setPickedId(null)}
+          preview={() => v.opener.open(selected.id)}
+          previewing={v.opener.openingId === selected.id}
+          originalError={v.opener.errorFor(selected.id)}
+          citeLabels={(v.citations.get(selected.id) ?? []).map((cite) => cite.label)}
+          overview={onOpenOverview}
+          gap={gapForDocument(selected, v.missingEvidence?.gaps)}
+          folders={[...folders.keys()]}
+        />
+      )}
+      {folderName !== null && (
+        <Modal
+          open
+          title={t("New folder")}
+          locked={createFolder.isPending}
+          onClose={() => setFolderName(null)}
+        >
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (folderName.trim() && !createFolder.isPending)
+                createFolder.mutate(folderName.trim(), {
+                  onSuccess: ({ name }) => {
+                    setFolderName(null);
+                    v.setCategoryFilter(name);
+                  },
+                });
+            }}
+          >
+            <label className="flex flex-col gap-1">
+              {t("Folder name")}
+              <input
+                className={control}
+                required
+                maxLength={200}
+                value={folderName}
+                onChange={(event) => setFolderName(event.target.value)}
+              />
+            </label>
+            {createFolder.isError && (
+              <p role="alert">{t("Could not create the folder. Check the name and try again.")}</p>
+            )}
+            <Button type="submit" disabled={!folderName.trim() || createFolder.isPending}>
+              {t("Create folder")}
+            </Button>
+          </form>
+        </Modal>
+      )}
+      <GmailImportModal caseId={c.id} open={gmail} onClose={() => setGmail(false)} />
+      {v.dragging && <DropOverlay label={t("Drop to upload")} />}
+      <div ref={scrollRoot} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-5 sm:px-8 sm:py-8">
+          <header>
+            <p className="truncate text-sm text-ink-2">{c.title}</p>
+            <h2 className="font-display text-3xl tracking-tight">{t("Documents")}</h2>
+          </header>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-40 flex-1">
+              <Search size={17} aria-hidden className="absolute top-3.5 left-3 text-ink-2" />
+              <input
+                ref={search}
+                type="search"
+                aria-label={t("Search documents")}
+                placeholder={t("Search name, note or category")}
+                value={v.query}
+                onChange={(event) => v.setQuery(event.target.value)}
+                className="h-11 w-full rounded-lg border border-line-input bg-surface pl-10 pr-3 sm:pr-10"
+              />
+              <kbd
+                aria-hidden
+                className="pointer-events-none absolute right-3 top-3 hidden rounded border border-line px-1.5 text-xs text-ink-2 sm:block"
+              >
+                /
+              </kbd>
+            </label>
+            <FilePicker onPick={v.add}>
+              {(choose) => (
+                <Button variant="dark" onClick={choose} disabled={v.upload.isPending}>
+                  <Upload size={16} aria-hidden />
+                  {v.categoryFilter
+                    ? t("Upload to {folder}", { folder: v.categoryFilter })
+                    : t("Upload files")}
+                </Button>
+              )}
+            </FilePicker>
+          </div>
+          <ResidentNumberWarning />
+          {!!v.leftOver.length && (
+            <div role="alert" className="rounded-lg bg-error-bg p-3">
+              <p>
+                {t("{n} files didn't upload when your case was created: {names}.", {
+                  n: v.leftOver.length,
+                  names: v.leftOver.map((f) => f.name).join(", "),
+                })}
+              </p>
+              <Button onClick={v.retry} disabled={v.upload.isPending}>
+                {t("Try again")}
+              </Button>
+            </div>
+          )}
+          {!!v.failed.length && (
+            <p role="alert" className="text-sm text-error">
+              {v.failed.join(" ")}
+            </p>
+          )}
+          {folderList.isError && (
+            <p role="alert">
+              {t("Could not load folders.")}{" "}
+              <button type="button" className="underline" onClick={() => void folderList.refetch()}>
+                {t("Try again")}
+              </button>
+            </p>
+          )}
+          {discovery && (
+            <DocumentDiscovery
+              recent={recent}
+              folders={folders}
+              open={open}
+              organize={() => {
+                createFolder.reset();
+                setFolderName("");
+              }}
+              browse={v.setCategoryFilter}
+            />
+          )}
+          <section ref={list} className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <ListHeading
+                name={
+                  v.categoryFilter ||
+                  (v.needle || v.kind || v.filter !== "all" ? t("Search results") : t("All documents"))
+                }
+                total={v.matchCount}
+                back={v.categoryFilter ? () => v.setCategoryFilter("") : undefined}
+              />
+              <div className="flex flex-wrap gap-2">
+                <select
+                  aria-label={t("Filter file type")}
+                  value={v.kind}
+                  onChange={(e) => v.setKind(e.target.value as DocumentKind | "")}
+                  className={control}
+                >
+                  <option value="">{t("All file types")}</option>
+                  {documentKinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t(documentKindLabels[kind])}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t("Sort documents")}
+                  value={v.sort}
+                  onChange={(e) => v.setSort(e.target.value as SortKey)}
+                  className={control}
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {t(s.label)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {selection.active && (
+              <DocumentCategories
+                caseId={c.id}
+                documents={c.documents}
+                matches={v.matches}
+                selection={selection}
+                categoryFilter={v.categoryFilter}
+                onFilter={v.setCategoryFilter}
+              />
+            )}
+            <div className="overflow-hidden rounded-xl border border-line bg-surface">
+              <DocumentsHead />
+              {v.visible.map((doc) => (
+                <div key={doc.id} ref={v.registerRow(doc.id)}>
+                  <CategorySelectionRow selection={selection} doc={doc}>
+                    <LibraryRow
+                      doc={doc}
+                      open={() => open(doc.id)}
+                      highlighted={focusDocumentId === doc.id}
+                    />
+                  </CategorySelectionRow>
+                </div>
+              ))}
+              {v.uploading.map((file, i) => (
+                <UploadingRow key={`${file.name}-${i}`} file={file} />
+              ))}
+              {!v.visible.length && !v.uploading.length && (
+                <p className="p-5 text-sm text-ink-2">
+                  {v.categoryFilter && !v.needle && !v.kind && v.filter === "all"
+                    ? t("This folder is empty. Upload files here or move files into it.")
+                    : c.documents.length
+                      ? t("No documents match.")
+                      : t(
+                          "No documents yet. Add contracts, messages or notices to keep them with your case.",
+                        )}
+                </p>
+              )}
+              <DocumentListMore
+                shown={v.visible.length}
+                total={v.matchCount}
+                onMore={v.loadMore}
+                scrollRoot={scrollRoot}
+              />
+            </div>
+          </section>
+          <details className="rounded-lg border border-line p-3" open={v.needle ? true : undefined}>
+            <summary className="cursor-pointer font-semibold">{t("Evidence tools")}</summary>
+            <div className="mt-3 flex flex-col items-start gap-3">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={control} onClick={organize}>
+                  {t("Categorize documents")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGmail(true)}
+                  className={`${control} flex items-center gap-2`}
+                >
+                  <Mail size={16} />
+                  {t("From Gmail")}
+                </button>
+                <select
+                  aria-label={t("Filter documents")}
+                  value={v.filter}
+                  onChange={(e) => v.setFilter(e.target.value as FilterKey)}
+                  className={control}
+                >
+                  {FILTERS.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {t(f.label)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs text-ink-2">{describeLimits(v.limits)}</p>
+              <HeldEvidencePanel caseId={c.id} documents={c.documents} query={v.query} />
+              <DocumentSuggestions
+                caseId={c.id}
+                fallback={
+                  <EvidenceSuggestionBanner
+                    gap={v.nextGap}
+                    message={v.missingEvidence?.suggestion?.message ?? null}
+                    onUpload={v.uploadForGap}
+                  />
+                }
+              />
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  );
+}

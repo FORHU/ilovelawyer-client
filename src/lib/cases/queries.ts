@@ -13,6 +13,9 @@ import {
   getDocumentUrl,
   getIntake,
   listCases,
+  listDocumentFolders,
+  createDocumentFolder,
+  moveDocuments,
   listMessages,
   refreshIntake,
   retryDocument,
@@ -40,6 +43,7 @@ export const caseKeys = {
   all: (userId: string | undefined) => ["cases", userId ?? "signed-out"] as const,
   list: (userId: string | undefined) => [...caseKeys.all(userId), "list"] as const,
   archived: (userId: string | undefined) => [...caseKeys.all(userId), "archived"] as const,
+  documentFolders: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "folders", id] as const,
   detail: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "detail", id] as const,
   messages: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "messages", id] as const,
   intake: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "intake", id] as const,
@@ -49,6 +53,38 @@ export const caseKeys = {
 
 function useUserId() {
   return useSession((s) => s.user?.id);
+}
+
+export function useDocumentFolders(caseId: string) {
+  const userId = useUserId();
+  const cache = useQueryClient();
+  const key = caseKeys.documentFolders(userId, caseId);
+  const list = useQuery({ queryKey: key, queryFn: () => listDocumentFolders(caseId), enabled: !!userId });
+  const create = useMutation({
+    mutationFn: (name: string) => createDocumentFolder(caseId, name),
+    onSuccess: ({ name }) => {
+      cache.setQueryData<{ folders: string[] }>(key, (previous) => ({ folders: [...new Set([...(previous?.folders ?? []), name])] }));
+      void cache.invalidateQueries({ queryKey: key });
+    },
+  });
+  return { list, create };
+}
+
+export function useMoveDocuments(caseId: string) {
+  const userId = useUserId();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { documentIds: string[]; category: string | null }) => moveDocuments(caseId, input.documentIds, input.category),
+    onSuccess: (result, input) => {
+      const changed = new Set(input.documentIds);
+      const detail = caseKeys.detail(userId, caseId);
+      cache.setQueryData<Case>(detail, (previous) => previous && ({ ...previous, documents: previous.documents.map((doc) =>
+        changed.has(doc.id) ? { ...doc, category: result.category } : doc) }));
+      void cache.invalidateQueries({ queryKey: detail });
+      void cache.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
+      void cache.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    },
+  });
 }
 
 export function useCasesQuery() {
@@ -218,12 +254,18 @@ export function uploadDocumentsKey(userId: string | undefined, caseId: string) {
   return [...caseKeys.all(userId), "upload-documents", caseId] as const;
 }
 
+type DocumentUpload = File[] | { files: File[]; category: string };
+
+function uploadFiles(input: DocumentUpload) {
+  return Array.isArray(input) ? input : input.files;
+}
+
 /** The files of every upload to the case still going, from here or from the chat. */
 export function useUploadingFiles(caseId: string): File[] {
   const userId = useUserId();
   return useMutationState({
     filters: { mutationKey: uploadDocumentsKey(userId, caseId), status: "pending" },
-    select: (m) => (m.state.variables as File[] | undefined) ?? [],
+    select: (m) => uploadFiles((m.state.variables as DocumentUpload | undefined) ?? []),
   }).flat();
 }
 
@@ -234,12 +276,14 @@ export function useUploadDocumentsMutation(caseId: string) {
   const userId = useUserId();
   return useMutation({
     mutationKey: uploadDocumentsKey(userId, caseId),
-    mutationFn: async (files: File[]) => {
+    mutationFn: async (input: DocumentUpload) => {
+      const files = uploadFiles(input);
+      const category = Array.isArray(input) ? undefined : input.category;
       const added: CaseDocument[] = [];
       const failed: { name: string; reason: string }[] = [];
       for (const file of files) {
         try {
-          added.push(await uploadDocument(caseId, file));
+          added.push(await uploadDocument(caseId, file, undefined, category));
         } catch (err) {
           failed.push({ name: file.name, reason: err instanceof Error ? err.message : "Upload failed" });
         }
@@ -249,6 +293,7 @@ export function useUploadDocumentsMutation(caseId: string) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+      void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
       // A newly added document can be what the intake's automatic refresh was waiting on, or
       // what makes a generated one STALE — either way the tab's own poll (useIntakeQuery) picks
       // the rest up once the document finishes reading, this just avoids the wait for that poll.
