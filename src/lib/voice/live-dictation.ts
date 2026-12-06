@@ -76,7 +76,10 @@ export const LONG_ENOUGH = msg("That's as long as one recording can be, so we st
 /** What a refused start tells the person. The API's own message says why (consent off, AI not open
  * on this site, too many tries), so it is shown as it is; only a missing one falls back. */
 export function refusalMessage(ack: unknown): string {
-  const message = (ack as { message?: unknown } | null)?.message;
+  const refusal = ack as { message?: unknown; code?: unknown } | null;
+  if (refusal?.code === "DICTATION_LANGUAGE_UNAVAILABLE") return msg("On-device speech recognition is unavailable for this language. You can type instead.");
+  if (refusal?.code === "DICTATION_PROVIDER_UNAVAILABLE") return msg("The speech service is unavailable. You can type instead.");
+  const message = refusal?.message;
   return typeof message === "string" && message.trim() ? message : FAILED;
 }
 

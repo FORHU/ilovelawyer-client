@@ -319,7 +319,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
       if (run.handingOff && (!run.stopped || run.held.length > 0)) void nextStream(run, payload?.text);
       else finish(run, { text: payload?.text });
     };
-    const onError = (payload: { message?: string }) => finish(run, { error: payload?.message || FAILED });
+    const onError = (payload: { message?: string; code?: string }) => finish(run, { error: refusalMessage(payload) });
     const onDisconnect = () => finish(run, { error: CONNECTION_LOST });
     socket.on("dictation:partial", onPartial);
     socket.on("dictation:final", onFinal);
