@@ -5,5 +5,11 @@
   "We couldn't turn that into text. You can type instead.": "말씀을 글로 옮기지 못했어요. 대신 글로 써 주세요.",
   "Voice input needs a connection. Try again in a moment, or type instead.": "음성 입력은 인터넷 연결이 필요해요. 잠시 후 다시 해 보시거나 글로 써 주세요.",
   "The connection dropped, so we stopped listening. What we heard is in the box.": "연결이 끊겨 듣기를 멈췄어요. 들은 내용은 입력란에 있어요.",
-  "That's as long as one recording can be, so we stopped listening. What we heard is in the box. You can type the rest, or keep talking.": "한 번에 녹음할 수 있는 최대 길이라 듣기를 멈췄어요. 들은 내용은 입력란에 있어요. 나머지는 글로 쓰시거나 이어서 말씀해 주세요."
+  "That's as long as one recording can be, so we stopped listening. What we heard is in the box. You can type the rest, or keep talking.": "한 번에 녹음할 수 있는 최대 길이라 듣기를 멈췄어요. 들은 내용은 입력란에 있어요. 나머지는 글로 쓰시거나 이어서 말씀해 주세요.",
+  "No microphone was found. Connect one and try again, or type instead.": "마이크를 찾을 수 없습니다. 마이크를 연결한 후 다시 시도하거나 직접 입력해 주세요.",
+  "The microphone could not be opened. Check your input device and try again.": "마이크를 열 수 없습니다. 입력 장치를 확인하고 다시 시도해 주세요.",
+  "The speech service did not respond. Try again, or type instead.": "음성 인식 서비스가 응답하지 않습니다. 다시 시도하거나 직접 입력해 주세요.",
+  "The speech service is unavailable. You can type instead.": "음성 인식 서비스를 사용할 수 없습니다. 직접 입력해 주세요.",
+  "On-device speech recognition is unavailable for this language. You can type instead.": "이 기기에서는 선택한 언어의 음성을 인식할 수 없습니다. 직접 입력해 주세요.",
+  "The local speech recognizer could not run. Try again, or type instead.": "기기에서 음성 인식을 시작하지 못했습니다. 다시 시도하거나 직접 입력해 주세요."
 }

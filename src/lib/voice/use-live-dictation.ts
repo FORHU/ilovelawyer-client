@@ -9,6 +9,9 @@ import {
   FAILED,
   LONG_ENOUGH,
   MIC_OFF,
+  NO_MIC,
+  MIC_BUSY,
+  START_TIMEOUT,
   NOTHING_HEARD,
   OFFLINE,
   UNSUPPORTED,
@@ -197,7 +200,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     try {
       ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: currentLang() });
     } catch {
-      return finish(run, { error: FAILED });
+      return finish(run, { error: START_TIMEOUT });
     }
     if (run.done) {
       if (ack?.ok) socket.emit("dictation:cancel");
@@ -271,10 +274,11 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
       run.stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-    } catch {
+    } catch (error) {
       if (run.done) return;
       abandon(run);
-      ui.setError(MIC_OFF);
+      const name = error instanceof Error ? error.name : "";
+      ui.setError(name === "NotFoundError" ? NO_MIC : name === "NotAllowedError" || name === "SecurityError" ? MIC_OFF : MIC_BUSY);
       return;
     }
     if (run.done) return release(run);
@@ -336,7 +340,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     } catch {
       if (run.done) return;
       abandon(run);
-      ui.setError(FAILED);
+      ui.setError(START_TIMEOUT);
       return;
     }
     if (run.done) {

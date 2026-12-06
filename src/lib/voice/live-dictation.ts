@@ -63,6 +63,9 @@ export function tickAction({
 }
 
 export const MIC_OFF = msg("Microphone is off. You can type instead, or allow it in your browser settings.");
+export const NO_MIC = msg("No microphone was found. Connect one and try again, or type instead.");
+export const MIC_BUSY = msg("The microphone could not be opened. Check your input device and try again.");
+export const START_TIMEOUT = msg("The speech service did not respond. Try again, or type instead.");
 export const UNSUPPORTED = msg("Voice input isn't available in this browser. You can type instead.");
 export const NOTHING_HEARD = msg("We didn't catch anything. Try again, or type instead.");
 export const FAILED = msg("We couldn't turn that into text. You can type instead.");
