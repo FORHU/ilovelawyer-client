@@ -107,6 +107,13 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
       <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
       <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.editingDraft || e.finishing || !e.online}>{t("Remove")}</Button>
     </div>
+    {draft.dateSuggestion && <label className="flex items-start gap-2">
+      <input type="checkbox" disabled={e.finishing || !e.online} checked={!!e.reviewedDateFor(draft)}
+        onChange={(ev) => e.chooseDate(draft.id, ev.target.checked ? draft.dateSuggestion ?? undefined : undefined)} />
+      <span>{t("Add {date} to the timeline", { date: draft.dateSuggestion.date })}<br />
+        <span className="text-ink-2">{draft.dateSuggestion.purpose}</span>
+      </span>
+    </label>}
     {kr && <StagedOriginal caseId={e.caseId} id={draft.id} name={draft.name} />}
     {editing ? <>
       <label className="block">{t("Note about {name}", { name: draft.name })}

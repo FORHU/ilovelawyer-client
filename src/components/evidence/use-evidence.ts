@@ -15,7 +15,7 @@ import {
   useEvidenceDoneMutation,
   useEvidenceQuery,
 } from "@/lib/cases/evidence";
-import { confirmDraft, listDrafts, removeDraft, saveDraftNote, stageEmail } from "@/lib/cases/evidence-drafts";
+import { confirmDraft, listDrafts, removeDraft, saveDraftNote, stageEmail, type EvidenceDraft, type ProofDate } from "@/lib/cases/evidence-drafts";
 import type { GmailCaseImport } from "@/lib/gmail/api";
 import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { caseKeys, useCaseQuery, useDeleteDocumentMutation } from "@/lib/cases/queries";
@@ -58,8 +58,21 @@ export function useEvidence(caseId: string) {
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [reviewedDates, setReviewedDates] = useState<Record<string, ProofDate | undefined>>({});
+  const reviewedDateFor = (draft: EvidenceDraft) => {
+    const reviewed = reviewedDates[draft.id];
+    return reviewed && reviewed.date === draft.dateSuggestion?.date && reviewed.purpose === draft.dateSuggestion?.purpose
+      ? reviewed : undefined;
+  };
   const draftKey = [...caseKeys.all(userId), "evidence-drafts", caseId];
-  const drafts = useQuery({ queryKey: draftKey, queryFn: () => listDrafts(caseId), enabled: !!userId });
+  const [watchUntil, setWatchUntil] = useState(() => Date.now() + WORKING_PATIENCE_MS);
+  const drafts = useQuery({
+    queryKey: draftKey,
+    queryFn: () => listDrafts(caseId),
+    enabled: !!userId,
+    refetchInterval: (query) => Date.now() < watchUntil && query.state.data?.some((draft) => !draft.dateSuggestion)
+      ? WORKING_POLL_MS : false,
+  });
   const refreshDrafts = () => queryClient.invalidateQueries({ queryKey: draftKey });
   const dropping = useMutation({ mutationFn: (id: string) => removeDraft(caseId, id), onSuccess: refreshDrafts,
     onError: (err) => setError(err.message) });
@@ -76,8 +89,6 @@ export function useEvidence(caseId: string) {
   // or open for the suggestion the memo or email will fill.
   const [memoFor, setMemoFor] = useState<string | null | undefined>(undefined);
   const [emailFor, setEmailFor] = useState<string | null | undefined>(undefined);
-  // Until when to keep looking for documents being read and notes being drafted.
-  const [watchUntil, setWatchUntil] = useState(() => Date.now() + WORKING_PATIENCE_MS);
   // When the screen opened, and whether it has stopped looking: a note that hasn't come by then
   // shows as none ("Add a note") rather than a spinner that never ends (noteStatusOf).
   const [openedAt] = useState(() => Date.now());
@@ -110,6 +121,7 @@ export function useEvidence(caseId: string) {
       setFailed(now => [...now, ...notUploaded.map(f => ({ ...f, suggestionId }))]);
       if (!notUploaded.length) onUploaded?.();
     }).catch(err => setError(err instanceof Error ? err.message : t("We couldn’t upload that. Try again."))).finally(async () => {
+      setWatchUntil(Date.now() + WORKING_PATIENCE_MS);
       await refreshDrafts();
       setUploading(now => {
         const next = [...now];
@@ -158,6 +170,7 @@ export function useEvidence(caseId: string) {
       setStagingEmails(count => count + 1);
       try { return await stageEmail(caseId, input); }
       finally {
+        setWatchUntil(Date.now() + WORKING_PATIENCE_MS);
         await refreshDrafts();
         setStagingEmails(count => count - 1);
       }
@@ -194,13 +207,15 @@ export function useEvidence(caseId: string) {
       remove.mutate(documentId, { onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t remove that. Try again.")) }),
     removing: remove.isPending,
     /** Done: the case is read again over the new proof, then the checklist shows. */
+    reviewedDateFor,
+    chooseDate: (id: string, date?: ProofDate) => setReviewedDates((entries) => ({ ...entries, [id]: date })),
     finish: async () => {
       if (finishingRef.current || editingDraft || pendingNote.isPending || stagingEmails || drafts.isFetching || dropping.isPending || uploading.length || failed.length || !drafts.isSuccess) return;
       finishingRef.current = true;
       setCommitting(true);
       setError("");
       try {
-        for (const draft of drafts.data) await confirmDraft(caseId, draft.id);
+        for (const draft of drafts.data) await confirmDraft(caseId, draft.id, reviewedDateFor(draft));
         await done.mutateAsync();
         setFinished(true);
       } catch (err) {

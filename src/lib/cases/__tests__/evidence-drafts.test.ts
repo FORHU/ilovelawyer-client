@@ -7,6 +7,12 @@ const api = vi.mocked(apiFetch);
 afterEach(() => { api.mockReset(); vi.unstubAllGlobals(); });
 
 describe("evidence confirmation", () => {
+  it("sends a timeline event only for a date the client reviewed", async () => {
+    await confirmDraft("case", "a");
+    expect(api.mock.lastCall?.[1]?.body).toBeUndefined();
+    await confirmDraft("case", "b", { date: "2026-09-01", purpose: "Deposit paid" });
+    expect(JSON.parse(String(api.mock.lastCall?.[1]?.body))).toEqual({ eventDate: "2026-09-01", eventPurpose: "Deposit paid" });
+  });
   it("saves a pending note on its grant without confirming or creating a document", async () => {
     await saveDraftNote("case", "pending-item", "Payment confirmed");
     expect(api.mock.calls).toEqual([["/api/client/cases/case/evidence/drafts/pending-item/note", {

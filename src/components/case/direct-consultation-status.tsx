@@ -16,7 +16,7 @@ export function DirectConsultationStatus({ c, request }: LawyerTabProps) {
   const approved = request.status === "ENGAGED";
   const review = request.status === "CLAIMED";
   const pending = request.status === "REQUESTED" || request.status === "ROUTED" || review;
-  const wording = useConsentQuery(needsKoreanSharing, true);
+  const wording = useConsentQuery(needsKoreanSharing, true, request.selectiveSharing === true);
   const profile = useLawyerQuery(needsKoreanSharing ? request.requestedLawyer?.id ?? "" : "");
   const save = useApprovalConsents(c.id);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
