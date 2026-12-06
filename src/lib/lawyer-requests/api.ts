@@ -224,11 +224,14 @@ export type ConsultationSelection = {
   conflictNames?: string[];
 };
 
+export const consultationPreviewKey = (site: string, userId: string | undefined, caseId: string) =>
+  ["consultation-preview", site, userId, caseId] as const;
+
 export function useConsultationPreview(caseId: string, enabled: boolean) {
   const userId = useUserId();
   const site = useSite().code;
   return useQuery({
-    queryKey: ["consultation-preview", site, userId, caseId],
+    queryKey: consultationPreviewKey(site, userId, caseId),
     queryFn: () => apiFetch<ConsultationPreview>(`/api/client/cases/${encodeURIComponent(caseId)}/consultation-preview`),
     enabled: enabled && !!userId,
     staleTime: 0,

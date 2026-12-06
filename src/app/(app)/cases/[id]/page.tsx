@@ -1,5 +1,6 @@
 "use client";
 
+import { StoryUploadStatus } from "@/components/story/story-files";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaseHeader } from "@/components/case/case-header";
@@ -72,6 +73,7 @@ function Case() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <CaseHeader c={c} />
+      <StoryUploadStatus caseId={c.id} />
       <QuestionsBanner caseId={c.id} />
       <EvidenceBanner caseId={c.id} />
       <Tabs tabs={tabs} active={active} onChange={setTab} />

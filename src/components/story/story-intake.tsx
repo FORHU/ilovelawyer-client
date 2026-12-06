@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Check, Keyboard, Loader2, Mic, Plus, RotateCcw, Sparkles, WifiOff, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen } from "@/components/mobile/chat";
 import { useDevice } from "@/components/device/device-provider";
 import { LiveDictationStatus } from "@/components/cases/live-dictation-status";
@@ -15,6 +15,9 @@ import { STORY_FIX_MAX_LENGTH, STORY_MAX_LENGTH, STORY_MIN_LENGTH, offersSuggest
 import { useSite } from "@/components/site/site-provider";
 import type { StoryFact } from "@/lib/cases/api";
 import { useStory, type StoryController, type StoryProps } from "./use-story";
+import Link from "next/link";
+import { directoryHref } from "@/components/lawyers/case-route";
+import { StoryFilePicker, StoryUploadStatus } from "./story-files";
 import { StoryLines } from "./story-lines";
 
 /** The story-first way into a new case: "What happened? Just tell us.", by voice or typing, then
@@ -26,10 +29,10 @@ export function StoryIntake(props: StoryProps) {
   const mobile = useDevice() === "mobile";
   const screen = screenName(s, mobile);
   const body = <ScreenBody s={s} />;
-  // The first screen's buttons are its own big ones; while reading there's nothing to press yet.
+  // The first screen has its own voice and typing actions.
   // A desktop's Continue sits in the story card's footer (ScreenBody), under the words it sends.
   const actions =
-    screen === "choose" || screen === "check-reading" || (!mobile && screen === "edit") ? null : <ScreenActions s={s} props={props} />;
+    screen === "choose" || (!mobile && screen === "edit") ? null : <ScreenActions s={s} props={props} />;
   // The first screen on a phone: the mic and Type sit in a dock at the bottom, under the thumb.
   const dock = mobile && screen === "choose" ? <TalkDock s={s} /> : null;
 
@@ -65,6 +68,8 @@ export function StoryIntake(props: StoryProps) {
           </p>
         )}
         {body}
+        {screen === "choose" && <StoryFilePicker disabled={s.sending} />}
+        {s.caseId && <StoryUploadStatus caseId={s.caseId} />}
         {s.error && (
           <p role="alert" className="text-[14px] leading-[1.45] text-error">
             {s.error}
@@ -569,6 +574,7 @@ function ScreenBody({ s }: { s: StoryController }) {
             )
           }
         />
+        <StoryFilePicker disabled={s.sending} />
         {offersSuggestions(s.text, t, site) && (
           <section aria-labelledby="story-starters-title" className="flex flex-col gap-3 pt-2">
             <div className="flex flex-col gap-0.5">
@@ -666,6 +672,7 @@ function ScreenBody({ s }: { s: StoryController }) {
 }
 
 function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) {
+  const canRequest = useSite().clientRequests === "open";
   const t = useT();
   const mobile = useDevice() === "mobile";
   const name = screenName(s, mobile);
@@ -712,19 +719,11 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   }
 
   const caseId = s.caseId!;
-  if (s.reading === "reading") return null;
-  const startQuestions = (
-    <Button variant="primary" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>
-      {t("Start questions")}
-    </Button>
-  );
-  if (s.reading === "slow") return startQuestions;
   return (
     <>
-      {startQuestions}
-      <Button variant="quiet" size="sm" className={wide} onClick={s.openFix}>
-        {t("Something’s not right")}
-      </Button>
+      <Button variant="primary" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
+      {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}
+      {(s.reading === "understood" || s.reading === "unread") && <Button variant="quiet" size="sm" className={wide} onClick={s.openFix}>{t("Something’s not right")}</Button>}
     </>
   );
 }

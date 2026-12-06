@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { directoryHref, useDirectoryCase } from "./case-route";
 import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
@@ -34,6 +35,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 /** The phone's lawyer profile: who they are and what a first call costs up top, the detail in
  * sections below, and Request always in reach in a bar at the bottom. */
 export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile }) {
+  const requestedCase = useDirectoryCase();
   const t = useT();
   const kr = useSite().code === "KR";
   // A link ending in #request wants the request open: here that is the sheet. This only mounts once
@@ -57,7 +59,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PullToRefresh>
-        <Link href="/lawyers" data-no-tap className="flex min-h-11 items-center gap-1.5 px-4 text-[13px] font-medium">
+        <Link href={directoryHref(requestedCase)} data-no-tap className="flex min-h-11 items-center gap-1.5 px-4 text-[13px] font-medium">
           <ArrowLeft size={16} aria-hidden="true" /> All lawyers
         </Link>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { Responsive } from "@/components/device/responsive";
 import { LawyersListDesktop } from "@/components/lawyers/lawyers-list.desktop";
 import { LawyersListMobile } from "@/components/lawyers/lawyers-list.mobile";
@@ -11,7 +12,7 @@ import { ComingSoon } from "@/components/site/coming-soon";
  * filters), a dedicated view per device. */
 export default function LawyersPage() {
   if (useSite().clientRequests !== "open") return <ComingSoon feature="lawyers" />;
-  return <LawyersList />;
+  return <Suspense fallback={null}><LawyersList /></Suspense>;
 }
 
 function LawyersList() {

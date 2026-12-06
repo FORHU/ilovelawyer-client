@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { directoryHref, useDirectoryCase } from "./case-route";
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -17,9 +18,10 @@ const MAX_CHIPS = 3;
  * panel in a modal (RequestLawyerModal), without leaving the list.
  * Every slot is always there and one line tall, whatever the lawyer filled in, so cards line up. */
 export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
+  const requestedCase = useDirectoryCase();
   const t = useT();
   const kr = useSite().code === "KR";
-  const profile = `/lawyers/${lawyer.id}`;
+  const profile = directoryHref(requestedCase, lawyer.id);
   const [requesting, setRequesting] = useState(false);
   const place = [lawyer.firmName ?? t("Independent lawyer"), lawyer.town].filter(Boolean).join(" · ");
   const chips = lawyer.practiceAreas.slice(0, MAX_CHIPS);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirectoryCase } from "./case-route";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,14 +62,15 @@ export function RequestPanel({
   onLeave?: () => void;
 }) {
   const t = useT();
-  const { data: cases = [] } = useCasesQuery();
+  const { data: cases = [], isPending, refetch } = useCasesQuery();
+  const requestedCase = useDirectoryCase();
   const picked = useMarketplaceCase((s) => s.caseId);
   const [chosen, setChosen] = useState<string | null>(null);
-  // The case picked on the marketplace, if it still exists, else the first.
-  const caseId = chosen ?? (cases.some((c) => c.id === picked) ? picked : null) ?? cases[0]?.id ?? null;
+  // An explicit link stays bound to its case; independent browsing may choose a case.
+  const caseId = requestedCase ?? chosen ?? (cases.some((c) => c.id === picked) ? picked : null) ?? cases[0]?.id ?? null;
   const theCase = cases.find((c) => c.id === caseId) ?? null;
-  const availability = useCaseAvailability(caseId);
-  const { data: open } = useOpenLawyerRequestQuery(caseId ?? "");
+  const availability = useCaseAvailability(theCase?.id ?? null);
+  const { data: open } = useOpenLawyerRequestQuery(theCase?.id ?? "");
   const available = lawyer.available ?? true;
 
   const sentToThem = open && open.caseId === caseId && open.requestedLawyer?.id === lawyer.id ? open : null;
@@ -145,7 +147,11 @@ export function RequestPanel({
         </div>
       </dl>}
 
-      {cases.length === 0 ? (
+      {requestedCase && !theCase ? (
+        <div role="status" className="grid gap-2">
+          {isPending ? t("Loading your case…") : <><p>{t("Your selected case is unavailable.")}</p><Button variant="soft" onClick={() => void refetch()}>{t("Retry")}</Button></>}
+        </div>
+      ) : cases.length === 0 ? (
         <div className="flex flex-col gap-2.5">
           <p className="text-[13px] leading-[1.6] text-ink-2">
             {t("Tell us what's going on first. Once your case has what a lawyer needs, we'll offer to send it to {name}.", { name })}
@@ -163,6 +169,7 @@ export function RequestPanel({
             <select
               id={`request-case-${lawyer.id}`}
               value={caseId ?? ""}
+              disabled={!!requestedCase}
               onChange={(e) => setChosen(e.target.value)}
               className="h-11 rounded-input border border-line-input bg-surface px-3.5 text-sm text-ink outline-none focus:border-ink-2"
             >

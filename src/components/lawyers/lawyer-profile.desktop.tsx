@@ -1,5 +1,6 @@
 "use client";
 
+import { directoryHref, useDirectoryCase } from "./case-route";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AreaChip, LawyerAvatar, REGULATORS, Stars, VerifiedBadge, monthOf } from "./lawyer-parts";
@@ -23,6 +24,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 }
 
 export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }) {
+  const requestedCase = useDirectoryCase();
   const t = useT();
   const kr = useSite().code === "KR";
   const name = firstName(lawyer.name) ?? lawyer.name;
@@ -37,7 +39,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-5 py-8 md:px-10">
-        <Link href="/lawyers" className="inline-flex items-center gap-1.5 self-start text-[13px] font-medium">
+        <Link href={directoryHref(requestedCase)} className="inline-flex items-center gap-1.5 self-start text-[13px] font-medium">
           <ArrowLeft size={14} aria-hidden /> {t("All lawyers")}
         </Link>
 

@@ -10,7 +10,9 @@ import { useFirstCase } from "@/components/shell/first-case";
 import { TourHint } from "@/components/tour/tour-hint";
 import { useDevice } from "@/components/device/device-provider";
 import { EMPTY_INTAKE_DRAFT, type IntakeDraft } from "@/lib/cases/use-intake-chat";
-import { addStoryToNotes } from "@/lib/cases/notes";
+import { addStoryToNotes, KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/notes";
+import { startStoryUploads } from "@/lib/cases/story-uploads";
+import { useRefreshStoryCase } from "@/lib/cases/story";
 import { StoryIntake } from "@/components/story/story-intake";
 import { readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
@@ -47,6 +49,7 @@ const SAVE_MS = 400;
 
 function NewCase() {
   const router = useRouter();
+  const refreshStoryCase = useRefreshStoryCase();
   const device = useDevice();
   const firstCase = useFirstCase();
   const t = useT();
@@ -254,7 +257,7 @@ function NewCase() {
   };
   const continueWithManualStory = (text: string) => {
     const w = useWizard.getState();
-    const happened = addStoryToNotes(w.happened, text);
+    const happened = addStoryToNotes(w.happened, text, site.code === "KR" ? KR_HAPPENED_MAX : NOTES_FIELD_MAX);
     if (happened === null) return false;
     w.set({ happened, step: 1 });
     modeNow.current = "form";
@@ -265,9 +268,10 @@ function NewCase() {
   const onStoryCreated = (caseId: string) => {
     // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
     if (userId) useChosenLawyer.getState().attach(caseId, userId);
+    if (userId) startStoryUploads(userId, caseId, useWizard.getState().files, () => refreshStoryCase(caseId));
     const id = draftId.current;
     if (id) removeDraft(id);
-    if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
+    if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null, files: [] });
   };
 
   // Still used by the scripted review screen reached via "Edit details" — an explicit, opt-in
@@ -317,7 +321,7 @@ function NewCase() {
             onTextChange={onStoryChange}
             onManualStory={continueWithManualStory}
             onCreated={onStoryCreated}
-            onContinue={(caseId) => router.push(`/cases/${caseId}/questions`)}
+            onContinue={(caseId) => router.push(`/cases/${encodeURIComponent(caseId)}?tab=overview`)}
             onUseForm={() => setMode("form")}
           />
         ) : (

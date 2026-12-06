@@ -1,3 +1,5 @@
+import { useSite } from "@/components/site/site-provider";
+import { consultationPreviewKey } from "@/lib/lawyer-requests/api";
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
@@ -130,12 +132,14 @@ export function useCorrectStoryMutation(caseId: string | null) {
 export function useRefreshStoryCase() {
   const queryClient = useQueryClient();
   const userId = useUserId();
+  const site = useSite().code;
   return useCallback(
     (caseId: string) => {
       void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
       void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+      void queryClient.invalidateQueries({ queryKey: consultationPreviewKey(site, userId, caseId) });
     },
-    [queryClient, userId],
+    [queryClient, userId, site],
   );
 }
 
