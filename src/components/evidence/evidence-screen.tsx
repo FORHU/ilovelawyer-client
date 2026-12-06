@@ -146,12 +146,13 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
 
 function Collect({ e }: { e: EvidenceController }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   return (
     <div className="flex flex-col gap-6">
       <ResidentNumberWarning />
       <p className="flex items-center gap-2 text-[13.5px] text-ink-2">
         <Lock size={14} className="shrink-0" aria-hidden="true" />
-        {t("Only you can see these until you choose a lawyer.")}
+        {kr ? t("Adding proof saves it to your case. When you request a consultation, you choose what the lawyer may see after approval.") : t("Adding proof saves it to your case.")}
       </p>
       {!e.online && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-[13.5px] text-warn-ink">
