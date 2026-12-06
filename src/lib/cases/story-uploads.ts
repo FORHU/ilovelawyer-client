@@ -1,14 +1,13 @@
 import { create } from "zustand";
 import { useSession } from "@/lib/auth/session";
-import { acknowledgeDraft, confirmDraft, DraftAcknowledgementError, stageFile } from "./evidence-drafts";
+import { acknowledgeDraft, DraftAcknowledgementError, stageFile } from "./evidence-drafts";
 import { ApiError } from "@/lib/api/fetch";
 
 interface Transfer {
   name: string;
   file?: File;
-  status: "saving" | "failed" | "saved";
+  status: "saving" | "failed" | "ready";
   draftId?: string;
-  staged?: boolean;
 }
 const empty: Transfer[] = [];
 const store = create<Record<string, Transfer[]>>(() => ({}));
@@ -34,26 +33,20 @@ async function save(owner: string, caseId: string, item: Transfer, saved: () => 
   if (!current() || !item.file) return;
   update("saving");
   try {
-    if (!item.staged) {
-      const draft = item.draftId ? await acknowledgeDraft(caseId, item.draftId) : await stageFile(caseId, item.file);
-      item.draftId = draft.id;
-      item.staged = true;
-    }
-    if (!current()) return;
-    await confirmDraft(caseId, item.draftId!);
+    if (item.draftId) await acknowledgeDraft(caseId, item.draftId);
+    else await stageFile(caseId, item.file);
   } catch (err) {
     if (!current()) return;
     if (err instanceof DraftAcknowledgementError) item.draftId = err.draftId;
     if (err instanceof ApiError && err.code === "EVIDENCE_DRAFT_UNAVAILABLE") {
       item.draftId = undefined;
-      item.staged = false;
     }
     update("failed");
     return;
   }
   if (current()) {
     item.file = undefined;
-    update("saved");
+    update("ready");
     saved();
   }
 }

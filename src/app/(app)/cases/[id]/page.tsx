@@ -73,7 +73,7 @@ function Case() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <CaseHeader c={c} />
-      <StoryUploadStatus caseId={c.id} />
+      <StoryUploadStatus caseId={c.id} pendingOnly />
       <QuestionsBanner caseId={c.id} />
       <EvidenceBanner caseId={c.id} />
       <Tabs tabs={tabs} active={active} onChange={setTab} />

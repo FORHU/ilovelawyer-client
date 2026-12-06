@@ -227,6 +227,7 @@ export function useEvidence(caseId: string) {
         finishingRef.current = false;
       }
     },
+    skip: () => setFinished(true),
     finishing: committing,
     addMore: () => setFinished(false),
   };

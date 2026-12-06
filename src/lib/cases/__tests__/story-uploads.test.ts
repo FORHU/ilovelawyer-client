@@ -18,22 +18,19 @@ beforeEach(() => {
   useSession.getState().setSession(owner, "test");
 });
 
-it("continues the same grant after a lost confirmation and releases the bytes after save", async () => {
+it("stages a story attachment once and releases its bytes without adding it to the case", async () => {
   vi.mocked(stageFile).mockResolvedValue(draft);
-  vi.mocked(confirmDraft).mockRejectedValueOnce(new Error("Lost response")).mockResolvedValue({ id: "document" });
   startStoryUploads(owner.id, "new-case", [file], saved);
-  await vi.waitFor(() => expect(transfers()[0]?.status).toBe("failed"));
-  retryStoryUpload("new-case", transfers()[0], saved);
+  startStoryUploads(owner.id, "new-case", [file], saved);
   await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
-  expect(stageFile).toHaveBeenCalledTimes(1);
-  expect(confirmDraft).toHaveBeenNthCalledWith(2, "new-case", "grant");
-  expect(transfers()[0]?.file).toBeUndefined();
+  expect(stageFile).toHaveBeenCalledExactlyOnceWith("new-case", file);
+  expect(confirmDraft).not.toHaveBeenCalled();
+  expect(transfers()[0]).toMatchObject({ status: "ready", file: undefined });
 });
 
 it("acknowledges already uploaded bytes on retry", async () => {
   vi.mocked(stageFile).mockRejectedValueOnce(new DraftAcknowledgementError("grant", new Error("Disconnected")));
   vi.mocked(acknowledgeDraft).mockResolvedValue(draft);
-  vi.mocked(confirmDraft).mockResolvedValue({ id: "document" });
   startStoryUploads(owner.id, "new-case", [file], saved);
   await vi.waitFor(() => expect(transfers()[0]?.status).toBe("failed"));
   retryStoryUpload("new-case", transfers()[0], saved);

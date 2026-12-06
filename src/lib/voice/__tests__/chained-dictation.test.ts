@@ -125,6 +125,17 @@ afterEach(() => {
 });
 
 describe("tickAction", () => {
+  it("keeps the microphone and speech stream closed when consent is declined", async () => {
+    const microphone = vi.spyOn(navigator.mediaDevices, "getUserMedia");
+    const { createRecorder } = await import("../use-live-dictation");
+    const ui = makeUi();
+    createRecorder(ui).startAfterConsent(async () => false);
+    await flush();
+    expect(ui.phase).toBe("idle");
+    expect(microphone).not.toHaveBeenCalled();
+    expect(socket.calls()).toEqual([]);
+  });
+
   it("reports a missing microphone without starting a speech stream", async () => {
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => { throw new DOMException("", "NotFoundError"); } } });
     const { createRecorder } = await import("../use-live-dictation");

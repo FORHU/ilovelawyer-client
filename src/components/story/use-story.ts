@@ -226,6 +226,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setError("");
     },
     recorder,
+    startTalking: () => recorder.startAfterConsent(() => ensureAgreed({ askAgain: true, onUseForm: openForm })),
     /** Tells the AI nothing yet: there's no case until this is pressed. */
     send: () => void send(),
     sending: start.isPending,

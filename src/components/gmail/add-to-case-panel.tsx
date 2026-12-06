@@ -61,9 +61,9 @@ export function AddToCasePanel({ caseId, message, suggestionId, onStage }: { cas
   const files = message.attachments.filter((a) => !a.inline);
   const canAdd = (a: GmailAttachment) => supported.has(extensionOf(a.filename));
 
-  const [includeEmail, setIncludeEmail] = useState(true);
-  // Every attachment a case can take starts ticked; the client unticks what isn't relevant.
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(files.filter(canAdd).map((a) => a.partId)));
+  const [includeEmail, setIncludeEmail] = useState(!onStage);
+  // In proof review the client explicitly picks the email and any attachments.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(onStage ? [] : files.filter(canAdd).map((a) => a.partId)));
   const importMutation = useImportGmailToCaseMutation(caseId);
   const staging = useMutation({ mutationFn: (input: GmailCaseImport) => onStage!(input) });
   const t = useT();
@@ -81,7 +81,7 @@ export function AddToCasePanel({ caseId, message, suggestionId, onStage }: { cas
 
   const add = () => (onStage ? staging : importMutation).mutate({ messageId: message.id, includeEmail, attachmentPartIds: chosen.map((a) => a.partId), missingEvidenceId: suggestionId });
 
-  if (onStage && staging.isSuccess) return <p role="status">{t("Selected for review. Click Done on the evidence screen to add it.")}</p>;
+  if (onStage && staging.isSuccess) return <p role="status">{t("Selected for review. Return to proof to add the items to your case.")}</p>;
 
   if (importMutation.isSuccess) {
     const added = importMutation.data.documents;
@@ -106,7 +106,7 @@ export function AddToCasePanel({ caseId, message, suggestionId, onStage }: { cas
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h4 className="text-[13px] font-semibold text-ink">{t("Add to this case")}</h4>
+        <h4 className="text-[13px] font-semibold text-ink">{onStage ? t("Select for review") : t("Add to this case")}</h4>
         <p className="text-[12px] leading-[1.5] text-ink-2">{onStage ? t("Choose items to review before adding them to the case.") : t("Only what you tick is copied into the case, each as its own document.")}</p>
       </div>
       <div className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">

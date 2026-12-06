@@ -137,6 +137,7 @@ export function useRefreshStoryCase() {
     (caseId: string) => {
       void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
       void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+      void queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "evidence-drafts", caseId] });
       void queryClient.invalidateQueries({ queryKey: consultationPreviewKey(site, userId, caseId) });
     },
     [queryClient, userId, site],

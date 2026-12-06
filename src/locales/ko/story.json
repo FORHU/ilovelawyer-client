@@ -1,8 +1,6 @@
 {
   "Attach files (optional)": "파일 첨부 (선택 사항)",
   "Story attachments": "이야기에 첨부한 파일",
-  "Saved to your case": "사건에 저장됨",
-  "Saving to your case…": "사건에 저장 중…",
   "File could not be saved.": "파일을 저장하지 못했습니다.",
   "Open your case": "내 사건 열기",
   "Request a lawyer": "변호사 상담 요청",
@@ -52,7 +50,6 @@
   "Or start from one of these": "또는 이 중에서 시작하기",
   "Pick one, then change it however you like.": "하나를 고른 뒤 원하는 대로 고쳐 쓰세요.",
   "Talk the way you’d tell a friend. We’ll ask about anything we need.": "친구에게 이야기하듯 말씀해 주세요. 필요한 건 저희가 여쭤볼게요.",
-  "Type": "글로 쓰기",
   "Employment": "노동",
   "Housing": "주거",
   "Family": "가족",
@@ -77,5 +74,14 @@
   "Your role and pay": "맡은 일과 급여",
   "Reason given": "상대방이 밝힌 이유",
   "Where things stand": "지금 상황",
-  "Witnesses": "목격자"
+  "Witnesses": "목격자",
+  "Type it instead": "대신 글로 쓰기",
+  "What happened? Type it out.": "무슨 일이 있었나요? 글로 적어 주세요.",
+  "Start questions": "질문 시작",
+  "Skip to proof": "증거 추가로 건너뛰기",
+  "Ready for proof review": "증거 검토 준비 완료",
+  "Preparing for proof review…": "증거 검토 준비 중…",
+  "Review these files in the proof step before adding them to your case.": "사건에 추가하기 전에 증거 단계에서 파일을 검토하세요.",
+  "Add {count} to my case": "내 사건에 {count}개 추가",
+  "Skip proof for now": "지금은 증거 추가 건너뛰기"
 }
