@@ -13,6 +13,7 @@ import { toast } from "@/lib/toast";
 import {
   LAWYER_NOTE_MAX_LENGTH,
   useConsentQuery,
+  useConsultationPreview,
   useCreateLawyerRequestMutation,
   useLawyerRequestForm,
   type RequestedLawyer,
@@ -46,7 +47,13 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const close = useLawyerRequestForm((s) => s.close);
   const site = useSite().code;
   const kr = site === "KR";
-  const consent = useConsentQuery(true, true);
+  const selective = kr || site === "UK";
+  const consent = useConsentQuery(true, true, selective);
+  const preview = useConsultationPreview(caseId, selective);
+  const [fileIds, setFileIds] = useState<string[]>([]);
+  const [shareConversation, setShareConversation] = useState(false);
+  const availableFiles = preview.data?.documents ?? [];
+  const previewReady = !selective || (!!preview.data?.summaryVersion && typeof preview.data.summary === "string" && (!kr || (typeof preview.data.requestSummary === "string" && Array.isArray(preview.data.caseAreas))) && Array.isArray(preview.data.documents) && !preview.isError && !preview.isFetching);
   const name = firstName(lawyer.name) ?? lawyer.name;
   const create = useCreateLawyerRequestMutation(caseId);
   const [note, setNote] = useState("");
@@ -56,15 +63,22 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [names, setNames] = useState("");
   const permissions = wording?.permissions ?? [];
-  const keyFor = (purpose: string) => `${wording?.sharingVersion}:${purpose}`;
-  const agreed = kr ? Boolean(profile.data?.id === lawyer?.id && profile.data?.registrationNumber && wording?.sharingVersion && permissions.length && permissions.every((p) => choices[keyFor(p.purpose)])) : !!wording && wording.version === agreedVersion;
+  const agreementKey = `${wording?.version}:${preview.data?.summaryVersion ?? ""}`;
+  const keyFor = (purpose: string) => `${agreementKey}:${wording?.sharingVersion}:${purpose}`;
+  const agreed = kr ? Boolean(profile.data?.id === lawyer?.id && profile.data?.registrationNumber && wording?.sharingVersion && permissions.length && permissions.every((p) => choices[keyFor(p.purpose)])) : !!wording && agreementKey === agreedVersion;
   const [error, setError] = useState("");
 
   const submit = () => {
-    if (!wording || !agreed || create.isPending) return;
+    if (!wording || !agreed || !previewReady || create.isPending) return;
     setError("");
     create.mutate(
       { note: note.trim(), consentVersion: wording.version,
+        ...(selective && preview.data ? {
+          summaryVersion: preview.data.summaryVersion,
+          sharedDocumentIds: availableFiles.filter((f) => fileIds.includes(f.id)).map((f) => f.id),
+          shareConversation,
+          ...(site === "UK" ? { conflictNames: names.split("\n").map((n) => n.trim()).filter(Boolean) } : {}),
+        } : {}),
         ...(kr && wording.sharingVersion ? { sharing: { version: wording.sharingVersion, purposes: permissions.map((p) => p.purpose), names: names.split("\n").map((n) => n.trim()).filter(Boolean) } } : {}), lawyerId: lawyer.id },
       {
         onSuccess: () => {
@@ -77,6 +91,13 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           });
         },
         onError: (err) => {
+          if (err instanceof ApiError && err.code === "SUMMARY_CHANGED") {
+            setAgreedVersion(null);
+            setChoices({});
+            void preview.refetch();
+            setError(t("The case summary changed. Review it before sending."));
+            return;
+          }
           if (err instanceof ApiError && err.code === "CONSENT_VERSION_STALE") {
             // The wording changed while the form was open: show the new text and ask again.
             setAgreedVersion(null);
@@ -125,10 +146,43 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
           onChange={(e) => setNote(e.target.value)}
           className="w-full resize-none rounded-input border border-line-input bg-surface px-[14px] py-3 text-[15px] leading-[1.5] text-ink outline-none transition-colors focus:border-ink-2"
         />
+        {site === "UK" && <p className="text-xs text-ink-2">{t("Your chosen lawyer receives this note after approval.")}</p>}
         <div className="text-right text-xs text-muted">
           {note.length}/{LAWYER_NOTE_MAX_LENGTH}
         </div>
       </div>}
+
+      {selective && <section className="grid gap-3" aria-label={t("Review what you’re sharing")}>
+        <h3 className="font-semibold">{kr ? t("What the lawyer sees when you send") : t("Case summary · Shared when you send")}</h3>
+        {preview.isFetching && <p role="status">{t("Loading case summary…")}</p>}
+        {preview.isError && <button type="button" onClick={() => void preview.refetch()}>{t("Could not load the preview. Try again.")}</button>}
+        {preview.data && <>
+          {kr && <>
+            <p className="whitespace-pre-wrap break-words">{preview.data.requestSummary}</p>
+            {!!preview.data.caseAreas?.length && <ul className="list-disc pl-5">
+              {preview.data.caseAreas.map((area) => <li key={area}>{area}</li>)}
+            </ul>}
+            <h3 className="font-semibold">{t("Case summary available after you approve")}</h3>
+          </>}
+          <p className="whitespace-pre-wrap break-words rounded-input border border-line p-3">{preview.data.summary || t("No case summary available.")}</p>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 font-semibold">{t("Files · Available after approval")}</legend>
+            {availableFiles.length === 0 && <p>{t("No files available to share.")}</p>}
+            {availableFiles.map((file) => <label key={file.id} className="flex items-start gap-2">
+              <input type="checkbox" checked={fileIds.includes(file.id)} onChange={(event) => {
+                const checked = event.target.checked;
+                setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
+              }} />
+              <span className="break-words">{file.name}</span>
+            </label>)}
+          </fieldset>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
+            onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
+          {site === "UK" && <label>{t("Names for the conflict check (optional, one per line)")}
+            <textarea className="block w-full rounded-input border border-line p-2" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} />
+          </label>}
+        </>}
+      </section>}
 
       {(consent.error || (consent.data && !wording)) && (
         <div className="flex flex-col gap-2">
@@ -156,7 +210,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         role="checkbox"
         aria-checked={agreed}
         disabled={!wording}
-        onClick={() => setAgreedVersion(agreed ? null : (wording?.version ?? null))}
+        onClick={() => setAgreedVersion(agreed ? null : agreementKey)}
         className="group flex cursor-pointer items-start gap-2.5 border-0 bg-transparent p-0 text-left disabled:cursor-default disabled:opacity-60"
       >
         <span className={cn("relative mt-0.5 size-4 shrink-0 border-2 bg-surface transition-colors", agreed ? "border-ink" : "border-line group-hover:border-gold")}>
@@ -167,7 +221,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
 
       {error && <ErrorBox message={error} />}
 
-      <Button size="xl" className="w-full disabled:!opacity-60" disabled={!agreed || !wording || create.isPending} onClick={submit}>
+      <Button size="xl" className="w-full disabled:!opacity-60" disabled={!agreed || !wording || !previewReady || create.isPending} onClick={submit}>
         {create.isPending ? t("Sending…") : error && error !== t("The consent wording has just been updated. Please read it again.") ? t("Try again") : t("Send request")}
       </Button>
     </Modal>

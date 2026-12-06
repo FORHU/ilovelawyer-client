@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { directoryHref, useDirectoryCase } from "./case-route";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyers/marketplace";
@@ -16,6 +17,7 @@ const MAX_CHIPS = 2;
  * the card); Request is its own button on top. Fewer lines than the desktop card, so more
  * lawyers show per screen. */
 export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
+  const requestedCase = useDirectoryCase();
   const t = useT();
   const kr = useSite().code === "KR";
   const [requesting, setRequesting] = useState(false);
@@ -28,7 +30,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
         <LawyerAvatar lawyer={{ name: lawyer.name, tone: toneFor(lawyer.id), avatarUrl: lawyer.avatarUrl }} size={44} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 className="text-[16px] font-semibold leading-snug">
-            <Link href={`/lawyers/${lawyer.id}`} className="text-ink no-underline after:absolute after:inset-0 after:content-[''] hover:text-ink">
+            <Link href={directoryHref(requestedCase, lawyer.id)} className="text-ink no-underline after:absolute after:inset-0 after:content-[''] hover:text-ink">
               {lawyer.name}
               <span className="sr-only">, view profile</span>
             </Link>

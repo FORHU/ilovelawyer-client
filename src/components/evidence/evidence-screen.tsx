@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { directoryHref } from "@/components/lawyers/case-route";
+import { StoryUploadStatus } from "@/components/story/story-files";
 import { Camera, Check, FileText, Image as ImageIcon, Loader2, Lock, Mail, Mic, Plus, Sparkles, WifiOff } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen } from "@/components/mobile/chat";
@@ -58,7 +60,7 @@ export function EvidenceScreen({ caseId }: { caseId: string }) {
   );
 
   const body = e.finished ? <AllSet e={e} /> : <fieldset disabled={e.finishing} className="min-w-0"><Collect e={e} /></fieldset>;
-  const bar = e.finished ? <AllSetActions e={e} caseHref={caseHref} /> : <CollectActions e={e} caseHref={caseHref} />;
+  const bar = e.finished ? <AllSetActions e={e} caseHref={caseHref} /> : <CollectActions e={e} />;
 
   if (mobile) {
     return (
@@ -107,6 +109,20 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
       <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
       <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.editingDraft || e.finishing || !e.online}>{t("Remove")}</Button>
     </div>
+    {draft.dateSuggestion && <label className="flex items-start gap-2">
+      <input type="checkbox" disabled={e.finishing || !e.online} checked={!!e.reviewedDateFor(draft)}
+        onChange={(ev) => e.chooseDate(draft.id, ev.target.checked ? draft.dateSuggestion ?? undefined : undefined)} />
+      <span>{t("Add {date} to the timeline", { date: draft.dateSuggestion.date })}<br />
+        <span className="text-ink-2">{draft.dateSuggestion.purpose}</span>
+      </span>
+    </label>}
+    {draft.source === "FILE" && kindOf(draft.name) === PHOTO && (
+      <div className="self-start">
+        {kr ? <FilePicker accept=".pdf,.txt" onPick={files => e.upload(files)}>
+          {open => <Button variant="soft" size="sm" disabled={!e.online} onClick={open}>{t("Choose a saved email (PDF or text)")}</Button>}
+        </FilePicker> : <Button variant="soft" size="sm" disabled={!e.online} onClick={() => e.openEmail(null)}>{t("Find the original email")}</Button>}
+      </div>
+    )}
     {kr && <StagedOriginal caseId={e.caseId} id={draft.id} name={draft.name} />}
     {editing ? <>
       <label className="block">{t("Note about {name}", { name: draft.name })}
@@ -130,12 +146,13 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
 
 function Collect({ e }: { e: EvidenceController }) {
   const t = useT();
+  const kr = useSite().code === "KR";
   return (
     <div className="flex flex-col gap-6">
       <ResidentNumberWarning />
       <p className="flex items-center gap-2 text-[13.5px] text-ink-2">
         <Lock size={14} className="shrink-0" aria-hidden="true" />
-        {t("Only you can see these until you choose a lawyer.")}
+        {kr ? t("Adding proof saves it to your case. When you request a consultation, you choose what the lawyer may see after approval.") : t("Adding proof saves it to your case.")}
       </p>
       {!e.online && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-warn-line bg-warn-bg px-3.5 py-2.5 text-[13.5px] text-warn-ink">
@@ -166,6 +183,7 @@ function Collect({ e }: { e: EvidenceController }) {
         )}
       </Section>
 
+      <StoryUploadStatus caseId={e.caseId} pendingOnly />
       <Section title={t("Add other proof")}>
         <AddProof e={e} />
         <PendingProof e={e} />
@@ -174,7 +192,7 @@ function Collect({ e }: { e: EvidenceController }) {
       <HeldEvidencePanel caseId={e.caseId} documents={e.documents} />
 
       {e.memoFor !== undefined && <MemoRecorder onAdd={e.addMemo} onClose={e.closeMemo} adding={e.addingMemo} />}
-      <GmailImportModal caseId={e.caseId} open={e.emailFor !== undefined} onClose={e.closeEmail} onStage={e.stageEmail} suggestionId={e.emailFor ?? undefined} />
+      {e.emailFor !== undefined && <GmailImportModal caseId={e.caseId} open onClose={e.closeEmail} onStage={e.stageEmail} suggestionId={e.emailFor ?? undefined} />}
 
       {e.draftError && <p role="alert">{e.draftError} <Button variant="quiet" size="sm" onClick={() => void e.reloadDrafts()}>{t("Try again")}</Button></p>}
       {(e.rejected.length > 0 || e.error) && (
@@ -237,6 +255,7 @@ const MEDIA_ACCEPT = ".jpg,.jpeg,.png,.webp,.heic,.mp4,.webm";
 function AddProof({ e }: { e: EvidenceController }) {
   const t = useT();
   const mobile = useDevice() === "mobile";
+  const kr = useSite().code === "KR";
   const [open, setOpen] = useState(false);
   const pick = (files: File[]) => e.upload(files);
   return (
@@ -251,7 +270,7 @@ function AddProof({ e }: { e: EvidenceController }) {
                   ...(mobile ? [{ key: "camera", Icon: Camera, label: t("Take a photo"), run: openCamera }] : []),
                   { key: "files", Icon: FileText, label: t("Files"), run: openFiles },
                   { key: "memo", Icon: Mic, label: t("Voice memo"), run: () => e.openMemo(null) },
-                  { key: "email", Icon: Mail, label: t("Emails from Gmail"), run: () => e.openEmail(null) },
+                  ...(kr ? [] : [{ key: "email", Icon: Mail, label: t("Emails from Gmail"), run: () => e.openEmail(null) }]),
                 ];
                 const list = (
                   <ul className={cn("flex flex-col", !mobile && "divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface")}>
@@ -301,6 +320,7 @@ function AddProof({ e }: { e: EvidenceController }) {
 
 function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController }) {
   const t = useT();
+  const canSearchEmail = useSite().code !== "KR";
   const Icon = SOURCE_ICON[s.source];
   const filled = e.documents.filter(d => d.id === s.documentId || d.evidenceSuggestionId === s.id);
   return (
@@ -324,7 +344,7 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
             <span className="text-ink-2">{doc.name}</span>
             <Button variant="quiet" size="sm" onClick={() => e.remove(doc.id)} disabled={e.removing || !e.online}>{t("Remove")}</Button>
           </span>)}
-          {s.source === "email" && <Button variant="quiet" size="sm" onClick={() => e.openEmail(s.id)} disabled={!e.online}>{t(SOURCE_ACTION.email)}</Button>}
+          {s.source === "email" && canSearchEmail && <Button variant="quiet" size="sm" onClick={() => e.openEmail(s.id)} disabled={!e.online}>{t(SOURCE_ACTION.email)}</Button>}
           <FilePicker accept={SOURCE_ACCEPT[s.source]} onPick={(files) => e.upload(files, s.id)}>
             {(open) => (
               <Button variant="quiet" size="sm" className="min-h-11" onClick={open} disabled={!e.online}>
@@ -337,7 +357,7 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
       )}
       {s.state === "OPEN" && (
         <div className="flex flex-wrap items-center gap-2 pl-7">
-          {s.source === "email" || s.source === "memo" ? (
+          {(s.source === "email" && canSearchEmail) || s.source === "memo" ? (
             <>
               {/* Emails come from Gmail and memos are recorded here; a screenshot or a recording on
                   the device is always a way too. */}
@@ -353,10 +373,10 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
               </FilePicker>
             </>
           ) : (
-            <FilePicker accept={SOURCE_ACCEPT[s.source]} onPick={(files) => e.upload(files, s.id)}>
+            <FilePicker accept={s.source === "email" ? ".pdf,.txt" : SOURCE_ACCEPT[s.source]} onPick={(files) => e.upload(files, s.id)}>
               {(open) => (
                 <Button variant="soft" size="sm" onClick={open} disabled={!e.online}>
-                  {t(SOURCE_ACTION[s.source])}
+                  {s.source === "email" ? t("Choose a saved email (PDF or text)") : t(SOURCE_ACTION[s.source])}
                 </Button>
               )}
             </FilePicker>
@@ -494,37 +514,32 @@ function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
   );
 }
 
-/**
- * The way on from the proof, by where it is: with proof added, Done (the case is read again over
- * it); with every suggestion answered "I don't have this", Continue; with nothing added yet, only
- * Continue without proof, which leaves for the case as Skip did.
- */
-function CollectActions({ e, caseHref }: { e: EvidenceController; caseHref: string }) {
+function CollectActions({ e }: { e: EvidenceController }) {
   const t = useT();
   const mobile = useDevice() === "mobile";
   const added = e.documents.length;
   const allDismissed = e.suggestions.length > 0 && e.suggestions.every((s) => s.state === "DISMISSED");
   const label = "!normal-case !text-[15px] !tracking-normal";
-  if (!added && !allDismissed && !e.drafts.length && !e.loadingDrafts && !e.uploading.length && !e.failed.length) {
-    return (
-      <Link href={caseHref} className={buttonClass("soft", "lg", cn(label, mobile && "w-full"))}>
-        {t("Continue without proof")}
-      </Link>
-    );
-  }
-  return (
-    <Button
-      variant="primary"
-      size="lg"
-      className={cn(label, mobile && "w-full")}
-      onClick={e.finish}
-      disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
-      aria-busy={e.finishing}
-    >
-      {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
-      {e.drafts.length ? t("Done · add {count}", { count: e.drafts.length }) : added ? t("Done · {count} added", { count: added }) : t("Continue")}
+  const hasProof = added > 0 || allDismissed || e.drafts.length > 0;
+  return <div className="flex flex-wrap items-center gap-2">
+    {e.drafts.length > 0 && <p className="w-full text-sm text-ink-2">{t("If you skip, the selected items stay here for review.")}</p>}
+    {hasProof && (
+      <Button
+        variant="primary"
+        size="lg"
+        className={cn(label, mobile && "w-full")}
+        onClick={e.finish}
+        disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
+        aria-busy={e.finishing}
+      >
+        {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
+        {e.drafts.length ? t("Add {count} to my case", { count: e.drafts.length }) : added ? t("Done · {count} added", { count: added }) : t("Continue")}
+      </Button>
+    )}
+    <Button variant="soft" size="lg" className={cn(label, mobile && "w-full")} disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.dropping || e.uploading.length > 0} onClick={e.skip}>
+      {t("Skip proof for now")}
     </Button>
-  );
+  </div>;
 }
 
 /** "Your case is ready": what the case has, from what's already known. */
@@ -557,13 +572,15 @@ function AllSet({ e }: { e: EvidenceController }) {
 
 function AllSetActions({ e, caseHref }: { e: EvidenceController; caseHref: string }) {
   const t = useT();
+  const canRequest = useSite().clientRequests === "open";
   const mobile = useDevice() === "mobile";
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-center">
-      <Link href={caseHref} className={buttonClass("primary", "lg", mobile ? "w-full" : undefined)}>
+      <Link href={`${caseHref}?tab=overview`} className={buttonClass("primary", "lg", mobile ? "w-full" : undefined)}>
         {t("Open my case")}
       </Link>
-      <Button variant="soft" size="lg" className={cn(mobile && "w-full")} onClick={e.addMore}>
+      {canRequest && <Link href={directoryHref(e.caseId)} className={buttonClass("soft", "lg", mobile ? "w-full" : undefined)}>{t("Request a lawyer")}</Link>}
+      <Button variant="quiet" size="lg" className={cn(mobile && "w-full")} onClick={e.addMore}>
         {t("Add more evidence")}
       </Button>
       <Link href="/cases" className={buttonClass("quiet", "lg", mobile ? "w-full" : undefined)}>

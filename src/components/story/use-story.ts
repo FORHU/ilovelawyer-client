@@ -31,7 +31,7 @@ export interface StoryProps {
   onTextChange?: (text: string) => void;
   /** The case exists now: it's no longer a draft. */
   onCreated: (caseId: string) => void;
-  /** "Start questions": on to the case. */
+  /** Open the saved case overview. */
   onContinue: (caseId: string) => void;
   /** The form instead, for someone who'd rather not tell it. */
   onUseForm: () => void;
@@ -137,7 +137,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
   }
 
   function openForm() {
-    if (site.code === "KR" && text.trim()) {
+    if (text.trim()) {
       if (!onManualStory(text)) {
         setError(t("Your story and your existing form notes are too long to combine. Shorten the story and try again. Your existing notes are saved."));
       }
@@ -226,6 +226,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setError("");
     },
     recorder,
+    startTalking: () => recorder.startAfterConsent(() => ensureAgreed({ askAgain: true, onUseForm: openForm })),
     /** Tells the AI nothing yet: there's no case until this is pressed. */
     send: () => void send(),
     sending: start.isPending,

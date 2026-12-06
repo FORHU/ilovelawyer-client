@@ -9,6 +9,9 @@ import {
   FAILED,
   LONG_ENOUGH,
   MIC_OFF,
+  NO_MIC,
+  MIC_BUSY,
+  START_TIMEOUT,
   NOTHING_HEARD,
   OFFLINE,
   UNSUPPORTED,
@@ -197,7 +200,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     try {
       ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: currentLang() });
     } catch {
-      return finish(run, { error: FAILED });
+      return finish(run, { error: START_TIMEOUT });
     }
     if (run.done) {
       if (ack?.ok) socket.emit("dictation:cancel");
@@ -219,7 +222,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     if (run.stopped) socket.emit("dictation:stop");
   }
 
-  async function start() {
+  async function start(beforeCapture?: () => Promise<boolean>) {
     if (current) return;
     ui.setError("");
     if (typeof AudioWorkletNode === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -266,15 +269,23 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     ui.setTranscript("");
     ui.setPhase("starting");
 
+    if (beforeCapture) {
+      let agreed = false;
+      try { agreed = await beforeCapture(); } catch { /* Keep the microphone closed on failure. */ }
+      if (run.done) return;
+      if (!agreed) return abandon(run);
+    }
+
     // The microphone first: a person who says no never opens a (billed) stream.
     try {
       run.stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-    } catch {
+    } catch (error) {
       if (run.done) return;
       abandon(run);
-      ui.setError(MIC_OFF);
+      const name = error instanceof Error ? error.name : "";
+      ui.setError(name === "NotFoundError" ? NO_MIC : name === "NotAllowedError" || name === "SecurityError" ? MIC_OFF : MIC_BUSY);
       return;
     }
     if (run.done) return release(run);
@@ -315,7 +326,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
       if (run.handingOff && (!run.stopped || run.held.length > 0)) void nextStream(run, payload?.text);
       else finish(run, { text: payload?.text });
     };
-    const onError = (payload: { message?: string }) => finish(run, { error: payload?.message || FAILED });
+    const onError = (payload: { message?: string; code?: string }) => finish(run, { error: refusalMessage(payload) });
     const onDisconnect = () => finish(run, { error: CONNECTION_LOST });
     socket.on("dictation:partial", onPartial);
     socket.on("dictation:final", onFinal);
@@ -336,7 +347,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     } catch {
       if (run.done) return;
       abandon(run);
-      ui.setError(FAILED);
+      ui.setError(START_TIMEOUT);
       return;
     }
     if (run.done) {
@@ -387,6 +398,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
 
   return {
     start: () => void start(),
+    startAfterConsent: (check: () => Promise<boolean>) => void start(check),
     /** No more audio; the words heard so far go to `onText` once the last of them arrive. */
     stop: () => {
       if (current) stopRun(current);
@@ -459,6 +471,7 @@ export function useLiveDictation({ onText, chainUpTo }: { onText: (text: string)
     error,
     clearError: () => setError(""),
     start: () => recorder.current?.start(),
+    startAfterConsent: (check: () => Promise<boolean>) => recorder.current?.startAfterConsent(check),
     stop: () => recorder.current?.stop(),
     cancel: () => recorder.current?.cancel(),
   };

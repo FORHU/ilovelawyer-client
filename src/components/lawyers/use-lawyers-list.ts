@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirectoryCase } from "./case-route";
 import { useEffect, useState } from "react";
 import { useCaseAvailability } from "@/components/lawyers/use-case-availability";
 import { useCaseAreasQuery } from "@/lib/cases/case-areas";
@@ -35,7 +36,8 @@ export function useLawyersList() {
   const [overrides, setOverrides] = useState<Partial<LawyerFilters>>({});
   const [sort, setSort] = useState<LawyerSort>("match");
 
-  const activeCase = cases.find((c) => c.id === caseChoice) ?? cases[0] ?? null;
+  const requestedCase = useDirectoryCase();
+  const activeCase = requestedCase ? cases.find(c => c.id === requestedCase) ?? null : cases.find(c => c.id === caseChoice) ?? cases[0] ?? null;
   // The area options are the switched-on case areas, so a case whose area was switched off since
   // falls back to "All areas" instead of a filter the client can't see.
   const caseArea = areas.find((a) => a.code === activeCase?.areas[0]?.code)?.code ?? null;
@@ -50,8 +52,8 @@ export function useLawyersList() {
 
   // Keep the chosen case for the lawyer profile's request panel.
   useEffect(() => {
-    if (activeCase && activeCase.id !== caseChoice) useMarketplaceCase.getState().set(activeCase.id);
-  }, [activeCase, caseChoice]);
+    if (!requestedCase && activeCase && activeCase.id !== caseChoice) useMarketplaceCase.getState().set(activeCase.id);
+  }, [activeCase, caseChoice, requestedCase]);
 
   const set = (patch: Partial<LawyerFilters>) => setOverrides((o) => ({ ...o, ...patch }));
   const clear = () => setOverrides({ ...defaultFilters() });
