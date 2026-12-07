@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useEngagementMessagesQuery, useMarkEngagementMessagesReadMutation, usePostEngagementMessageMutation } from "@/lib/lawyer-requests/messages";
+import { useEligibleEvidence, useEngagementMessagesQuery, useMarkEngagementMessagesReadMutation, usePostEngagementMessageMutation } from "@/lib/lawyer-requests/messages";
+import { ApiError } from "@/lib/api/fetch";
 
 export const MESSAGE_MAX_LENGTH = 5000;
 
@@ -14,7 +15,18 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
   const post = usePostEngagementMessageMutation(requestId, claimId);
   const { mutate: markRead, isPending: marking } = useMarkEngagementMessagesReadMutation(requestId, claimId);
   const [draft, setDraft] = useState("");
-  const [documentId, setDocumentId] = useState("");
+  const [selection, setSelection] = useState({ id: "", revisionId: "" });
+  const retry = useRef<{ input: string; key: string } | null>(null);
+  const evidenceSharing = thread.data?.evidenceSharing === true;
+  const eligible = useEligibleEvidence(requestId, evidenceSharing);
+  const files = eligible.data?.pages.flatMap(page => page.items) ?? [];
+  const documentId = selection.id;
+  const [confirmingEvidence, setConfirmingEvidence] = useState(false);
+  function setDocumentId(id: string) {
+    setSelection({ id, revisionId: files.find(file => file.documentId === id)?.revisionId ?? "" });
+    retry.current = null;
+    setConfirmingEvidence(false);
+  }
   const [error, setError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -29,22 +41,44 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [messages.length]);
 
-  function send(e?: { preventDefault: () => void }) {
+  function send(e?: { preventDefault: () => void }, confirmed = false) {
     e?.preventDefault();
     const body = draft.trim();
-    if (!body && !documentId) return;
+    if (post.isPending || (!body && !documentId)) return;
+    if (documentId && evidenceSharing !== Boolean(selection.revisionId)) {
+      setDocumentId("");
+      return;
+    }
+    if (selection.revisionId && !confirmed) {
+      setConfirmingEvidence(true);
+      return;
+    }
+    setConfirmingEvidence(false);
+    const input = { ...(body ? { body } : {}), ...(documentId ? { documentId } : {}),
+      ...(selection.revisionId ? { expectedRevisionId: selection.revisionId } : {}) };
+    const signature = JSON.stringify(input);
+    if (selection.revisionId && retry.current?.input !== signature) retry.current = { input: signature, key: crypto.randomUUID() };
     setError("");
     post.mutate(
-      { ...(body ? { body } : {}), ...(documentId ? { documentId } : {}) },
+      { ...input, ...(selection.revisionId ? { key: retry.current?.key } : {}) },
       {
         onSuccess: () => {
           setDraft("");
           setDocumentId("");
         },
-        onError: (err) => setError(err instanceof Error ? err.message : "Couldn't send your message. Try again."),
+        onError: (err) => {
+          if (err instanceof ApiError && err.code === "EVIDENCE_REVISION_STALE") {
+            setDocumentId("");
+            void eligible.refetch();
+          }
+          setError(err instanceof Error ? err.message : "Couldn't send your message. Try again.");
+        },
       },
     );
   }
 
-  return { thread, messages, unread, post, draft, setDraft, documentId, setDocumentId, error, endRef, send };
+  return {
+    thread, messages, unread, post, draft, setDraft, documentId, setDocumentId, error, endRef,
+    send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence,
+  };
 }

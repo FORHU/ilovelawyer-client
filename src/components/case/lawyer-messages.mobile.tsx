@@ -56,7 +56,7 @@ export function LawyerMessagesMobile(props: LawyerMessagesProps) {
 /** The conversation, over the whole screen. Opened from the card; the back button closes it. */
 function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire = false, onClose }: LawyerMessagesProps & { onClose: () => void }) {
   const t = useT();
-  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, send } = useLawyerMessages({ requestId, claimId, markReadWhen: false });
+  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence } = useLawyerMessages({ requestId, claimId, markReadWhen: false });
   const [picking, setPicking] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -78,9 +78,10 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [draft]);
 
-  const shared = c.documents.find((d) => d.id === documentId);
+  const documents = evidenceSharing ? files.map((file) => ({ id: file.documentId, name: file.filename })) : c.documents;
+  const shared = documents.find((d) => d.id === documentId);
   // Documents go only to the lawyer you hired (phase 5b).
-  const canShare = !beforeHire && c.documents.length > 0;
+  const canShare = !beforeHire && thread.isSuccess && (evidenceSharing || documents.length > 0);
 
   return createPortal(
     <div ref={panel} role="dialog" aria-modal="true" aria-label={t("Messages with {name}", { name: lawyerName })} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-surface outline-none">
@@ -134,7 +135,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
               <form onSubmit={send}>
                 <ComposerPill>
                   {canShare && (
-                    <ComposerButton aria-label={t("Share a document")} onClick={() => setPicking(true)}>
+                    <ComposerButton aria-label={t("Share a document")} disabled={post.isPending} onClick={() => setPicking(true)}>
                       <Paperclip size={20} aria-hidden="true" />
                     </ComposerButton>
                   )}
@@ -162,6 +163,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
       </ChatScreen>
 
       <BottomSheet open={picking} onClose={() => setPicking(false)} title={t("Share a document")}>
+        {evidenceSharing && <p className="px-4 py-2 text-[13px] text-muted">{t("New uploads stay private until you send them to {name}.", { name: lawyerName })}</p>}
         <SheetRow
           selected={documentId === ""}
           onSelect={() => {
@@ -171,7 +173,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
         >
           {t("No document")}
         </SheetRow>
-        {c.documents.map((d) => (
+        {documents.map((d) => (
           <SheetRow
             key={d.id}
             icon={<FileText size={18} />}
@@ -184,6 +186,17 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
             {d.name}
           </SheetRow>
         ))}
+        {evidenceSharing && eligible.hasNextPage && !eligible.isFetching && (
+          <SheetRow onSelect={() => void eligible.fetchNextPage()}>{t("Load more documents")}</SheetRow>
+        )}
+        {evidenceSharing && eligible.isError && (
+          <SheetRow onSelect={() => void eligible.refetch()}>{t("Retry loading files")}</SheetRow>
+        )}
+      </BottomSheet>
+      <BottomSheet open={confirmingEvidence && !!shared} onClose={() => setConfirmingEvidence(false)} title={t("Confirm file sharing")}>
+        {shared && <p className="break-words px-4 py-2 text-[13px]">{t("Share {file} with {name}?", { file: shared.name, name: lawyerName })}</p>}
+        <SheetRow onSelect={() => send(undefined, true)}>{t("Confirm file sharing")}</SheetRow>
+        <SheetRow onSelect={() => setConfirmingEvidence(false)}>{t("Cancel")}</SheetRow>
       </BottomSheet>
     </div>,
     document.body,

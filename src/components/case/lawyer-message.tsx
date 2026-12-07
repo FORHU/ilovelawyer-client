@@ -38,6 +38,15 @@ export function LawyerMessage({ message, large = false }: { message: EngagementM
           </div>
         </div>
       )}
+      {message.attachment && (
+        <div className="flex items-center gap-2.5 rounded-card border border-line px-3 py-2">
+          <FileText size={16} className="shrink-0 text-muted" aria-hidden="true" />
+          <div className="min-w-0 text-[13px]">
+            <div className="truncate font-medium text-ink">{message.attachment.filename ?? t("File unavailable")}</div>
+            <div className="text-[11.5px] text-muted">{formatDay(message.attachment.sharedAt)}</div>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
