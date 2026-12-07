@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { caseFileOf, type CaseFileRow } from "@/lib/cases/case-file";
 import { useCaseQuery } from "@/lib/cases/queries";
 import { useQuestionsStatusQuery } from "@/lib/cases/questions";
@@ -13,12 +14,13 @@ import { useStoryIntakeQuery } from "@/lib/cases/story";
 /** What "Your case" lists: the problem, each detail the client has given (caseFileOf), and the
  * documents. Answers show the moment they're saved: the questions' own state is the source. */
 function useCaseFile(caseId: string) {
+  const { regionQuestion } = useSite();
   const questions = useQuestionsStatusQuery(caseId).data;
   const fields = useStoryIntakeQuery(caseId).data?.formFields;
   const theCase = useCaseQuery(caseId).data;
   return {
     title: theCase?.title ?? "",
-    rows: caseFileOf(questions, fields, theCase),
+    rows: caseFileOf(questions, fields, theCase, regionQuestion),
     documents: theCase?.documents.length ?? 0,
   };
 }

@@ -63,23 +63,23 @@ export function withSeparators(text: string, locale?: string): string {
  * mentioned yet aren't listed: the questions are the way to them.
  */
 export function caseFileOf(questions: Pick<QuestionsState, "history" | "current" | "correctedDetails"> | null | undefined, fields: IntakeFormFields | null | undefined,
-  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">): CaseFileRow[] {
+  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">, ukRegion = true): CaseFileRow[] {
   const rows: CaseFileRow[] = [];
   for (const { detail, label } of DETAILS) {
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
     const corrected = questions?.correctedDetails?.[detail];
     const said = corrected === undefined
-      ? asked.filter((h) => !h.skipped).map((h) => (h.value === undefined ? h.answer : h.value)?.trim()).filter(Boolean)
+      ? asked.filter((h) => !h.skipped).map((h) => (detail !== "place" && h.value === undefined ? h.answer : h.value)?.trim()).filter(Boolean)
       : corrected ? [corrected] : [];
     if (said.length) {
       rows.push({ detail, label, value: withSeparators(said.join(" · "), "en"), state: "filled" });
       continue;
     }
     if (detail === "place" && corrected === undefined) {
-      const region = casePlace?.ukJurisdiction;
+      const region = ukRegion ? casePlace?.ukJurisdiction : null;
       const storyTown = fields?.incidentTown;
       const town = casePlace?.where?.trim() || (region && storyTown?.ukJurisdiction !== region ? null : storyTown?.text);
-      const value = casePlace?.outsideUk ? "Outside the UK" : [town, region].filter(Boolean).join(", ");
+      const value = ukRegion && casePlace?.outsideUk ? "Outside the UK" : [town, region].filter(Boolean).join(", ");
       if (value) {
         rows.push({ detail, label, value, state: "filled" });
         continue;

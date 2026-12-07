@@ -19,6 +19,14 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it.each([["Leeds", true, "Leeds, England and Wales"], ["대전", false, "대전"], ["Cebu City", false, "Cebu City"]])(
+    "shows the saved place %s when an old transcript misfiled a correction as a location",
+    (where, regionQuestion, expected) => {
+      const history = [{ id: "place", question: "Where?", why: "", answer: "The supplier is Delta.", skipped: false }];
+      const rows = caseFileOf({ history, current: null }, fields(), { where: String(where), ukJurisdiction: "England and Wales" }, Boolean(regionQuestion));
+      expect(rows.find((r) => r.detail === "place")?.value).toBe(expected);
+    },
+  );
   it("shows the town recorded from the opening story on the first question and after reopening", () => {
     const place = { where: "Leeds", ukJurisdiction: "England and Wales" as const };
     const rows = caseFileOf({ history: [], current: current("terms") }, fields(), place);
