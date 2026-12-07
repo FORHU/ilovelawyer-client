@@ -1,5 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/fetch";
 import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
 import type { Case, CaseDocument, CaseIntake } from "@/lib/types";
 import {
@@ -182,18 +183,27 @@ export function useUpdateCaseMutation(caseId: string) {
   });
 }
 
+/** Delete now couldn't erase the case's chats (503 CASE_ERASURE_UNAVAILABLE). UK and PH have then
+ * scheduled it for deletion in 30 days instead; on KR nothing was deleted and it stays archived. */
+export const isErasureUnavailable = (err: unknown) => err instanceof ApiError && err.code === "CASE_ERASURE_UNAVAILABLE";
+
 /** Archive, restore and delete move a case between lists, so every case query is refreshed. */
 function useCaseRemovalMutation<T>(fn: (id: string) => Promise<T>) {
   const queryClient = useQueryClient();
   const userId = useUserId();
+  const refresh = (id: string) => {
+    queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
+    queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
+    queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+  };
   return useMutation({
     mutationFn: fn,
-    onSuccess: (_result, id) => {
-      queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
-      queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
-      queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+    onSuccess: (_result, id) => refresh(id),
+    // A failed Delete now still scheduled the case: it has moved to Pending deletion.
+    onError: (err, id) => {
+      if (isErasureUnavailable(err)) refresh(id);
     },
   });
 }

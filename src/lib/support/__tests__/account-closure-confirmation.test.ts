@@ -32,9 +32,19 @@ describe("account closure confirmation", () => {
     if (step === "PASSWORD") expect(html).toContain('type="password"');
   });
 
-  it.each(["UK", "KR"] as const)("keeps self-service closure unavailable for %s", (tenant) => {
-    const html = render(tenant);
+  it("keeps self-service closure unavailable for UK", () => {
+    const html = render("UK");
     expect(html).toContain("Self-service account closure is currently unavailable");
     expect(html).not.toContain("<form");
+  });
+
+  // #1087: KR clients close their own account, once no lawyer request is open (the API's 409
+  // OPEN_LAWYER_REQUESTS, shown as the BLOCKING card).
+  it.each(["WARN", "PASSWORD", "CONFIRM"])("offers KR the same closure at %s", (step) => {
+    screen.step = step;
+    const html = render("KR");
+    expect(html).toContain("<form");
+    expect(html).not.toContain("Self-service account closure is currently unavailable");
+    if (step !== "WARN") expect(html).toContain("Schedule account closure</button>");
   });
 });
