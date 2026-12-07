@@ -16,6 +16,7 @@ import { DraftsSection } from "./drafts";
 import { PendingCases } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, formatDate, notesLine, useCasesList, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 
 /** Name, created, updated, lawyer, menu. */
 const GRID = "grid grid-cols-[minmax(180px,2fr)_104px_104px_150px_44px] items-center gap-4";
@@ -74,6 +75,8 @@ export function CasesListDesktop() {
     searching, emptyAll,
   } = useCasesList();
   const t = useT();
+  // KR clients don't pay, so a case's credits mean nothing to them.
+  const kr = useSite().code === "KR";
 
   if (hidden) return <div className="flex-1" />;
 
@@ -163,8 +166,8 @@ export function CasesListDesktop() {
                       </span>
                     )}
                     <span className="text-[11px] text-muted">
-                      {areasLabel(c.areas)} · {c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length })} ·{" "}
-                      {t("{n} credits", { n: c.credits })}
+                      {areasLabel(c.areas)} · {c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length })}
+                      {!kr && <> · {t("{n} credits", { n: c.credits })}</>}
                     </span>
                   </>
                 );

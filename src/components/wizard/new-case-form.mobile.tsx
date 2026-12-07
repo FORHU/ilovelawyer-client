@@ -112,7 +112,7 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
             {!last ? t("Continue") : creating ? t("Creating…") : t("Create case")}
           </Button>
         </div>
-        <p className="mt-2 text-center text-[11.5px] text-muted">{t("Free · includes {included} chat credits", { included })}</p>
+        {!kr && <p className="mt-2 text-center text-[11.5px] text-muted">{t("Free · includes {included} chat credits", { included })}</p>}
       </ChatBar>
     </ChatScreen>
   );

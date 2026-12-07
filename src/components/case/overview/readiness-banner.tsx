@@ -34,7 +34,9 @@ export function ReadinessBanner({
   const aiOpen = site.intakeChat === "open";
   const met = criteria.filter((cr) => cr.met).length;
   const left = criteria.length - met;
-  const canUpdate = aiOpen && intake.updates.allowed && intake.updates.leftToday > 0;
+  // KR has no daily limit on updates (#291), so there's no count to show or run out of.
+  const unlimited = site.code === "KR";
+  const canUpdate = aiOpen && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
   const t = useT();
 
   return (
@@ -93,6 +95,7 @@ export function ReadinessBanner({
         <Freshness
           intake={intake}
           canUpdate={canUpdate}
+          unlimited={unlimited}
           updatePending={updatePending}
           onUpdate={onUpdate}
         />
@@ -123,11 +126,13 @@ export function ReadinessBanner({
 function Freshness({
   intake,
   canUpdate,
+  unlimited,
   updatePending,
   onUpdate,
 }: {
   intake: CaseIntake;
   canUpdate: boolean;
+  unlimited: boolean;
   updatePending: boolean;
   onUpdate: () => void;
 }) {
@@ -160,7 +165,9 @@ function Freshness({
         >
           {updatePending
             ? t("Updating…")
-            : canUpdate
+            : unlimited
+              ? t("Update")
+              : canUpdate
               ? t("Update · {remaining} left today", { remaining: intake.updates.leftToday })
               : t("No updates left today")}
         </button>

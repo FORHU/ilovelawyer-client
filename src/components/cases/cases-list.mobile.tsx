@@ -16,6 +16,7 @@ import { DraftsSection } from "./drafts";
 import { PendingCases } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, PAGE_SIZE, notesLine, useCasesList, type CaseMenuItem, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { currentLang, currentLocale } from "@/lib/i18n/translate";
 
 // "12 Nov", or "11월 12일" in Korean.
@@ -25,6 +26,8 @@ const shortDate = (iso: string) => new Intl.DateTimeFormat(currentLocale(), { da
 function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean; request?: string; onMenu: () => void }) {
   const note = notesLine(c.notes);
   const t = useT();
+  // KR clients don't pay, so a case's credits mean nothing to them.
+  const kr = useSite().code === "KR";
   const docs = c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length });
   const body = (
     <>
@@ -37,7 +40,7 @@ function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean
           <FileText size={12} aria-hidden="true" />
           {docs}
         </span>
-        <span className="tabular-nums">{t("{n} credits", { n: c.credits })}</span>
+        {!kr && <span className="tabular-nums">{t("{n} credits", { n: c.credits })}</span>}
       </span>
       <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[13px]">
         <span className={cn("font-medium", request ? "text-gold" : "text-muted")}>{request ?? (archived ? t("Archived") : t("No lawyer request"))}</span>
