@@ -53,7 +53,7 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
         </div>
       </div>
       <div className="flex shrink-0 gap-2">
-        {kr ? <span className="self-center text-sm">{c.credits} {t("credits")}</span> : <button
+        {kr ? null : <button
           type="button"
           onClick={() => usePayment.getState().openFor(c.id)}
           data-tour="case-credits"

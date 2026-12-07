@@ -116,7 +116,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
             </Button>
             <div className="flex items-center gap-3.5">
               <div className="hidden text-xs text-muted md:block">
-                {t("Free · includes {included} chat credits", { included })}
+                {!kr && t("Free · includes {included} chat credits", { included })}
               </div>
               <Button className="px-[26px] disabled:!opacity-60" onClick={onNext} disabled={creating}>
                 {step < WIZARD_STEPS ? t("Continue") : creating ? t("Creating…") : t("Create case")}

@@ -12,8 +12,6 @@ import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-ans
 import { CitationText } from "@/components/case/citation-text";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
-import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
-import { useLanguage } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { usePayment } from "@/lib/payment-store";
@@ -35,7 +33,6 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
   // (not the feature generally) keeps the two from duplicating each other; a later, different
   // open question still gets its own suggestions normally.
   const { regionQuestion, code } = useSite();
-  const { lang } = useLanguage();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -207,13 +204,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
           <SensitiveInfoNotice />
           {notice && <div className="text-center text-[12.5px] text-ink-2">{notice}</div>}
           {recorder.error && <div className="text-center text-[12.5px] text-error">{recorder.error}</div>}
-          {out && code === "KR" && (
-          <div className="space-y-2 p-3">
-            <p>{lang === "ko" ? "무료 AI 메시지를 모두 사용했습니다. 무료로 변호사에게 상담을 요청할 수 있습니다." : "You have used your free AI messages. Ask a lawyer for free."}</p>
-            {!openRequest && <ChooseLawyerLink caseId={c.id} />}
-          </div>
-        )}
-        {out && code !== "KR" && (
+          {out && (
             <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-subtle px-4 py-3">
               <div className="min-w-[180px] flex-1 text-[13px] leading-[1.5]">
                 <b>You&apos;re out of chat credits for this case.</b> Top up to keep going.
@@ -340,7 +331,9 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   ? "Transcribing…"
                   : upload.isPending || attachmentPending
                     ? "Uploading…"
-                    : t("{credits} credits", { credits })}
+                    : code === "KR"
+                      ? null
+                      : t("{credits} credits", { credits })}
             </span>
             {thinking ? (
               <button
