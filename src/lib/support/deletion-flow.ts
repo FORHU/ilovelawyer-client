@@ -31,13 +31,14 @@ export function blockingFromError(err: unknown): SupportBlockingRequest[] | null
 export const requestHref = (request: Pick<SupportBlockingRequest, "caseId">) => `/cases/${request.caseId}?tab=lawyer`;
 
 export const BLOCKING_ACTION_LABEL: Record<SupportBlockingRequest["action"], string> = {
-  WITHDRAW: "Withdraw",
-  END: "End",
-  REVIEW: "Review",
+  WITHDRAW: msg("Withdraw"),
+  END: msg("End"),
+  REVIEW: msg("Review"),
 };
 
-export const BLOCKED_TEXT =
-  "I can't delete your account yet. These lawyer requests are still open. Once they're withdrawn or ended, come back and I'll take you through it.";
+export const BLOCKED_TEXT = msg(
+  "I can't delete your account yet. These lawyer requests are still open. Once they're withdrawn or ended, come back and I'll take you through it.",
+);
 
 /** A wrong password is the one error worth telling apart: the field can be tried again. */
 export const isWrongPassword = (err: unknown) => err instanceof ApiError && err.status === 400 && /password/i.test(err.message);

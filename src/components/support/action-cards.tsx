@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { tr } from "@/lib/i18n/translate";
 import { CheckCircle2, Clock, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { CLIENT_REQUEST_STATUSES, clientRequestStatusLabel, type ClientRequestStatus } from "@/lib/client-handoff";
@@ -102,7 +103,7 @@ export function ActionCardView({ card }: { card: SupportActionCard }) {
       );
     case "BLOCKING":
       return (
-        <ul aria-label="Open lawyer requests" className="flex w-full flex-col gap-2">
+        <ul aria-label={tr("Open lawyer requests")} className="flex w-full flex-col gap-2">
           {card.requests.map((r) => (
             <li key={r.id} className={cn(row, "border-error-line")}>
               <span className="break-words text-[15px] font-semibold text-ink">{r.caseTitle}</span>
@@ -112,7 +113,7 @@ export function ActionCardView({ card }: { card: SupportActionCard }) {
                 onClick={closeSupport}
                 className="mt-1 inline-flex min-h-11 items-center justify-center self-start rounded-full border border-line-chip bg-surface px-5 text-[14px] font-medium text-ink hover:border-line-hover"
               >
-                {BLOCKING_ACTION_LABEL[r.action]}
+                {tr(BLOCKING_ACTION_LABEL[r.action])}
                 <span className="sr-only">: {r.caseTitle}</span>
               </Link>
             </li>

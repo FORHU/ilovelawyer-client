@@ -96,8 +96,7 @@ function AppearanceTab() {
 function AccountTab() {
   const logout = useLogoutMutation();
   const t = useT();
-  const site = useSite().code;
-  const canClose = site === "PH";
+  const canClose = useSite().selfServiceAccountClosure;
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-6 py-5">
