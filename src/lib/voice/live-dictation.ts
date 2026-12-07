@@ -63,6 +63,9 @@ export function tickAction({
 }
 
 export const MIC_OFF = msg("Microphone is off. You can type instead, or allow it in your browser settings.");
+export const NO_MIC = msg("No microphone was found. Connect one and try again, or type instead.");
+export const MIC_BUSY = msg("The microphone could not be opened. Check your input device and try again.");
+export const START_TIMEOUT = msg("The speech service did not respond. Try again, or type instead.");
 export const UNSUPPORTED = msg("Voice input isn't available in this browser. You can type instead.");
 export const NOTHING_HEARD = msg("We didn't catch anything. Try again, or type instead.");
 export const FAILED = msg("We couldn't turn that into text. You can type instead.");
@@ -73,7 +76,10 @@ export const LONG_ENOUGH = msg("That's as long as one recording can be, so we st
 /** What a refused start tells the person. The API's own message says why (consent off, AI not open
  * on this site, too many tries), so it is shown as it is; only a missing one falls back. */
 export function refusalMessage(ack: unknown): string {
-  const message = (ack as { message?: unknown } | null)?.message;
+  const refusal = ack as { message?: unknown; code?: unknown } | null;
+  if (refusal?.code === "DICTATION_LANGUAGE_UNAVAILABLE") return msg("On-device speech recognition is unavailable for this language. You can type instead.");
+  if (refusal?.code === "DICTATION_PROVIDER_UNAVAILABLE") return msg("The speech service is unavailable. You can type instead.");
+  const message = refusal?.message;
   return typeof message === "string" && message.trim() ? message : FAILED;
 }
 

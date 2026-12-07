@@ -80,11 +80,13 @@ function SearchView({
   onOpen,
   onSuggest,
   hasSuggestions,
+  requireSearch,
 }: {
   state: SearchState;
   onOpen: (id: string) => void;
   onSuggest: () => void;
   hasSuggestions: boolean;
+  requireSearch: boolean;
 }) {
   const { typed, setTyped, submitted, setSubmitted, filters, setFilters } = state;
   const t = useT();
@@ -92,7 +94,8 @@ function SearchView({
   const aiOpen = useSite().intakeChat === "open";
 
   const q = [submitted, ...FILTERS.filter((f) => filters.has(f.id)).map((f) => f.operator)].filter(Boolean).join(" ");
-  const search = useGmailSearch(q);
+  const canSearch = !requireSearch || submitted.length > 0;
+  const search = useGmailSearch(q, canSearch);
   const rows = search.data?.pages.flatMap((p) => p.messages) ?? [];
 
   const submit = (e: FormEvent) => {
@@ -123,7 +126,7 @@ function SearchView({
             className="h-[42px] w-full rounded-full border border-line-input bg-surface pl-[38px] pr-3.5 text-[14px] outline-none focus-visible:border-gold"
           />
         </label>
-        <Button type="submit" variant="dark" className="!h-[42px] !px-5">
+        <Button type="submit" disabled={requireSearch && !typed.trim()} variant="dark" className="!h-[42px] !px-5">
           {t("Search")}
         </Button>
       </form>
@@ -143,9 +146,9 @@ function SearchView({
         })}
       </p>
 
-      {search.error && <ErrorBox message={(search.error as Error).message} />}
+      {canSearch && search.error && <ErrorBox message={(search.error as Error).message} />}
 
-      {search.isPending && !search.error ? (
+      {!canSearch ? null : search.isPending && !search.error ? (
         <p className="py-6 text-center text-[13px] text-ink-2">{t("Searching your Gmail…")}</p>
       ) : rows.length === 0 && !search.error ? (
         <p className="py-6 text-center text-[13px] text-ink-2">{t("No emails match. Try fewer words or turn off a filter.")}</p>
@@ -157,7 +160,7 @@ function SearchView({
         </ul>
       )}
 
-      {search.hasNextPage && (
+      {canSearch && search.hasNextPage && (
         <Button variant="soft" onClick={() => search.fetchNextPage()} disabled={search.isFetchingNextPage} className="self-center">
           {search.isFetchingNextPage ? t("Loading…") : t("Show more")}
         </Button>
@@ -325,7 +328,7 @@ export function GmailImportModal({ caseId, open, onClose, suggestionId, onStage 
       ) : showSuggestions ? (
         <SuggestionsView suggest={suggest} onBack={() => setShowSuggestions(false)} onOpen={setOpenId} />
       ) : (
-        <SearchView state={search} onOpen={setOpenId} onSuggest={openSuggestions} hasSuggestions={!!suggest.data} />
+        <SearchView requireSearch={!!onStage} state={search} onOpen={setOpenId} onSuggest={openSuggestions} hasSuggestions={!!suggest.data} />
       )}
     </Modal>
   );

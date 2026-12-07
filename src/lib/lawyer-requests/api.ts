@@ -121,6 +121,7 @@ export interface PaymentStart {
 /** LawyerRequestForClient in the contract. */
 export interface LawyerRequest {
   approvalConsented?: boolean;
+  selectiveSharing?: boolean;
   /** Missing on older responses. Existing quote-based requests keep their original workflow. */
   workflow?: "KR_DIRECT" | "DIRECT" | "LEGACY";
   id: string;
@@ -208,12 +209,43 @@ export function getEligibility(caseId: string) {
 }
 
 /** The consent for asking every matching lawyer, or (`direct`) one lawyer by name first. */
-export function getConsent(direct = false) {
-  return apiFetch<LawyerRequestConsent>(`/api/client/lawyer-requests/consent${direct ? "?direct=true" : ""}`);
+export interface ConsultationPreview {
+  requestSummary: string;
+  caseAreas: string[];
+  summary: string;
+  summaryVersion: string;
+  documents: { id: string; name: string }[];
+}
+
+export type ConsultationSelection = {
+  summaryVersion: string;
+  sharedDocumentIds: string[];
+  shareConversation: boolean;
+  conflictNames?: string[];
+};
+
+export const consultationPreviewKey = (site: string, userId: string | undefined, caseId: string) =>
+  ["consultation-preview", site, userId, caseId] as const;
+
+export function useConsultationPreview(caseId: string, enabled: boolean) {
+  const userId = useUserId();
+  const site = useSite().code;
+  return useQuery({
+    queryKey: consultationPreviewKey(site, userId, caseId),
+    queryFn: () => apiFetch<ConsultationPreview>(`/api/client/cases/${encodeURIComponent(caseId)}/consultation-preview`),
+    enabled: enabled && !!userId,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function getConsent(direct = false, selective = false) {
+  return apiFetch<LawyerRequestConsent>(`/api/client/lawyer-requests/consent${direct ? `?direct=true${selective ? "&selective=true" : ""}` : ""}`);
 }
 
 /** With `lawyerId`, only that lawyer is offered it for 24 hours; then it goes to every matching lawyer. */
-export function createLawyerRequest(input: { caseId: string; note: string; consentVersion: string; consentAccepted: true; sharing?: KrSharing; lawyerId?: string }) {
+export function createLawyerRequest(input: { caseId: string; note: string; consentVersion: string; consentAccepted: true; sharing?: KrSharing; lawyerId?: string } & Partial<ConsultationSelection>) {
   return requestFrom(post<LawyerRequest>("/api/client/lawyer-requests", input));
 }
 
@@ -352,9 +384,9 @@ export function useLawyerRequestQuery(id: string | null) {
   });
 }
 
-export function useConsentQuery(enabled: boolean, direct = false) {
+export function useConsentQuery(enabled: boolean, direct = false, selective = false) {
   const site = useSite().code;
-  return useQuery({ queryKey: ["lawyer-request-consent", site, direct], queryFn: () => getConsent(direct), enabled, staleTime: 1000 * 60 * 10 });
+  return useQuery({ queryKey: ["lawyer-request-consent", site, direct, selective], queryFn: () => getConsent(direct, selective), enabled, staleTime: 1000 * 60 * 10 });
 }
 
 /** Every query a change to one case's request can affect: that case's own keys, plus the
@@ -383,7 +415,7 @@ export function useCreateLawyerRequestMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (input: { note: string; consentVersion: string; sharing?: KrSharing; lawyerId?: string }) => createLawyerRequest({ caseId, ...input, consentAccepted: true }),
+    mutationFn: (input: { note: string; consentVersion: string; sharing?: KrSharing; lawyerId?: string } & Partial<ConsultationSelection>) => createLawyerRequest({ caseId, ...input, consentAccepted: true }),
     // The new request is the case's open one from now: shown right away, before the refetch, so
     // nothing in between offers a lawyer as if none was asked (the form's own onSuccess runs after
     // this, and drops a lawyer chosen first).

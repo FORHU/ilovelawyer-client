@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Check, Keyboard, Loader2, Mic, Plus, RotateCcw, Sparkles, WifiOff, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen } from "@/components/mobile/chat";
 import { useDevice } from "@/components/device/device-provider";
 import { LiveDictationStatus } from "@/components/cases/live-dictation-status";
@@ -15,6 +15,9 @@ import { STORY_FIX_MAX_LENGTH, STORY_MAX_LENGTH, STORY_MIN_LENGTH, offersSuggest
 import { useSite } from "@/components/site/site-provider";
 import type { StoryFact } from "@/lib/cases/api";
 import { useStory, type StoryController, type StoryProps } from "./use-story";
+import Link from "next/link";
+import { directoryHref } from "@/components/lawyers/case-route";
+import { StoryFilePicker, StoryUploadStatus } from "./story-files";
 import { StoryLines } from "./story-lines";
 
 /** The story-first way into a new case: "What happened? Just tell us.", by voice or typing, then
@@ -24,15 +27,12 @@ export function StoryIntake(props: StoryProps) {
   const t = useT();
   const s = useStory(props);
   const mobile = useDevice() === "mobile";
-  const screen = screenName(s, mobile);
+  const screen = screenName(s);
   const body = <ScreenBody s={s} />;
-  // The first screen's buttons are its own big ones; while reading there's nothing to press yet.
+  // The first screen has its own voice and typing actions.
   // A desktop's Continue sits in the story card's footer (ScreenBody), under the words it sends.
   const actions =
-    screen === "choose" || screen === "check-reading" || (!mobile && screen === "edit") ? null : <ScreenActions s={s} props={props} />;
-  // The first screen on a phone: the mic and Type sit in a dock at the bottom, under the thumb.
-  const dock = mobile && screen === "choose" ? <TalkDock s={s} /> : null;
-
+    screen === "choose" || (!mobile && screen === "edit") ? null : <ScreenActions s={s} props={props} />;
   // Each new screen is announced from its heading, so a screen reader hears where it is. Not on the
   // first one (the page's own focus stands), and not away from a box the new screen put the cursor in.
   const heading = useRef<HTMLDivElement>(null);
@@ -65,6 +65,8 @@ export function StoryIntake(props: StoryProps) {
           </p>
         )}
         {body}
+        {screen === "choose" && <StoryFilePicker disabled={s.sending} />}
+        {s.caseId && <StoryUploadStatus caseId={s.caseId} />}
         {s.error && (
           <p role="alert" className="text-[14px] leading-[1.45] text-error">
             {s.error}
@@ -84,7 +86,6 @@ export function StoryIntake(props: StoryProps) {
           <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
         </ChatBar>
       )}
-      {dock && <ChatBar>{dock}</ChatBar>}
     </ChatScreen>
   );
 }
@@ -195,7 +196,7 @@ function TalkButton({ s }: { s: StoryController }) {
   return (
     <button
       type="button"
-      onClick={s.recorder.start}
+      onClick={s.startTalking}
       data-no-tap
       aria-label={t("Tap to start talking")}
       className="flex size-18 shrink-0 items-center justify-center rounded-full bg-gold text-white shadow-[0_0_0_8px_var(--color-gold-soft)] transition-[background-color,transform] hover:bg-gold-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-[12px] focus-visible:outline-gold motion-reduce:transition-none"
@@ -222,25 +223,15 @@ function Disclaimer() {
   return <p className="text-[12.5px] text-ink-2">{t("AI guidance, not legal advice.")}</p>;
 }
 
-/** A phone's first screen, at the bottom: Type on the left, the mic in the middle, under the thumb. */
-function TalkDock({ s }: { s: StoryController }) {
+function TalkChoice({ s }: { s: StoryController }) {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-1 pt-2">
-      <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center">
-        <button
-          type="button"
-          onClick={s.typeInstead}
-          className="flex min-h-11 items-center gap-1.5 justify-self-start rounded-full px-3 text-[14px] font-medium text-ink-2 hover:text-ink"
-        >
-          <Keyboard size={18} aria-hidden="true" />
-          {t("Type")}
-        </button>
-        <TalkButton s={s} />
-        <span />
-      </div>
-      <p className="pt-2 text-[13px] font-medium text-ink-2">{t("Tap to start talking")}</p>
-      {/* In the dock, not the scroll area, so it's never hidden under the bar. */}
+    <div className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-8 md:py-12">
+      <TalkButton s={s} />
+      <p className="mt-2 text-[15px] font-medium text-ink">{t("Tap to start talking")}</p>
+      <Button variant="soft" size="md" onClick={s.typeInstead}>
+        <Keyboard size={18} aria-hidden="true" />{t("Type it instead")}
+      </Button>
       <Disclaimer />
     </div>
   );
@@ -366,7 +357,7 @@ function CardMic({ s, className }: { s: StoryController; className?: string }) {
   return (
     <button
       type="button"
-      onClick={s.recorder.start}
+      onClick={s.startTalking}
       disabled={s.sending}
       data-no-tap
       className={cn(
@@ -439,18 +430,14 @@ function ContinueButton({ s, className, size = "lg" }: { s: StoryController; cla
   );
 }
 
-/** Which screen shows, from where the story is: also what moves focus to a new heading. A desktop
- * opens on the text box (most people there type), with the mic inside it; a phone opens on the
- * big mic first. */
-function screenName(s: StoryController, mobile: boolean): string {
+/** The current intake screen also controls focus announcements. */
+function screenName(s: StoryController): string {
   if (s.view === "fix") return "fix";
   if (s.view === "check") return `check-${s.reading}`;
   if (s.recorder.phase !== "idle") return "listening";
-  return s.aiNoticePending || s.typing || s.text || !mobile ? "edit" : "choose";
+  return s.aiNoticePending || s.typing || s.text ? "edit" : "choose";
 }
 
-/** A phone's first screen: the heading and a few starters, with the mic in the dock below
- * (TalkDock), so it all fits without scrolling. */
 function ChooseScreen({ s }: { s: StoryController }) {
   const t = useT();
   const pick = (text: string) => {
@@ -468,6 +455,7 @@ function ChooseScreen({ s }: { s: StoryController }) {
           {t(s.recorder.error)}
         </p>
       )}
+      <TalkChoice s={s} />
       <section aria-labelledby="story-suggestions-title" className="flex flex-col gap-2.5">
         <h2 id="story-suggestions-title" className="text-[14px] font-medium text-ink-2">
           {t("Or start from one of these")}
@@ -490,7 +478,7 @@ function ScreenBody({ s }: { s: StoryController }) {
   const t = useT();
   const mobile = useDevice() === "mobile";
   const site = useSite().code;
-  const name = screenName(s, mobile);
+  const name = screenName(s);
   // Start over is asking to confirm, in the story card's footer.
   const [clearing, setClearing] = useState(false);
 
@@ -517,7 +505,7 @@ function ScreenBody({ s }: { s: StoryController }) {
     const short = s.text.trim().length < STORY_MIN_LENGTH;
     return (
       <>
-        <Heading eyebrow={t("Your story")} title={t("What happened? Just tell us.")}>
+        <Heading eyebrow={t("Your story")} title={t("What happened? Type it out.")}>
           {t("Start from the beginning. Plain words are fine, and so is a rough draft.")}
         </Heading>
         {s.recorder.error && (
@@ -569,6 +557,7 @@ function ScreenBody({ s }: { s: StoryController }) {
             )
           }
         />
+        <StoryFilePicker disabled={s.sending} />
         {offersSuggestions(s.text, t, site) && (
           <section aria-labelledby="story-starters-title" className="flex flex-col gap-3 pt-2">
             <div className="flex flex-col gap-0.5">
@@ -666,9 +655,10 @@ function ScreenBody({ s }: { s: StoryController }) {
 }
 
 function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) {
+  const canRequest = useSite().clientRequests === "open";
   const t = useT();
   const mobile = useDevice() === "mobile";
-  const name = screenName(s, mobile);
+  const name = screenName(s);
   const wide = mobile ? "w-full" : "";
 
   if (name === "choose") return null;
@@ -712,19 +702,13 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   }
 
   const caseId = s.caseId!;
-  if (s.reading === "reading") return null;
-  const startQuestions = (
-    <Button variant="primary" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>
-      {t("Start questions")}
-    </Button>
-  );
-  if (s.reading === "slow") return startQuestions;
   return (
     <>
-      {startQuestions}
-      <Button variant="quiet" size="sm" className={wide} onClick={s.openFix}>
-        {t("Something’s not right")}
-      </Button>
+      {s.reading === "understood" && <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Start questions")}</Link>}
+      {s.reading === "unread" && <Link href={`/cases/${encodeURIComponent(caseId)}/evidence`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Add your proof")}</Link>}
+      <Button variant="soft" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
+      {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}
+      {(s.reading === "understood" || s.reading === "unread") && <Button variant="quiet" size="sm" className={wide} onClick={s.openFix}>{t("Something’s not right")}</Button>}
     </>
   );
 }

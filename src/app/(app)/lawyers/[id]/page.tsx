@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { directoryHref, useDirectoryCase } from "@/components/lawyers/case-route";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Responsive } from "@/components/device/responsive";
@@ -15,10 +16,11 @@ import { ComingSoon } from "@/components/site/coming-soon";
 import { useT } from "@/components/site/language-provider";
 export default function LawyerProfilePage() {
   if (useSite().clientRequests !== "open") return <ComingSoon feature="lawyers" />;
-  return <LawyerProfile />;
+  return <Suspense fallback={null}><LawyerProfile /></Suspense>;
 }
 
 function LawyerProfile() {
+  const requestedCase = useDirectoryCase();
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const { data: lawyer, isLoading, error, refetch } = useLawyerQuery(id);
@@ -46,7 +48,7 @@ function LawyerProfile() {
       <div className="mx-auto flex w-full max-w-[640px] flex-col items-start gap-3 px-6 py-16">
         <h1 className="font-display text-[28px]">{t("Lawyer not found")}</h1>
         <p className="text-sm text-ink-2">{t("They may no longer be listed.")}</p>
-        <Link href="/lawyers" className="text-sm font-medium">
+        <Link href={directoryHref(requestedCase)} className="text-sm font-medium">
           {t("Back to all lawyers")}
         </Link>
       </div>

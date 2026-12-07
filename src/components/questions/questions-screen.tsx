@@ -29,8 +29,10 @@ export function QuestionsScreen({ caseId }: { caseId: string }) {
   let body: ReactNode;
   let bar: ReactNode = null;
   if (q.query.isError) {
-    body = <Unavailable q={q} caseHref={caseHref} />;
+    body = <Unavailable q={q} />;
+    bar = <Finished caseId={caseId} caseHref={caseHref} />;
   } else if (!q.state) {
+    bar = <Link href={`${caseHref}/evidence`} className={buttonClass("soft", "lg")}>{t("Skip to proof")}</Link>;
     body = (
       <div role="status" className="flex items-center gap-2.5 px-1 py-10 text-[15px] text-ink-2">
         <Loader2 size={18} className="text-gold motion-safe:animate-spin" aria-hidden="true" />
@@ -299,7 +301,7 @@ function Finished({ caseId, caseHref }: { caseId: string; caseHref: string }) {
 
 /** The questions couldn't be shown: the list couldn't be written, or the wait ran out. The case's
  * chat asks the same things freely, so it's always a way on. */
-function Unavailable({ q, caseHref }: { q: QuestionsController; caseHref: string }) {
+function Unavailable({ q }: { q: QuestionsController }) {
   const t = useT();
   const err = q.query.error;
   const message =
@@ -315,9 +317,6 @@ function Unavailable({ q, caseHref }: { q: QuestionsController; caseHref: string
         <Button variant="primary" size="lg" onClick={() => void q.query.refetch()} disabled={q.query.isFetching}>
           {q.query.isFetching ? t("Trying again…") : t("Try again")}
         </Button>
-        <Link href={caseHref} className={buttonClass("soft", "lg")}>
-          {t("Go to my case")}
-        </Link>
       </div>
     </div>
   );
