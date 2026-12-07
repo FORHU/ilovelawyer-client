@@ -12,6 +12,10 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:300
 export const COOKIE_PATHS = [
   "/api/auth/login",
   "/api/auth/verify-otp",
+  // Google sign-in and its password-confirmed link step set the same cookie. Called cross-origin,
+  // the cookie landed on the API's host, so a reload after a Google sign-in found no session.
+  "/api/auth/google",
+  "/api/auth/google/link",
   "/api/auth/refresh",
   "/api/auth/logout",
   "/api/auth/reset-password",
