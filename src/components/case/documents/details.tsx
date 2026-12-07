@@ -6,7 +6,9 @@ import { Modal } from "@/components/ui/modal";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { EvidenceNoteReview } from "@/components/evidence/evidence-note-review";
-import { useDeleteDocumentMutation, useMoveDocuments, useRetryDocumentMutation } from "@/lib/cases/queries";
+import { useDeleteDocumentMutation, useRetryDocumentMutation } from "@/lib/cases/queries";
+import { useFolderPath, useMoveToFolder } from "@/lib/cases/folders";
+import { MoveToFolderModal } from "./folder-dialogs";
 import type { CaseDocument, MissingEvidenceItem } from "@/lib/types";
 import { documentMeta, failureMessage, useDocumentStatus } from "../document-row";
 
@@ -19,7 +21,6 @@ export function DocumentDetails({
   originalError,
   citeLabels,
   overview,
-  folders,
   gap,
 }: {
   caseId: string;
@@ -30,7 +31,6 @@ export function DocumentDetails({
   originalError?: string;
   citeLabels: string[];
   overview: () => void;
-  folders: string[];
   gap: MissingEvidenceItem | null;
 }) {
   const site = useSite();
@@ -38,14 +38,16 @@ export function DocumentDetails({
     status = useDocumentStatus(doc);
   const retry = useRetryDocumentMutation(caseId),
     remove = useDeleteDocumentMutation(caseId);
-  const move = useMoveDocuments(caseId);
-  const [destination, setDestination] = useState<string | null>(null);
+  const move = useMoveToFolder(caseId);
+  const [moving, setMoving] = useState(false);
+  // The folder it's in, by name: the last of its breadcrumb.
+  const folderName = useFolderPath(caseId, doc.folderId ?? null).data?.at(-1)?.name;
   const [confirm, setConfirm] = useState(false);
   return (
     <Modal open onClose={close} title={doc.name} subtitle={documentMeta(doc)}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className={`rounded-full px-2 py-1 ${status.className}`}>{t(status.text)}</span>
-        <span>{doc.category || t("Unfiled")}</span>
+        <span>{doc.folderId ? (folderName ?? "…") : t("Unfiled")}</span>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button onClick={preview} disabled={previewing}>
@@ -55,47 +57,24 @@ export function DocumentDetails({
           variant="soft"
           onClick={() => {
             move.reset();
-            setDestination(doc.category ?? "");
+            setMoving(true);
           }}
         >
           {t("Move to folder")}
         </Button>
       </div>
-      {destination !== null && (
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            className="min-h-11 max-w-full rounded-lg border border-line-input px-2"
-            aria-label={t("Destination folder")}
-            value={destination}
-            onChange={(event) => setDestination(event.target.value)}
-          >
-            <option value="">{t("Unfiled")}</option>
-            {folders.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <Button
-            disabled={move.isPending || destination === (doc.category ?? "")}
-            onClick={() =>
-              move.mutate(
-                { documentIds: [doc.id], category: destination || null },
-                { onSuccess: () => setDestination(null) },
-              )
-            }
-          >
-            {t("Move")}
-          </Button>
-          <Button variant="quiet" disabled={move.isPending} onClick={() => setDestination(null)}>
-            {t("Cancel")}
-          </Button>
-        </div>
+      {moving && (
+        <MoveToFolderModal
+          caseId={caseId}
+          title={t("Move {name}", { name: doc.name })}
+          startFolderId={doc.folderId ?? null}
+          pending={move.isPending}
+          error={move.isError ? t("Could not move the document. Try again.") : null}
+          onClose={() => setMoving(false)}
+          onMove={(folderId) => move.mutate({ ids: [doc.id], folderId }, { onSuccess: () => setMoving(false) })}
+        />
       )}
-      {move.isSuccess && (
-        <p role="status">{t("Moved to {folder}", { folder: move.data.category || t("Unfiled") })}</p>
-      )}
-      {move.isError && <p role="alert">{t("Could not move the document. Try again.")}</p>}
+      {move.isSuccess && <p role="status">{t("Moved.")}</p>}
       {originalError && <p role="alert">{originalError}</p>}
       {doc.status === "FAILED" && (
         <div>

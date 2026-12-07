@@ -3,7 +3,7 @@ import { DOCUMENT_ACCEPT } from "@/components/ui/file-picker";
 import { checkFiles, describeLimits, offeredExtensions, type UploadLimits } from "../limits";
 
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
-const api = (extensions: string[]): UploadLimits => ({ upload: { extensions, maxBytes: 1024 ** 3 } });
+const api = (extensions: string[]): UploadLimits => ({ upload: { extensions } });
 
 describe("upload file types", () => {
   it.each(["heic", "webp", "m4a", "wav"])("offers .%s in the picker", (ext) => {
@@ -29,7 +29,22 @@ describe("upload file types", () => {
     expect(checkFiles([file("a.heic")], api(["pdf"])).rejected).toHaveLength(1);
   });
 
-  it("names the new types in the limits line", () => {
-    expect(describeLimits(api(["webp", "heic", "m4a", "wav"]))).toBe("WEBP, HEIC, M4A or WAV, up to 1 GB at a time");
+  it("names the types in the limits line, with no size", () => {
+    expect(describeLimits(api(["webp", "heic", "m4a", "wav"]))).toBe("WEBP, HEIC, M4A or WAV");
+  });
+
+  it("has no size limit: a huge file, or many, all go through", () => {
+    const big = file("hearing.mp4");
+    Object.defineProperty(big, "size", { value: 40 * 1024 ** 3 });
+    const many = Array.from({ length: 300 }, (_, i) => file(`p${i}.pdf`));
+    const { accepted, rejected } = checkFiles([big, ...many], api(["pdf", "mp4"]));
+    expect(accepted).toHaveLength(301);
+    expect(rejected).toEqual([]);
+  });
+
+  it("ignores a maxBytes an older API still sends", () => {
+    const big = file("a.pdf");
+    Object.defineProperty(big, "size", { value: 5 * 1024 ** 3 });
+    expect(checkFiles([big], { upload: { extensions: ["pdf"], maxBytes: 1024 ** 3 } }).accepted).toEqual([big]);
   });
 });

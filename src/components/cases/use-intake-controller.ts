@@ -14,6 +14,7 @@ import type { CaseRegion } from "@/lib/types";
 import { UK_JURISDICTIONS } from "@/lib/types";
 import { useFileDrop } from "@/lib/use-file-drop";
 import { clearSearchText, readSearchText } from "@/lib/marketing/search-prefill";
+import type { CollectedUpload } from "@/lib/uploads/collect-entries";
 
 export type IntakeChatProps = {
   hasDraft: boolean;
@@ -164,7 +165,10 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   const canAttach = empty || step === "more" || step === "check";
 
   // Dropping files anywhere on the chat attaches them, wherever the paperclip would.
-  const { dragging, dragProps } = useFileDrop(addFiles, !canAttach);
+  // A dropped or picked folder attaches every file with its folder path; uploadAll makes the same
+  // tree in the case once it's created.
+  const addFolder = (collected: CollectedUpload) => addFiles(collected.files.map((f) => f.file));
+  const { dragging, dragProps } = useFileDrop(addFiles, !canAttach, (collecting) => void collecting.then(addFolder));
 
   const choiceStep = step === "region" || step === "side";
   const placeholder = t(choiceStep ? PLACEHOLDER.choice : PLACEHOLDER[step]);
@@ -204,6 +208,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
     canSend,
     onKey,
     addFiles,
+    addFolder,
     choiceStep,
     placeholder,
     areaNames,

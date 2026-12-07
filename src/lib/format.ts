@@ -8,7 +8,7 @@ const month = (): "long" | "short" => (currentLang() === "ko" ? "long" : "short"
 /** "512 B", "2 KB", "1.2 MB", "25 MB", "1.5 GB": one decimal only where it still says something. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
+  const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
