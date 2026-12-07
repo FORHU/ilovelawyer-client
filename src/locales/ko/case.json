@@ -134,6 +134,8 @@
   "No updates left today": "오늘 이용 가능한 업데이트를 모두 사용했습니다.",
   "Updating…": "업데이트 중…",
   "Update · {remaining} left today": "업데이트 · 오늘 {remaining}회 남음",
+  "Update": "업데이트",
+  "You've sent a lot of messages just now. Wait a few minutes and try again.": "짧은 시간에 메시지를 많이 보내셨습니다. 몇 분 후에 다시 시도해 주세요.",
   "Up to date · updated {time}": "최신 상태 · {time} 업데이트됨",
   "This case can't be archived": "이 사건은 보관할 수 없습니다",
   "The case moves out of your list and stays safe, with its chat and documents. You can restore it any time, or delete it permanently from Archived.": "사건이 목록에서 빠지고 채팅과 서류는 안전하게 보관됩니다. 언제든 복구하거나, 보관함에서 영구 삭제할 수 있습니다.",
