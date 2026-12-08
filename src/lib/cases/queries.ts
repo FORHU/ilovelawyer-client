@@ -1,4 +1,4 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
 import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
@@ -287,6 +287,14 @@ export function useUploadingFiles(caseId: string): File[] {
   }).flat();
 }
 
+export function invalidateUploadedDocuments(queryClient: QueryClient, userId: string | undefined, caseId: string) {
+  void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: folderKeys.all(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
+}
+
 /** Uploads any number of files, of any size, through the shared upload loop (50 a request, several
  * at once, large files in parts). Resolves with what went in and what didn't, rather than failing
  * the whole batch for one bad file. The object form shows in the upload panel, with Cancel and
@@ -301,23 +309,13 @@ export function useUploadDocumentsMutation(caseId: string) {
       const run = (toSend: File[], hooks: UploadHooks) => {
         const opts = Array.isArray(input) ? undefined : input;
         const perFile = opts?.perFile ?? (opts?.folderId || opts?.category ? () => ({ folderId: opts.folderId, category: opts.category }) : undefined);
-        return uploadFilesInChunks({ caseId, files: toSend, perFile, ...hooks });
+        // Panel retries can finish after the original mutation has already settled.
+        return uploadFilesInChunks({ caseId, files: toSend, perFile, ...hooks })
+          .finally(() => invalidateUploadedDocuments(queryClient, userId, caseId));
       };
-      const result = Array.isArray(input)
-        ? await run(files, {})
-        : await runTrackedUpload({ label: input.label ?? (files.length === 1 ? files[0]!.name : `${files.length}`), isFolder: input.isFolder, files, run });
-      return { added: result.added, failed: result.failed.map(({ name, reason }) => ({ name, reason })) };
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
-      // The folder cards: new folders from a folder upload, and every count and size.
-      void queryClient.invalidateQueries({ queryKey: folderKeys.all(userId, caseId) });
-      // A newly added document can be what the intake's automatic refresh was waiting on, or
-      // what makes a generated one STALE — either way the tab's own poll (useIntakeQuery) picks
-      // the rest up once the document finishes reading, this just avoids the wait for that poll.
-      queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
+      return Array.isArray(input)
+        ? run(files, {})
+        : runTrackedUpload({ label: input.label ?? (files.length === 1 ? files[0]!.name : `${files.length}`), isFolder: input.isFolder, files, run });
     },
   });
 }

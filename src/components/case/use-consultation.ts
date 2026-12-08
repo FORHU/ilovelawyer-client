@@ -204,7 +204,7 @@ export function useConsultation(c: Case) {
     // it waits, unread, until they do.
     await ensureAgreed();
     upload.mutate(files, {
-      onSuccess: ({ added, failed }) => {
+      onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
           const one = added.length === 1;
@@ -213,6 +213,7 @@ export function useConsultation(c: Case) {
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }
         if (failed.length) parts.push(failed.map((f) => f.reason).join(" "));
+        if (awaitingConfirmation?.length) parts.push(tr("Upload confirmation pending"));
         setNotice(parts.join(" "));
       },
     });

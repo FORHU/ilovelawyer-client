@@ -7,6 +7,7 @@ import { citationsByDocument } from "@/lib/cases/citations";
 import { useIntakeQuery, useUploadDocumentsMutation, useUploadForGapMutation, useUploadingFiles } from "@/lib/cases/queries";
 import { applyDocumentView, filterTests, type DocumentKind, type FilterKey, type SortKey } from "@/lib/documents/filter-sort";
 import { DOCUMENT_BATCH_SIZE, documentWindowLimit } from "@/lib/documents/document-window";
+import { DocumentUploadSelection } from "@/lib/documents/upload-selection";
 import { nextSuggestedGap, useMissingEvidenceQuery } from "@/lib/documents/evidence-gaps";
 import { useFailedUploads, useFailedUploadsOf } from "@/lib/failed-uploads";
 import type { Case, CaseDocument } from "@/lib/types";
@@ -74,17 +75,27 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
     setQuery("");
   }
 
-  const add = async (picked: File[]) => {
+  const destination = JSON.stringify([userId, c.id, folderId]);
+  const [current, setCurrent] = useState(() => ({ destination, selection: new DocumentUploadSelection() }));
+  if (destination !== current.destination) setCurrent({ destination, selection: new DocumentUploadSelection() });
+  const { selection } = current;
+  const add = async (picked: File[], source: "picker" | "drop" = "picker") => {
     const { accepted, rejected } = checkFiles(picked, limits);
     setFailed(rejected);
-    if (!accepted.length) return;
-    // Asked once, before the first file would reach the AI (#173). Without agreeing it still uploads,
-    // and waits, unread, until they do.
-    await ensureAgreed();
-    const input = uploadToFolder
-      ? { files: accepted, folderId, label: accepted.length === 1 ? accepted[0]!.name : `${accepted.length}` }
-      : accepted;
-    upload.mutate(input, { onSuccess: (r) => setFailed((prev) => [...prev, ...r.failed.map((f) => f.reason)]) });
+    await selection.add(accepted, source, async (files) => {
+      await ensureAgreed();
+      const input = uploadToFolder
+        ? { files, folderId, label: files.length === 1 ? files[0]!.name : `${files.length}` }
+        : files;
+      try {
+        const result = await upload.mutateAsync(input);
+        setFailed((prev) => [...prev, ...result.failed.map((f) => f.reason)]);
+        return result.failed.map((f) => f.file);
+      } catch (err) {
+        setFailed((prev) => [...prev, err instanceof Error ? err.message : t("Something went wrong. Try again.")]);
+        return files;
+      }
+    });
   };
 
   /** A whole folder (picked or dropped): its tree is made in the open folder with the uploaded
@@ -122,7 +133,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
     );
   };
 
-  const { dragging, dragProps } = useFileDrop(add, false, uploadToFolder ? (collecting) => void collecting.then(addFolder) : undefined);
+  const { dragging, dragProps } = useFileDrop((files) => void add(files, "drop"), false, uploadToFolder ? (collecting) => void collecting.then(addFolder) : undefined);
 
   const retry = () => {
     const files = leftOver;
@@ -132,8 +143,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
       onSuccess: (r) => {
         setFailed(r.failed.map((f) => f.reason));
         // Whatever still failed stays available to try again.
-        const stillFailed = files.filter((f) => r.failed.some((x) => x.name === f.name));
-        useFailedUploads.getState().set(c.id, stillFailed);
+        useFailedUploads.getState().set(c.id, r.failed.map(({ file }) => file));
       },
     });
   };
@@ -191,6 +201,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   };
 
   return {
+    onPickerOpen: selection.openPicker, onPickerCancel: selection.closePicker,
     upload, limits, failed, citations, opener, leftOver, uploading, confirmingId, setConfirmingId, filter, setFilter, kind, setKind, sort, setSort,
     query, setQuery, pickedId, setPickedId, dragging, dragProps, add, addFolder, folderId, setFolderId, browsing, retry, usedCount, tests, needle, visible, matches, categoryFilter, setCategoryFilter, matchCount: matches.length, loadMore, picked, totalBytes, hasAny, intake,
     missingEvidence, nextGap, uploadForGap,

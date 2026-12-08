@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /** The document types the API accepts (ilovelawyer-api ALLOWED_DOCUMENT_EXTENSIONS, less the Excel
  * macro variants, which the client app doesn't offer). HEIC is converted to JPEG by the API;
@@ -13,12 +13,16 @@ export const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xlsx,.txt,.jpg,.jpeg,.png,.webp
  * the photo library); the files are still checked against what the API takes. */
 export function FilePicker({
   onPick,
+  onOpen,
+  onCancel,
   multiple = true,
   accept = DOCUMENT_ACCEPT,
   capture,
   children,
 }: {
   onPick: (files: File[]) => void;
+  onOpen?: () => void;
+  onCancel?: () => void;
   multiple?: boolean;
   accept?: string;
   /** Opens a phone's camera instead of its files ("environment": the back camera). */
@@ -27,6 +31,11 @@ export function FilePicker({
 }) {
   // State rather than a ref, so `open` reads no ref during render.
   const [input, setInput] = useState<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!input || !onCancel) return;
+    input.addEventListener("cancel", onCancel);
+    return () => input.removeEventListener("cancel", onCancel);
+  }, [input, onCancel]);
   return (
     <>
       <input
@@ -36,6 +45,7 @@ export function FilePicker({
         multiple={multiple}
         accept={accept}
         capture={capture}
+        onClick={onOpen}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           // Cleared so picking the same file again still fires onChange.

@@ -3,6 +3,8 @@ import { contentTypeOf } from "@/lib/cases/api";
 import type { CaseDocument } from "@/lib/types";
 import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY } from "./transfer";
 import { useUploadsStore } from "./uploads-store";
+import { useSession } from "@/lib/auth/session";
+import { confirmUploads } from "./confirmation";
 
 /** Where one file goes: its folder, and a category that stops AI categorization (a folder upload's
  * top-level folder name). */
@@ -15,11 +17,14 @@ export interface UploadHooks {
   signal?: AbortSignal;
   onFileProgress?: (file: File, fraction: number) => void;
   onFileSettled?: (file: File, status: "done" | "failed" | "cancelled", error?: string) => void;
+  onConfirmationPending?: (file: File) => void;
 }
 
 export interface UploadResult {
   added: CaseDocument[];
   failed: { file: File; name: string; reason: string }[];
+  /** Already sent to storage. Their original confirm requests remain in the upload panel. */
+  awaitingConfirmation?: File[];
 }
 
 type Presigned =
@@ -62,8 +67,8 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
 }
 
 /** Closes the grants of files that won't be confirmed and drops their parts. Best-effort. */
-async function release(caseId: string, items: Presigned[]) {
-  if (!items.length) return;
+async function release(caseId: string, items: Presigned[], ownerId: string | undefined) {
+  if (!items.length || useSession.getState().user?.id !== ownerId) return;
   await apiFetch(`${base(caseId)}/cancel`, {
     method: "POST",
     body: JSON.stringify({ items: items.map((i) => ({ key: i.key, ...("multipart" in i ? { uploadId: i.multipart.uploadId } : {}) })) }),
@@ -83,9 +88,12 @@ export async function uploadFilesInChunks({
   signal,
   onFileProgress,
   onFileSettled,
+  onConfirmationPending,
 }: { caseId: string; files: File[]; perFile?: (file: File) => UploadPlacement } & UploadHooks): Promise<UploadResult> {
+  const ownerId = useSession.getState().user?.id;
   const added: CaseDocument[] = [];
   const failed: UploadResult["failed"] = [];
+  const awaitingConfirmation: File[] = [];
   const fail = (file: File, reason: string) => {
     const cancelled = !!signal?.aborted;
     failed.push({ file, name: file.name, reason: cancelled ? "Cancelled" : reason });
@@ -139,32 +147,34 @@ export async function uploadFilesInChunks({
         fail(file, "Cancelled");
       });
     } else if (sentOk.length) {
+      let docs: CaseDocument[] | undefined;
       try {
-        const docs = await apiFetch<CaseDocument[]>(`${base(caseId)}/confirm`, {
-          method: "POST",
-          body: JSON.stringify({
-            items: sentOk.map(({ file, item, contentType, placement }) => ({
-              key: item.key,
-              name: file.name,
-              contentType,
-              fileSize: file.size,
-              ...(placement.folderId ? { folderId: placement.folderId } : {}),
-              ...(placement.category ? { category: placement.category } : {}),
-            })),
-          }),
-        });
-        added.push(...docs);
-        sentOk.forEach(({ file }) => onFileSettled?.(file, "done"));
+        docs = await confirmUploads(caseId, ownerId, sentOk.map(({ file, item, contentType, placement }) => ({
+          key: item.key, name: file.name, contentType, fileSize: file.size,
+          ...(placement.folderId ? { folderId: placement.folderId } : {}),
+          ...(placement.category ? { category: placement.category } : {}),
+        })));
       } catch (err) {
         sentOk.forEach(({ file, item }) => {
           unconfirmed.push(item);
           fail(file, err instanceof Error ? err.message : "Upload failed");
         });
+        await release(caseId, unconfirmed, ownerId);
+        continue;
+      }
+      if (docs) {
+        added.push(...docs);
+        sentOk.forEach(({ file }) => onFileSettled?.(file, "done"));
+      } else {
+        for (const { file } of sentOk) {
+          awaitingConfirmation.push(file);
+          onConfirmationPending?.(file);
+        }
       }
     }
-    await release(caseId, unconfirmed);
+    await release(caseId, unconfirmed, ownerId);
   }
-  return { added, failed };
+  return { added, failed, awaitingConfirmation };
 }
 
 /** Runs an upload with a row in the upload panel: progress, Cancel, and Retry for failed files. */
@@ -188,6 +198,7 @@ export async function runTrackedUpload({
       signal: controller.signal,
       onFileProgress: (file, fraction) => useUploadsStore.getState().progress(id, file, fraction),
       onFileSettled: (file, status, error) => useUploadsStore.getState().settle(id, file, status, error),
+      onConfirmationPending: (file) => useUploadsStore.getState().awaitConfirmation(id, file),
     });
     return result;
   } finally {
