@@ -11,6 +11,8 @@
   "No case summary available.": "표시할 사건 요약이 없습니다.",
   "Files · Available after approval": "파일 · 승인 후 열람할 수 있습니다",
   "Select all files": "파일 모두 선택",
+  "Preview": "미리보기",
+  "Preview {name}": "{name} 미리보기",
   "No files available to share.": "공유할 파일이 없습니다.",
   "Include my conversation with the AI after approval": "승인 후 AI와의 대화도 공유합니다",
   "Names for the conflict check (optional, one per line)": "이해충돌 확인용 이름 (선택 사항, 한 줄에 한 명)",

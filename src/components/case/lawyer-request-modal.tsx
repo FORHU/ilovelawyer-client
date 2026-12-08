@@ -22,6 +22,7 @@ import {
 import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { useOpenDocument } from "./document-row";
 /** The request form: a note for the lawyer, then the consent (the anonymised summary, names only
  * for the conflict check, the lawyer keeping a copy) and the referral-fee disclosure, which the
  * client must agree to. Sending creates the request (POST /api/client/lawyer-requests). Mounted
@@ -53,6 +54,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [shareConversation, setShareConversation] = useState(false);
   const availableFiles = preview.data?.documents ?? [];
+  const filePreview = useOpenDocument(caseId, availableFiles);
   const selectedFileCount = availableFiles.filter((file) => fileIds.includes(file.id)).length;
   const allFilesSelected = availableFiles.length > 0 && selectedFileCount === availableFiles.length;
   const someFilesSelected = selectedFileCount > 0 && !allFilesSelected;
@@ -138,11 +140,12 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
     );
   };
 
-  return (
+  const form = (
     <Modal
       open
       onClose={close}
       locked={create.isPending}
+      suspended={!!filePreview.modal}
       // Wide enough that the note, the consent and the button fit on screen without scrolling.
       size="lg"
       title={t("Request {name}", { name: lawyer.name })}
@@ -197,13 +200,32 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
                 {t("Select all files")}
               </label>
             )}
-            {availableFiles.map((file) => <label key={file.id} className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1 shrink-0" checked={fileIds.includes(file.id)} onChange={(event) => {
-                const checked = event.target.checked;
-                setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
-              }} />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
-            </label>)}
+            {availableFiles.map((file) => (
+              <div key={file.id} className="grid gap-1">
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <label className="flex min-w-0 flex-1 items-start gap-2">
+                    <input type="checkbox" className="mt-1 shrink-0" checked={fileIds.includes(file.id)} onChange={(event) => {
+                      const checked = event.target.checked;
+                      setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
+                    }} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
+                  </label>
+                  <button
+                    type="button"
+                    aria-label={t("Preview {name}", { name: file.name })}
+                    aria-busy={filePreview.openingId === file.id}
+                    className="min-h-11 shrink-0 px-2 text-sm font-semibold underline underline-offset-2"
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      filePreview.open(file.id);
+                    }}
+                  >
+                    {filePreview.openingId === file.id ? t("Opening…") : t("Preview")}
+                  </button>
+                </div>
+                {filePreview.errorFor(file.id) && <p role="alert">{filePreview.errorFor(file.id)}</p>}
+              </div>
+            ))}
           </fieldset>
           <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
             onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
@@ -253,4 +275,5 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
       </Button>
     </Modal>
   );
+  return <>{form}{filePreview.modal}</>;
 }
