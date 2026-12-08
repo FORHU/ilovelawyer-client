@@ -119,18 +119,19 @@ export function KindBadge({ name, size = "md" }: { name: string; size?: "md" | "
 /** Opens a document over the page (a short-lived link from the API, shown in DocumentPreviewModal).
  * One at a time: while a link is being fetched, a second click does nothing, and it says which
  * document is opening or failed. Render `modal` once in the view that uses it. */
-export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
+export function useOpenDocument(caseId: string, documents: readonly Pick<CaseDocument, "id" | "name">[]) {
   const link = useDocumentUrlMutation(caseId);
   const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
-  const [opened, setOpened] = useState<{ name: string; url: string } | null>(null);
+  const [opened, setOpened] = useState<{ name: string; url: string; returnFocus: HTMLElement | null } | null>(null);
   const open = (id: string) => {
     if (link.isPending) return;
+    const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setFailure(null);
     link.mutate(id, {
       onSuccess: ({ url }) => {
         // The API's link is a path on this app (app/files/[token]); the viewer needs it absolute to fetch it.
         const name = documents.find((d) => d.id === id)?.name ?? tr("Document");
-        setOpened({ name, url: new URL(url, window.location.origin).href });
+        setOpened({ name, url: new URL(url, window.location.origin).href, returnFocus });
       },
       onError: (err) =>
         setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_ORIGINAL_UNAVAILABLE" ? tr("The original file is unavailable.") : err.message }),
@@ -141,7 +142,7 @@ export function useOpenDocument(caseId: string, documents: CaseDocument[]) {
     openingId: link.isPending ? (link.variables ?? null) : null,
     failure,
     errorFor: (id: string) => (failure?.id === id ? failure.message : undefined),
-    modal: opened ? <DocumentPreviewModal name={opened.name} url={opened.url} onClose={() => setOpened(null)} /> : null,
+    modal: opened ? <DocumentPreviewModal {...opened} onClose={() => setOpened(null)} /> : null,
   };
 }
 

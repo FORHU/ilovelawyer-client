@@ -13,6 +13,8 @@ interface Props {
   onClose: () => void;
   /** When true, backdrop click, close button and Escape are ignored (payment processing). */
   locked?: boolean;
+  /** Keeps the dialog mounted and inactive while a second dialog is open. */
+  suspended?: boolean;
   title: string;
   subtitle?: string;
   /** How wide on web: md 480 (the default), lg 640 for long text such as a consent, xl 880 for
@@ -29,7 +31,7 @@ const WIDTHS = { md: "max-w-[480px]", lg: "max-w-[640px]", xl: "max-w-[880px]" }
  * into <body> (pages scroll inside their own container, which body's lock doesn't reach, and a modal
  * opened from inside one, like a card's, would scroll it), and scrolling never carries past it.
  */
-export function Modal({ open, onClose, locked, title, subtitle, size = "md", children }: Props) {
+export function Modal({ open, onClose, locked, suspended, title, subtitle, size = "md", children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const lockedRef = useRef(locked);
   const closeRef = useRef(onClose);
@@ -47,6 +49,7 @@ export function Modal({ open, onClose, locked, title, subtitle, size = "md", chi
     panel.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
+      if (panel.current?.inert) return;
       if (e.key === "Escape" && !lockedRef.current) {
         e.stopPropagation();
         closeRef.current();
@@ -80,14 +83,15 @@ export function Modal({ open, onClose, locked, title, subtitle, size = "md", chi
   // Only mounted while open, which is only ever after a click, so document is always there.
   return createPortal(
     <div
-      onClick={() => !locked && onClose()}
+      onClick={() => !locked && !suspended && onClose()}
       className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-[rgba(20,20,20,.45)] md:items-center md:p-6"
       style={{ animation: "fade-in .15s ease" }}
     >
       <div
         ref={panel}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!suspended}
+        inert={suspended}
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
