@@ -32,7 +32,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
   // same question #158's suggestions would ask here. Suppressing the chips only in that one case
   // (not the feature generally) keeps the two from duplicating each other; a later, different
   // open question still gets its own suggestions normally.
-  const { regionQuestion, code } = useSite();
+  const { regionQuestion, code, aiUnlimited } = useSite();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -362,7 +362,9 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             )}
           </form>
           <div className="text-center text-[11px] text-muted">
-            {t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself. Each chat answer uses 1 credit; stopped or failed answers are free. Your case questions are free.")}
+            {aiUnlimited
+              ? t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself.")
+              : t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself. Each chat answer uses 1 credit; stopped or failed answers are free. Your case questions are free.")}
           </div>
         </div>
       </div>

@@ -24,6 +24,9 @@ export interface SiteConfig {
    * sees what we understood before any question. Needs the site's AI, so never "open" where
    * `intakeChat` isn't. "off" keeps the chat's own start screen. */
   storyIntake: "open" | "off";
+  /** The client's AI chat takes no credits and there's nothing to buy, so no screen mentions
+   * credits. The API's clientAiUnlimited says the same (ilovelawyer-api#291). */
+  aiUnlimited: boolean;
   /** Ask which part of the UK a case is in (England and Wales, Scotland, Northern Ireland). */
   regionQuestion: boolean;
   /** The client pays the hired lawyer directly, and ilovelawyer takes no fee (ilovelawyer-api#695,
@@ -54,6 +57,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "open",
     intakeChat: "open",
     storyIntake: "open",
+    aiUnlimited: false,
     regionQuestion: true,
     paysLawyerDirectly: true,
     asksAgeConfirmation: false,
@@ -69,6 +73,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "coming-soon",
     intakeChat: "coming-soon",
     storyIntake: "off",
+    aiUnlimited: false,
     regionQuestion: false,
     paysLawyerDirectly: true,
     asksAgeConfirmation: false,
@@ -86,6 +91,8 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     // Chat Wonder's Korean intake persona (intake_kr).
     intakeChat: "open",
     storyIntake: "open",
+    // KR clients don't pay for anything: their chat takes no credits.
+    aiUnlimited: true,
     regionQuestion: false,
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,

@@ -31,15 +31,17 @@ function CaseHeaderMini({ chat, hasLawyer }: { chat: HowChat; hasLawyer?: boolea
         <div className="font-display truncate text-xl leading-[1.25] tracking-[-0.02em]">{chat.label}</div>
       </div>
       <div className="flex shrink-0 gap-2">
-        <span className="flex w-[230px] shrink-0 flex-col gap-1.5 rounded-card border border-line bg-subtle px-3.5 py-2 text-[12.5px] font-medium text-ink">
-          <span className="flex items-center justify-between gap-2">
-            <span>{mock.credits}</span>
-            <span className="font-semibold text-gold">{mock.topUp}</span>
+        {mock.credits && (
+          <span className="flex w-[230px] shrink-0 flex-col gap-1.5 rounded-card border border-line bg-subtle px-3.5 py-2 text-[12.5px] font-medium text-ink">
+            <span className="flex items-center justify-between gap-2">
+              <span>{mock.credits}</span>
+              <span className="font-semibold text-gold">{mock.topUp}</span>
+            </span>
+            <span className="h-1 overflow-hidden rounded-full bg-line">
+              <span className="block h-full w-[8%] rounded-full bg-gold" />
+            </span>
           </span>
-          <span className="h-1 overflow-hidden rounded-full bg-line">
-            <span className="block h-full w-[8%] rounded-full bg-gold" />
-          </span>
-        </span>
+        )}
         {!hasLawyer && (
           <span className="flex items-center gap-2 rounded-full border border-line-input bg-white px-4 text-[13px] font-medium">
             <Scale size={14} />
@@ -494,7 +496,7 @@ function NewCasePhone({ chat }: { chat: HowChat }) {
 /** components/case/case-header.mobile.tsx, tabs.mobile.tsx and consultation.mobile.tsx */
 function InterviewPhone({ chat }: { chat: HowChat }) {
   const { mock } = useLandingContent();
-  const [creditCount, ...creditWords] = mock.credits.split(" ");
+  const [creditCount, ...creditWords] = mock.credits?.split(" ") ?? [];
   const tabs = [mock.tabs.interview, mock.tabs.overview, mock.tabs.documents];
   return (
     <div className="flex h-full flex-col">
@@ -507,9 +509,11 @@ function InterviewPhone({ chat }: { chat: HowChat }) {
             <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">{chat.area} · {mock.city}</div>
             <div className="font-display truncate text-[18px] leading-[1.25] tracking-[-0.01em]">{chat.label}</div>
           </div>
-          <span className="flex min-h-11 shrink-0 items-center rounded-full border border-line bg-subtle px-3 text-[13px] font-semibold">
-            {creditCount}<span className="ml-1 font-medium">{creditWords.join(" ")}</span>
-          </span>
+          {mock.credits && (
+            <span className="flex min-h-11 shrink-0 items-center rounded-full border border-line bg-subtle px-3 text-[13px] font-semibold">
+              {creditCount}<span className="ml-1 font-medium">{creditWords.join(" ")}</span>
+            </span>
+          )}
         </div>
       </div>
       <div className="grid shrink-0 auto-cols-fr grid-flow-col border-b border-line bg-white">

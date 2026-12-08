@@ -76,7 +76,9 @@ export function CasesListDesktop() {
   } = useCasesList();
   const t = useT();
   // KR clients don't pay, so a case's credits mean nothing to them.
-  const kr = useSite().code === "KR";
+  const site = useSite();
+  const kr = site.code === "KR";
+  const { aiUnlimited } = site;
 
   if (hidden) return <div className="flex-1" />;
 
@@ -88,7 +90,7 @@ export function CasesListDesktop() {
             <Eyebrow>{t("Case portfolio")}</Eyebrow>
             <h1 className="font-display text-[32px] font-normal tracking-[-0.02em]">{t("Your cases")}</h1>
             <div data-tour="cases-credits" className="text-sm text-ink-2">
-              {t("{count}. Each case is free and includes {included} chat credits.", { count, included })}
+              {aiUnlimited ? t("{count}. Each case is free.", { count }) : t("{count}. Each case is free and includes {included} chat credits.", { count, included })}
             </div>
           </div>
           <Link href="/cases/new" onClick={startNewCase} data-tour="new-case" className={buttonClass("primary", "md", "no-underline text-white hover:text-white")}>
@@ -224,7 +226,9 @@ export function CasesListDesktop() {
             </div>
             <div className="font-display text-2xl tracking-[-0.02em]">{t("Create your first case")}</div>
             <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">
-              {t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included })}
+              {aiUnlimited
+                ? t("Each case keeps your details, documents and AI consultation in one place. Free to create.")
+                : t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included })}
             </div>
             <Button className="mt-1.5" onClick={newCase}>
               {t("New case")}

@@ -360,16 +360,30 @@ export function useDocumentUrlMutation(caseId: string) {
   return useMutation({ mutationFn: (documentId: string) => getDocumentUrl(caseId, documentId) });
 }
 
-/** For uploading right after creating a case, before any component for it is mounted. Returns the
- * files that didn't go in, so the case can offer to retry them. */
-export async function uploadAll(caseId: string, files: File[]) {
-  const failed: File[] = [];
-  for (const file of files) {
-    try {
-      await uploadDocument(caseId, file);
-    } catch {
-      failed.push(file);
+/** For uploading right after creating a case, before any component for it is mounted. Resolves with
+ * the files that didn't go in, so the case can offer to retry them. Once done it drops the case as
+ * cached: useCreateCaseMutation seeded it with no documents, and that copy would otherwise stay
+ * fresh (staleTime) and show an empty Documents tab even though the files went in. */
+export function useUploadAll() {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return async (caseId: string, files: File[]) => {
+    const failed: File[] = [];
+    for (const file of files) {
+      try {
+        await uploadDocument(caseId, file);
+      } catch {
+        failed.push(file);
+      }
     }
-  }
-  return failed;
+    if (failed.length < files.length) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) }),
+      ]);
+    }
+    return failed;
+  };
 }

@@ -92,6 +92,7 @@ export function CasesListMobile() {
   const [sorting, setSorting] = useState(false);
   const { status, list, searching } = v;
   const t = useT();
+  const { aiUnlimited } = useSite();
 
   if (v.hidden) return <div className="flex-1" />;
 
@@ -107,7 +108,9 @@ export function CasesListMobile() {
           <div>
             <h1 className="font-display text-[28px] font-normal leading-[1.1] tracking-[-0.02em]">{t("Your cases")}</h1>
             <p data-tour="cases-credits" className="mt-1.5 text-[14px] leading-[1.45] text-ink-2">
-              {t("{count}. Each case is free and includes {included} chat credits.", { count: v.count, included: v.included })}
+              {aiUnlimited
+                ? t("{count}. Each case is free.", { count: v.count })
+                : t("{count}. Each case is free and includes {included} chat credits.", { count: v.count, included: v.included })}
             </p>
           </div>
 
@@ -204,7 +207,9 @@ export function CasesListMobile() {
               </div>
               <div className="font-display text-[22px] tracking-[-0.02em]">{t("Create your first case")}</div>
               <div className="text-[14px] leading-[1.55] text-ink-2">
-                {t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included: v.included })}
+                {aiUnlimited
+                  ? t("Each case keeps your details, documents and AI consultation in one place. Free to create.")
+                  : t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included: v.included })}
               </div>
             </div>
           )}
