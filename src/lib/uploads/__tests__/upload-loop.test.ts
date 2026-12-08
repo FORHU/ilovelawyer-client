@@ -21,6 +21,7 @@ import { runTrackedUpload, uploadFilesInChunks, type UploadHooks, type UploadRes
 import { batchTotals, useUploadsStore } from "@/lib/uploads/uploads-store";
 import { collectFromFileList } from "@/lib/uploads/collect-entries";
 import { uploadAll } from "@/lib/cases/queries";
+import { DocumentUploadSelection } from "@/lib/documents/upload-selection";
 
 const MB = 1024 * 1024;
 
@@ -116,6 +117,80 @@ describe("uploadFilesInChunks", () => {
   });
 });
 
+describe("Documents picker and drop", () => {
+  const file = (name: string, content = name) => new File([content], name, { lastModified: 123 });
+
+  it.each([["drop", "picker"], ["picker", "drop"]] as const)(
+    "reserves the %s before consent so the overlapping %s cannot upload again",
+    async (first, second) => {
+      const selection = new DocumentUploadSelection();
+      selection.openPicker();
+      let agree!: () => void;
+      const consent = new Promise<void>((resolve) => { agree = resolve; });
+      apiFetch.mockImplementation(async (url: string) => url.endsWith("/presign")
+        ? { items: [{ key: "a", uploadUrl: "url-a" }, { key: "b", uploadUrl: "url-b" }] }
+        : [{ id: "a" }, { id: "b" }]);
+      const upload = vi.fn(async (files: File[]) => {
+        await consent;
+        const result = await uploadFilesInChunks({ files, caseId: "synthetic" });
+        return result.failed.map((f) => f.file);
+      });
+      const pending = selection.add([file("a.txt"), file("b.txt")], first, upload);
+      await selection.add([file("b.txt"), file("a.txt")], second, upload);
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(apiFetch).not.toHaveBeenCalled();
+      agree();
+      await pending;
+      expect(apiFetch.mock.calls.map(([path]) => path.split("/").pop())).toEqual(["presign", "confirm"]);
+      expect(putFileToS3).toHaveBeenCalledTimes(2);
+      expect(body(call("/confirm")!).items.map((item: { name: string }) => item.name)).toEqual(["a.txt", "b.txt"]);
+    },
+  );
+
+  it("keeps successful drops until the dialog closes and retries only the failed same-name file", async () => {
+    const selection = new DocumentUploadSelection();
+    selection.openPicker();
+    const prefix = "a".repeat(256 * 1024);
+    const good = file("same.txt", prefix + "A");
+    const bad = file("same.txt", prefix + "B");
+    await selection.add([good, bad], "drop", async () => [bad]);
+    const upload = vi.fn<(files: File[]) => Promise<File[]>>().mockResolvedValue([]);
+    const retry = file("same.txt", prefix + "B");
+    await selection.add([retry, file("same.txt", prefix + "A")], "picker", upload);
+    expect(upload.mock.calls[0]![0]).toHaveLength(1);
+    expect(upload.mock.calls[0]![0][0]).toBe(retry);
+    selection.openPicker();
+    await selection.add([good], "picker", upload);
+    expect(upload.mock.calls[1]![0]).toEqual([good]);
+  });
+
+  it("leaves fresh files in a partially overlapping input and accepts the same file in another destination", async () => {
+    const selection = new DocumentUploadSelection();
+    selection.openPicker();
+    const upload = vi.fn<(files: File[]) => Promise<File[]>>().mockResolvedValue([]);
+    await selection.add([file("a.txt")], "drop", upload);
+    const other = new DocumentUploadSelection();
+    await other.add([file("a.txt")], "picker", upload);
+    await selection.add([file("a.txt"), file("b.txt")], "picker", upload);
+    expect(upload.mock.calls.map(([files]) => files.map((f) => f.name))).toEqual([["a.txt"], ["a.txt"], ["b.txt"]]);
+  });
+
+  it("starts a fresh selection when the user cancels and reopens the picker during an upload", async () => {
+    const selection = new DocumentUploadSelection();
+    selection.openPicker();
+    let finish!: (failed: File[]) => void;
+    const underway = new Promise<File[]>((resolve) => { finish = resolve; });
+    const drop = selection.add([file("a.txt")], "drop", () => underway);
+    selection.closePicker();
+    selection.openPicker();
+    const upload = vi.fn<(files: File[]) => Promise<File[]>>().mockResolvedValue([]);
+    await selection.add([file("a.txt")], "picker", upload);
+    expect(upload).toHaveBeenCalledTimes(1);
+    finish([]);
+    await drop;
+  });
+});
+
 describe("runTrackedUpload", () => {
   const settleAll = (files: File[], hooks: UploadHooks, bad?: File): UploadResult => {
     files.forEach((f) => hooks.onFileSettled?.(f, f === bad ? "failed" : "done", f === bad ? "boom" : undefined));
@@ -165,7 +240,7 @@ describe("runTrackedUpload", () => {
 
 describe("uploadAll (New case)", () => {
   it("makes a picked folder's tree, files each file into its folder and skips AI for it", async () => {
-    const { files } = collectFromFileList([pickedFile("Evidence/2024/a.pdf"), pickedFile("Evidence/b.pdf")]);
+    const { files } = collectFromFileList([pickedFile("Evidence/2024/a.pdf"), pickedFile("Evidence/a.pdf")]);
     const loose = new File(["x"], "loose.pdf");
     apiFetch.mockImplementation(async (url: string, init: { body: string }) => {
       const sent = JSON.parse(init.body);
@@ -181,7 +256,7 @@ describe("uploadAll (New case)", () => {
     expect(body(call("/folders/tree")!)).toEqual({ parentId: null, paths: ["Evidence/2024", "Evidence"] });
     expect(body(call("/confirm")!).items.map((i: { name: string; folderId?: string; category?: string }) => [i.name, i.folderId, i.category])).toEqual([
       ["a.pdf", "f-24", "Evidence"],
-      ["b.pdf", "f-ev", "Evidence"],
+      ["a.pdf", "f-ev", "Evidence"],
       ["loose.pdf", undefined, undefined],
     ]);
   });

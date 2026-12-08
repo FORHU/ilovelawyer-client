@@ -169,7 +169,7 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
                 /
               </kbd>
             </label>
-            <FilePicker onPick={v.add}>
+            <FilePicker onPick={v.add} onOpen={v.onPickerOpen} onCancel={v.onPickerCancel}>
               {(choose) => (
                 <Button variant="dark" onClick={choose}>
                   <Upload size={16} aria-hidden />

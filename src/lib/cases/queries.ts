@@ -303,10 +303,9 @@ export function useUploadDocumentsMutation(caseId: string) {
         const perFile = opts?.perFile ?? (opts?.folderId || opts?.category ? () => ({ folderId: opts.folderId, category: opts.category }) : undefined);
         return uploadFilesInChunks({ caseId, files: toSend, perFile, ...hooks });
       };
-      const result = Array.isArray(input)
-        ? await run(files, {})
-        : await runTrackedUpload({ label: input.label ?? (files.length === 1 ? files[0]!.name : `${files.length}`), isFolder: input.isFolder, files, run });
-      return { added: result.added, failed: result.failed.map(({ name, reason }) => ({ name, reason })) };
+      return Array.isArray(input)
+        ? run(files, {})
+        : runTrackedUpload({ label: input.label ?? (files.length === 1 ? files[0]!.name : `${files.length}`), isFolder: input.isFolder, files, run });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
