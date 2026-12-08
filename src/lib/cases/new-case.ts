@@ -79,7 +79,7 @@ export function useCreateCaseFromWizard() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
-  const create = async () => {
+  const create = async (mode: "chat" | "form") => {
     if (creating) return;
     setCreating(true);
     setError("");
@@ -110,7 +110,7 @@ export function useCreateCaseFromWizard() {
     useApp.getState().setBanner(
       notUploaded.length
         ? `Your case is created, but ${notUploaded.map((f) => f.name).join(", ")} didn't upload. You can try ${notUploaded.length === 1 ? "it" : "them"} again from Documents.`
-        : site.aiUnlimited
+        : mode === "form" || site.aiUnlimited
           ? tr("Your case is created.")
           : `Your case is created with ${created.credits} chat credits.`,
     );

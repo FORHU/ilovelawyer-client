@@ -22,7 +22,7 @@ const STEPS = [
   { numeral: "IV", title: msg("Documents"), hint: msg("Files for the AI to read") },
 ];
 
-export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
+export function NewCaseFormDesktop({ creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
   const wiz = useWizard();
   const { step, maxStep, title, region, side, budget } = wiz;
   const { regionQuestion, code } = useSite();
@@ -40,7 +40,7 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
               {t("New case")}
             </h1>
             <p className="text-[13px] leading-[1.6] text-ink-2">
-              {kr ? t("Describe the case, name the parties and add any supporting documents.") : t("Tell us what happened, who is involved, what you can spend, and add your documents. You can edit everything later. A case is free and includes {included} chat credits.", { included })}
+              {kr ? t("Describe the case, name the parties and add any supporting documents.") : t("Tell us what happened, who is involved, what you can spend, and add your documents. You can edit everything later.")}
             </p>
             {onChat && (
               <button
@@ -114,14 +114,9 @@ export function NewCaseFormDesktop({ included, creating, error, onBack, onNext, 
             <Button variant="outline" onClick={onBack}>
               {t("Back")}
             </Button>
-            <div className="flex items-center gap-3.5">
-              <div className="hidden text-xs text-muted md:block">
-                {!kr && t("Free · includes {included} chat credits", { included })}
-              </div>
-              <Button className="px-[26px] disabled:!opacity-60" onClick={onNext} disabled={creating}>
-                {step < WIZARD_STEPS ? t("Continue") : creating ? t("Creating…") : t("Create case")}
-              </Button>
-            </div>
+            <Button className="px-[26px] disabled:!opacity-60" onClick={onNext} disabled={creating}>
+              {step < WIZARD_STEPS ? t("Continue") : creating ? t("Creating…") : t("Create case")}
+            </Button>
           </div>
         </div>
       </div>
