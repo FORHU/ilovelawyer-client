@@ -53,6 +53,9 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [shareConversation, setShareConversation] = useState(false);
   const availableFiles = preview.data?.documents ?? [];
+  const selectedFileCount = availableFiles.filter((file) => fileIds.includes(file.id)).length;
+  const allFilesSelected = availableFiles.length > 0 && selectedFileCount === availableFiles.length;
+  const someFilesSelected = selectedFileCount > 0 && !allFilesSelected;
   const previewReady = !selective || (!!preview.data?.summaryVersion && typeof preview.data.summary === "string" && (!kr || (typeof preview.data.requestSummary === "string" && Array.isArray(preview.data.caseAreas))) && Array.isArray(preview.data.documents) && !preview.isError && !preview.isFetching);
   const name = firstName(lawyer.name) ?? lawyer.name;
   const create = useCreateLawyerRequestMutation(caseId);
@@ -62,6 +65,18 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const profile = useLawyerQuery(kr ? lawyer?.id ?? "" : "");
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [names, setNames] = useState("");
+  const conflictNamesField = (
+    <label className="grid min-w-0 gap-2">
+      <span>{t("Names for the conflict check (optional, one per line)")}</span>
+      <textarea
+        className="w-full min-w-0 rounded-input border border-line-input bg-surface p-3 outline-none focus:border-ink-2"
+        value={names}
+        maxLength={2400}
+        rows={3}
+        onChange={(event) => setNames(event.target.value)}
+      />
+    </label>
+  );
   const permissions = wording?.permissions ?? [];
   const agreementKey = `${wording?.version}:${preview.data?.summaryVersion ?? ""}`;
   const keyFor = (purpose: string) => `${agreementKey}:${wording?.sharingVersion}:${purpose}`;
@@ -165,22 +180,34 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
             <h3 className="font-semibold">{t("Case summary available after you approve")}</h3>
           </>}
           <p className="whitespace-pre-wrap break-words rounded-input border border-line p-3">{preview.data.summary || t("No case summary available.")}</p>
-          <fieldset className="grid gap-2">
+          <fieldset className="grid min-w-0 gap-2">
             <legend className="mb-2 font-semibold">{t("Files · Available after approval")}</legend>
             {availableFiles.length === 0 && <p>{t("No files available to share.")}</p>}
+            {availableFiles.length > 0 && (
+              <label className="flex items-start gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  className="mt-1 shrink-0"
+                  checked={allFilesSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = someFilesSelected;
+                  }}
+                  onChange={(event) => setFileIds(event.target.checked ? availableFiles.map((file) => file.id) : [])}
+                />
+                {t("Select all files")}
+              </label>
+            )}
             {availableFiles.map((file) => <label key={file.id} className="flex items-start gap-2">
-              <input type="checkbox" checked={fileIds.includes(file.id)} onChange={(event) => {
+              <input type="checkbox" className="mt-1 shrink-0" checked={fileIds.includes(file.id)} onChange={(event) => {
                 const checked = event.target.checked;
                 setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
               }} />
-              <span className="break-words">{file.name}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
             </label>)}
           </fieldset>
           <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
             onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
-          {site === "UK" && <label>{t("Names for the conflict check (optional, one per line)")}
-            <textarea className="block w-full rounded-input border border-line p-2" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} />
-          </label>}
+          {site === "UK" && conflictNamesField}
         </>}
       </section>}
 
@@ -201,9 +228,9 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         </div>
       )}
 
-      {kr ? <fieldset className="grid gap-3">
+      {kr ? <fieldset className="grid min-w-0 gap-3">
         <legend>{lawyer?.name} · {profile.data?.firmName ?? "개인 사무소"} · 등록번호 {profile.data?.registrationNumber ?? "확인 중"}</legend>
-        <label>이해충돌 확인용 이름 (선택 사항, 한 줄에 한 명)<textarea className="block w-full border" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} /></label>
+        {conflictNamesField}
         {permissions.map(({ purpose, text }) => <label key={keyFor(purpose)} className="flex gap-2"><input type="checkbox" checked={!!choices[keyFor(purpose)]} onChange={(e) => setChoices({ ...choices, [keyFor(purpose)]: e.target.checked })} />{lawyer?.name} 변호사에게 {text}</label>)}
       </fieldset> : <button
         type="button"
