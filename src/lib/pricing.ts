@@ -18,6 +18,6 @@ export function money({ amountMinor, currency }: Money) {
 
 /** Matches the API's own cache, so an admin's price change shows within about two minutes at most.
  * Checkout always charges the API's current price, whatever this shows. */
-export function usePricingQuery() {
-  return useQuery({ queryKey: ["pricing"], queryFn: getPricing, staleTime: 1000 * 60 });
+export function usePricingQuery(enabled = true) {
+  return useQuery({ queryKey: ["pricing"], queryFn: getPricing, staleTime: 1000 * 60, enabled });
 }

@@ -60,7 +60,7 @@ export function TourLayer() {
   const guideOpen = useTour((s) => s.guideOpen);
   const toast = useTour((s) => s.toast);
   const cases = useCasesQuery();
-  const { data: pricing } = usePricingQuery();
+  const { data: pricing } = usePricingQuery(pathname !== "/cases/new");
   const credits = pricing?.case.credits ?? null;
   const site = useSite();
   const tourContext: TourContext = { credits, ai: site.intakeChat === "open", lawyers: site.clientRequests === "open", aiUnlimited: site.aiUnlimited };

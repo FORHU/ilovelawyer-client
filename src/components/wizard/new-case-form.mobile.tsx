@@ -35,7 +35,7 @@ function focusFirstProblem() {
 /** The phone's manual case form: one question per screen under a step header with progress, and
  * Back and Continue in a bar at the bottom, lifted above the keyboard. The step header goes while
  * the keyboard is up, so what's being typed keeps the room. */
-export function NewCaseFormMobile({ included, creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
+export function NewCaseFormMobile({ creating, error, onBack, onNext, onChat }: NewCaseFormProps) {
   const step = useWizard((s) => s.step);
   const t = useT();
   const { code } = useSite();
@@ -112,7 +112,6 @@ export function NewCaseFormMobile({ included, creating, error, onBack, onNext, o
             {!last ? t("Continue") : creating ? t("Creating…") : t("Create case")}
           </Button>
         </div>
-        {!kr && <p className="mt-2 text-center text-[11.5px] text-muted">{t("Free · includes {included} chat credits", { included })}</p>}
       </ChatBar>
     </ChatScreen>
   );
