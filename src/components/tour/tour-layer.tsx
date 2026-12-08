@@ -63,7 +63,7 @@ export function TourLayer() {
   const { data: pricing } = usePricingQuery();
   const credits = pricing?.case.credits ?? null;
   const site = useSite();
-  const tourContext: TourContext = { credits, ai: site.intakeChat === "open", lawyers: site.clientRequests === "open" };
+  const tourContext: TourContext = { credits, ai: site.intakeChat === "open", lawyers: site.clientRequests === "open", aiUnlimited: site.aiUnlimited };
 
   useEffect(() => {
     if (ready && user) useTour.getState().claimFor(user.id);

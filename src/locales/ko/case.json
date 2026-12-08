@@ -134,5 +134,18 @@
   "No updates left today": "오늘 이용 가능한 업데이트를 모두 사용했습니다.",
   "Updating…": "업데이트 중…",
   "Update · {remaining} left today": "업데이트 · 오늘 {remaining}회 남음",
-  "Up to date · updated {time}": "최신 상태 · {time} 업데이트됨"
+  "Update": "업데이트",
+  "You've sent a lot of messages just now. Wait a few minutes and try again.": "짧은 시간에 메시지를 많이 보내셨습니다. 몇 분 후에 다시 시도해 주세요.",
+  "Up to date · updated {time}": "최신 상태 · {time} 업데이트됨",
+  "This case can't be archived": "이 사건은 보관할 수 없습니다",
+  "The case moves out of your list and stays safe, with its chat and documents. You can restore it any time, or delete it permanently from Archived.": "사건이 목록에서 빠지고 채팅과 서류는 안전하게 보관됩니다. 언제든 복구하거나, 보관함에서 영구 삭제할 수 있습니다.",
+  "Open the Lawyer tab": "변호사 탭 열기",
+  "Are you sure you want to delete this case?": "이 사건을 삭제하시겠습니까?",
+  "This archived case, its chat and its documents will be permanently deleted. This can't be undone.": "보관된 이 사건과 채팅, 서류가 영구적으로 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.",
+  "No": "아니요",
+  "Deleting…": "삭제 중…",
+  "Yes, delete": "네, 삭제합니다",
+  "This case has a lawyer request that is still waiting for a lawyer, so it can't be archived. Withdraw the request in the Lawyer tab first.": "이 사건에는 아직 변호사의 답변을 기다리는 요청이 있어 보관할 수 없습니다. 먼저 변호사 탭에서 요청을 취소하세요.",
+  "A lawyer has accepted this case, so it can't be archived. End the engagement in the Lawyer tab first.": "변호사가 이 사건을 수락하여 보관할 수 없습니다. 먼저 변호사 탭에서 의뢰를 종료하세요.",
+  "We couldn't delete this case right now. Nothing was deleted. Try again later.": "지금은 사건을 삭제하지 못했습니다. 아무것도 삭제되지 않았습니다. 나중에 다시 시도하세요."
 }

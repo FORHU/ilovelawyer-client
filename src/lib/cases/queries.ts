@@ -1,5 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/fetch";
 import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
 import type { Case, CaseIntake } from "@/lib/types";
 import {
@@ -186,18 +187,27 @@ export function useUpdateCaseMutation(caseId: string) {
   });
 }
 
+/** Delete now couldn't erase the case's chats (503 CASE_ERASURE_UNAVAILABLE). UK and PH have then
+ * scheduled it for deletion in 30 days instead; on KR nothing was deleted and it stays archived. */
+export const isErasureUnavailable = (err: unknown) => err instanceof ApiError && err.code === "CASE_ERASURE_UNAVAILABLE";
+
 /** Archive, restore and delete move a case between lists, so every case query is refreshed. */
 function useCaseRemovalMutation<T>(fn: (id: string) => Promise<T>) {
   const queryClient = useQueryClient();
   const userId = useUserId();
+  const refresh = (id: string) => {
+    queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
+    queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
+    queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+  };
   return useMutation({
     mutationFn: fn,
-    onSuccess: (_result, id) => {
-      queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
-      queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
-      queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+    onSuccess: (_result, id) => refresh(id),
+    // A failed Delete now still scheduled the case: it has moved to Pending deletion.
+    onError: (err, id) => {
+      if (isErasureUnavailable(err)) refresh(id);
     },
   });
 }
@@ -383,4 +393,25 @@ export async function uploadAll(caseId: string, files: File[]) {
     },
   });
   return failed.map(({ file }) => file);
+}
+
+/** uploadAll for a component. Once done it drops the case as cached: useCreateCaseMutation seeded it
+ * with no documents, and that copy would otherwise stay fresh (staleTime) and show an empty Documents
+ * tab, and no folders, even though the files went in. */
+export function useUploadAll() {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return async (caseId: string, files: File[]) => {
+    const failed = await uploadAll(caseId, files);
+    if (failed.length < files.length) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: folderKeys.all(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) }),
+      ]);
+    }
+    return failed;
+  };
 }

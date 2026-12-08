@@ -7,12 +7,13 @@ import type { NewCase } from "@/lib/cases/api";
 import { budgetFromDraft, type BudgetDraft } from "@/lib/cases/budget";
 import { removeDraft } from "@/lib/cases/drafts";
 import { composeNotes } from "@/lib/cases/notes";
-import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
+import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
 import { useSite } from "@/components/site/site-provider";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
+import { tr } from "@/lib/i18n/translate";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useApp } from "@/lib/store";
 import { regionFields, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
@@ -70,6 +71,7 @@ export function useStillHere() {
 export function useCreateCaseFromWizard() {
   const router = useRouter();
   const createCase = useCreateCaseMutation();
+  const uploadAll = useUploadAll();
   const site = useSite();
   const notice = useKrAiTransferNotice(site.code === "KR");
   const ensureAgreed = useSensitiveInfoGate();
@@ -108,7 +110,9 @@ export function useCreateCaseFromWizard() {
     useApp.getState().setBanner(
       notUploaded.length
         ? `Your case is created, but ${notUploaded.map((f) => f.name).join(", ")} didn't upload. You can try ${notUploaded.length === 1 ? "it" : "them"} again from Documents.`
-        : `Your case is created with ${created.credits} chat credits.`,
+        : site.aiUnlimited
+          ? tr("Your case is created.")
+          : `Your case is created with ${created.credits} chat credits.`,
     );
     setCreating(false);
     if (stillHere()) router.push(`/cases/${created.id}`);

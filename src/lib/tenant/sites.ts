@@ -24,6 +24,9 @@ export interface SiteConfig {
    * sees what we understood before any question. Needs the site's AI, so never "open" where
    * `intakeChat` isn't. "off" keeps the chat's own start screen. */
   storyIntake: "open" | "off";
+  /** The client's AI chat takes no credits and there's nothing to buy, so no screen mentions
+   * credits. The API's clientAiUnlimited says the same (ilovelawyer-api#291). */
+  aiUnlimited: boolean;
   /** Ask which part of the UK a case is in (England and Wales, Scotland, Northern Ireland). */
   regionQuestion: boolean;
   /** The client pays the hired lawyer directly, and ilovelawyer takes no fee (ilovelawyer-api#695,
@@ -34,6 +37,13 @@ export interface SiteConfig {
    * API refuses a sign-up on these sites without it (its requiresAgeConfirmation,
    * AGE_CONFIRMATION_REQUIRED; ilovelawyer-api#771). */
   asksAgeConfirmation: boolean;
+  /** A case is archived before it can be deleted, deleting an archived case is permanent at once, and a
+   * case with an open lawyer request (still up, or accepted) can't be archived. The API refuses the
+   * same (CASE_NOT_ARCHIVED, CASE_HAS_OPEN_REQUEST; FORHU/ilovelawyer-app#1087). */
+  archiveBeforeDelete: boolean;
+  /** Settings offers "Close account" and the support chat runs the delete-account flow. Elsewhere the
+   * client is pointed to support. */
+  selfServiceAccountClosure: boolean;
   /** The lawyer app on this site, for a lawyer account that signed in here. */
   lawyerAppUrl: string;
 }
@@ -47,9 +57,12 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "open",
     intakeChat: "open",
     storyIntake: "open",
+    aiUnlimited: false,
     regionQuestion: true,
     paysLawyerDirectly: true,
     asksAgeConfirmation: false,
+    archiveBeforeDelete: false,
+    selfServiceAccountClosure: false,
     lawyerAppUrl: lawyerAppUrl("UK"),
   },
   PH: {
@@ -60,9 +73,12 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "coming-soon",
     intakeChat: "coming-soon",
     storyIntake: "off",
+    aiUnlimited: false,
     regionQuestion: false,
     paysLawyerDirectly: true,
     asksAgeConfirmation: false,
+    archiveBeforeDelete: false,
+    selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("PH"),
   },
   KR: {
@@ -75,11 +91,15 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     // Chat Wonder's Korean intake persona (intake_kr).
     intakeChat: "open",
     storyIntake: "open",
+    // KR clients don't pay for anything: their chat takes no credits.
+    aiUnlimited: true,
     regionQuestion: false,
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,
     // The KR policy says the service is for people 18 and over.
     asksAgeConfirmation: true,
+    archiveBeforeDelete: true,
+    selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("KR"),
   },
 };

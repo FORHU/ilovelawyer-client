@@ -147,7 +147,7 @@ const BASE_SECTIONS: TermsSection[] = [
 const KR_EN_PARAGRAPHS: Record<string, string[]> = {
   "Section 06": ["Requesting a lawyer is free. Only the lawyer you choose receives your consultation area. The lawyer may see the names you provide for a conflict check with your agreement. The lawyer receives the agreed case materials only after approving the request.", "Lawyers are independent professionals. You agree the scope and fees directly with your lawyer."],
   "Section 04": [
-    "Creating a case is free. Each new case includes 50 free chat credits. Each question you ask the AI uses one credit. Paid client credit packs are unavailable in Korea. Attaching documents and requesting a lawyer are free, including when you have used all your chat credits.",
+    "Creating a case is free. Asking the AI about your case is also free and doesn't use credits. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Paid client credit packs are unavailable in Korea. Attaching documents and requesting a lawyer are free.",
     "Previously purchased credits remain tied to the case they were bought for. The Refunds Policy, Section 09 and your rights under consumer law continue to apply to those purchases.",
   ],
   "Section 07": [
