@@ -13,6 +13,11 @@ export function QuestionsBanner({ caseId }: { caseId: string }) {
   const t = useT();
   const storyIntake = useSite().storyIntake === "open";
   const { data } = useQuestionsStatusQuery(caseId, storyIntake);
+  if (data?.messages?.length) {
+    return <Link href={`/cases/${caseId}/questions`} className="flex min-h-11 items-center gap-2 border-b border-line px-4 text-[13.5px] font-semibold underline md:px-10">
+      {t("Continue conversation")} <ArrowRight size={14} aria-hidden="true" />
+    </Link>;
+  }
   const left = remainingOf(data);
   if (!left) return null;
 

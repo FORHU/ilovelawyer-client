@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, Check, Keyboard, Loader2, Mic, Plus, RotateCcw, Sparkles, WifiOff, X } from "lucide-react";
+import { AlertCircle, Check, Keyboard, Loader2, Mic, Plus, RotateCcw, WifiOff, X } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen } from "@/components/mobile/chat";
 import { useDevice } from "@/components/device/device-provider";
@@ -19,6 +19,12 @@ import Link from "next/link";
 import { directoryHref } from "@/components/lawyers/case-route";
 import { StoryFilePicker, StoryUploadStatus } from "./story-files";
 import { StoryLines } from "./story-lines";
+import { useQuestionsQuery } from "@/lib/cases/questions";
+
+function StoryReply({ caseId }: { caseId: string }) {
+  const last = useQuestionsQuery(caseId).data?.messages?.at(-1);
+  return last?.role === "assistant" ? <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p> : null;
+}
 
 /** The story-first way into a new case: "What happened? Just tell us.", by voice or typing, then
  * "Here's your story so far" once the AI has read it. Phone and desktop share the screens; only
@@ -245,18 +251,6 @@ function focusStoryEnd() {
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
   }, 0);
-}
-
-function AiNote({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-line bg-subtle px-4 py-3.5">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[1.2px] text-gold">
-        <Sparkles size={12} aria-hidden="true" />
-        ilovelawyer
-      </p>
-      <p className="mt-1.5 text-[14.5px] leading-[1.5] text-ink">{children}</p>
-    </div>
-  );
 }
 
 function StoryBox({
@@ -649,7 +643,7 @@ function ScreenBody({ s }: { s: StoryController }) {
       ) : (
         <p className="whitespace-pre-wrap text-[15.5px] leading-[1.55] text-ink">{s.intake?.summary || s.text.trim()}</p>
       )}
-      <AiNote>{t("To build your case, I need a few more details. I’ll ask one question at a time. Talk, type, or tap a suggestion.")}</AiNote>
+      {s.caseId && <StoryReply caseId={s.caseId} />}
     </>
   );
 }
@@ -704,7 +698,7 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   const caseId = s.caseId!;
   return (
     <>
-      {s.reading === "understood" && <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Start questions")}</Link>}
+      <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
       {s.reading === "unread" && <Link href={`/cases/${encodeURIComponent(caseId)}/evidence`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Add your proof")}</Link>}
       <Button variant="soft" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
       {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}

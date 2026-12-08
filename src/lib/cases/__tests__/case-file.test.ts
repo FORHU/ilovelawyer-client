@@ -19,6 +19,14 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("shows a reported offer before any follow-up and prefers the later correction", () => {
+    const offer = "They offered £200. I haven't received anything.";
+    const draft = fields({ currentStatus: [{ id: "offer", text: offer, sources: [] }] });
+    expect(caseFileOf(null, draft)).toEqual([{ detail: "status", label: "Where things stand", value: offer, state: "filled" }]);
+    const later = { history: [], current: null, correctedDetails: { status: "They have since paid £150." } };
+    expect(caseFileOf(later, draft).map((r) => r.value)).toEqual(["They have since paid £150."]);
+  });
+
   it.each([["Leeds", true, "Leeds, England and Wales"], ["대전", false, "대전"], ["Cebu City", false, "Cebu City"]])(
     "shows the saved place %s when an old transcript misfiled a correction as a location",
     (where, regionQuestion, expected) => {
@@ -83,7 +91,7 @@ describe("caseFileOf", () => {
       },
       null,
     );
-    expect(rows).toEqual([{ detail: "terms", label: "Your role and pay", value: "Driver · ₩3,000,000 a month", state: "filled" }]);
+    expect(rows).toEqual([{ detail: "terms", label: "Terms and amounts", value: "Driver · ₩3,000,000 a month", state: "filled" }]);
   });
 
   it("separates the thousands of an amount typed bare, and only after a currency sign", () => {
@@ -93,10 +101,12 @@ describe("caseFileOf", () => {
     expect(withSeparators("Room 1204, 2019", "en")).toBe("Room 1204, 2019");
   });
 
-  it("doesn't say back the intake's lines about the client, only the names and place", () => {
+  it("shows the relationship, location and goal supplied in the opening story", () => {
     const item = (text: string) => ({ id: text, text, sources: [] });
     const rows = caseFileOf(null, fields({ relationship: [item("The client was an employee of ABC Corp.")], clientGoals: [item("The client wants pay.")], venue: "Manila" }));
-    expect(rows.map((r) => r.detail)).toEqual(["place"]);
+    expect(rows.map((r) => [r.detail, r.value])).toEqual([
+      ["relationship", "The client was an employee of ABC Corp."], ["place", "Manila"], ["goal", "The client wants pay."],
+    ]);
   });
 
   it("fills what the story already told, and marks a skipped detail", () => {

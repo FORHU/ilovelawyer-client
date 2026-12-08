@@ -9,7 +9,7 @@ import type { QuestionDetail, QuestionsState } from "./questions";
 const DETAILS: readonly { detail: QuestionDetail; label: string }[] = [
   { detail: "otherSide", label: msg("The other side") },
   { detail: "relationship", label: msg("Relationship") },
-  { detail: "terms", label: msg("Your role and pay") },
+  { detail: "terms", label: msg("Terms and amounts") },
   { detail: "reasonGiven", label: msg("Reason given") },
   { detail: "status", label: msg("Where things stand") },
   { detail: "place", label: msg("Where") },
@@ -30,9 +30,6 @@ function detailOf(id: string): string {
   return id.split(".")[0] ?? id;
 }
 
-/** What the story already told us about a detail, from the intake's case fields: only the names
- * and the place. Its other fields are written about the client for their lawyer ("The client was an
- * employee of…"), which reads wrong said back to the client, so those wait for the client's answer. */
 export function isOpponent(person: { role: string; kind?: IntakePerson["kind"] }): boolean {
   return person.kind ? person.kind === "opponent" : /^(?:the )?(?:opposing party|opponent|other side)$/i.test(person.role);
 }
@@ -45,6 +42,16 @@ function fromStory(detail: QuestionDetail, f: IntakeFormFields): string {
       return f.venue ?? "";
     case "witnesses":
       return f.witnesses.map((p) => p.name).join(", ");
+    case "terms":
+      return (f.roleAndTerms ?? []).map((i) => i.text).join(" · ");
+    case "relationship":
+      return (f.relationship ?? []).map((i) => i.text).join(" · ");
+    case "reasonGiven":
+      return (f.reasonGiven ?? []).map((i) => i.text).join(" · ");
+    case "status":
+      return (f.currentStatus ?? []).map((i) => i.text).join(" · ");
+    case "goal":
+      return (f.clientGoals ?? []).map((i) => i.text).join(" · ");
     default:
       return "";
   }
@@ -69,7 +76,11 @@ export function caseFileOf(questions: Pick<QuestionsState, "history" | "current"
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
     const corrected = questions?.correctedDetails?.[detail];
     const said = corrected === undefined
-      ? asked.filter((h) => !h.skipped).map((h) => (detail !== "place" && h.value === undefined ? h.answer : h.value)?.trim()).filter(Boolean)
+      ? asked.filter((h) => !h.skipped).map((h) => {
+        if (h.value !== undefined) return h.value?.trim();
+        if (detail === "place" || (detail === "otherSide" && fields?.opponents !== undefined)) return null;
+        return h.answer?.trim();
+      }).filter(Boolean)
       : corrected ? [corrected] : [];
     if (said.length) {
       rows.push({ detail, label, value: withSeparators(said.join(" · "), "en"), state: "filled" });
@@ -85,13 +96,14 @@ export function caseFileOf(questions: Pick<QuestionsState, "history" | "current"
         continue;
       }
     }
-    if (questions?.current && detailOf(questions.current.id) === detail) {
-      rows.push({ detail, label, value: null, state: "asking" });
-      continue;
-    }
     const story = fields && corrected === undefined ? fromStory(detail, fields).trim() : "";
-    if (story) rows.push({ detail, label, value: story, state: "filled" });
-    else if (asked.some((h) => h.skipped)) rows.push({ detail, label, value: null, state: "skipped" });
+    if (story) {
+      rows.push({ detail, label, value: withSeparators(story, "en"), state: "filled" });
+    } else if (questions?.current && detailOf(questions.current.id) === detail) {
+      rows.push({ detail, label, value: null, state: "asking" });
+    } else if (asked.some((h) => h.skipped)) {
+      rows.push({ detail, label, value: null, state: "skipped" });
+    }
   }
   return rows;
 }

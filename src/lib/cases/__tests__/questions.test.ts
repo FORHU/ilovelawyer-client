@@ -35,6 +35,16 @@ describe("progressOf", () => {
 });
 
 describe("threadOf", () => {
+  it("shows a user's interruption and the saved reply once, even if an old plan still has an open question", () => {
+    const turns = threadOf(state({
+      current: { id: "place", detail: "place", question: "Where?", why: "", followUp: false, chips: [] },
+      messages: [{ id: "1", role: "user", text: "The shop in Busan kept my deposit." },
+        { id: "2", role: "user", text: "Can I add the receipt tomorrow?" }, { id: "3", role: "assistant", text: "Yes, you can add it later." }],
+    }));
+    expect(turns.map((turn) => [turn.kind, turn.text])).toEqual([
+      ["answer", "The shop in Busan kept my deposit."], ["answer", "Can I add the receipt tomorrow?"], ["reply", "Yes, you can add it later."],
+    ]);
+  });
   it("lays out each question with what the client said, then the question they're on", () => {
     const turns = threadOf(
       state({

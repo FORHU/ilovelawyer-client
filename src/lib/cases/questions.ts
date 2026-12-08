@@ -22,6 +22,7 @@ export interface QuestionView {
 }
 
 export interface QuestionsState {
+  messages?: { id: string; role: "user" | "assistant"; text: string }[];
   status: "OPEN" | "DONE";
   /** Fixed when the list was written; 0 when nothing needed asking. */
   total: number;
@@ -40,15 +41,17 @@ function post<T>(path: string, body: unknown): Promise<T> {
 
 /** Where the case's questions are, without starting them: null when there's no list. Never asks the AI. */
 export function getQuestions(caseId: string) {
-  return apiFetch<QuestionsState | null>(`/api/client/cases/${caseId}/questions`);
+  return apiFetch<QuestionsState | null>(`/api/client/cases/${caseId}/questions?mode=conversation`);
 }
 
 /** Starts the questions (the API writes the list once), or picks them up where they were left. */
 export function startQuestions(caseId: string) {
-  return post<QuestionsState>(`/api/client/cases/${caseId}/questions`, {});
+  return post<QuestionsState>(`/api/client/cases/${caseId}/questions`, { mode: "conversation" });
 }
 
-export function answerQuestion(caseId: string, input: { questionId: string; text: string; via: AnswerVia }) {
+type IntakeReply = { after: string | null; text: string } | { questionId: string; text: string; via: AnswerVia };
+export function answerQuestion(caseId: string, input: IntakeReply) {
+  if ("after" in input) return post<QuestionsState>(`/api/client/cases/${caseId}/questions/conversation`, input);
   return post<QuestionsState>(`/api/client/cases/${caseId}/questions/answer`, input);
 }
 
@@ -79,7 +82,10 @@ export type ThreadTurn =
 /** The conversation so far, oldest first: each question and what the client said to it, then the
  * question they're on. A skipped answer has no text: the screen shows "I'm not sure." in the
  * client's language. */
-export function threadOf(state: Pick<QuestionsState, "history" | "current">): ThreadTurn[] {
+export function threadOf(state: Pick<QuestionsState, "history" | "current" | "messages">): ThreadTurn[] {
+  if (state.messages) return state.messages.map((m) => m.role === "user"
+    ? { kind: "answer", key: m.id, text: m.text, skipped: false }
+    : { kind: "reply", key: m.id, text: m.text });
   const turns: ThreadTurn[] = [];
   let clarification: string | undefined;
   for (const h of state.history) {
@@ -164,7 +170,7 @@ export function useQuestionsQuery(caseId: string) {
       return state;
     },
     enabled: !!userId,
-    staleTime: Infinity,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: (count, err) => (isStillPreparing(err) ? count < PREPARING_RETRIES : count < 1 && !(err instanceof ApiError && err.status < 500)),
     retryDelay: (_count, err) => (isStillPreparing(err) ? PREPARING_RETRY_MS : 1000),
@@ -197,7 +203,7 @@ function useQuestionMutation<V>(caseId: string, call: (input: V) => Promise<Ques
 }
 
 export function useAnswerQuestionMutation(caseId: string) {
-  return useQuestionMutation(caseId, (input: { questionId: string; text: string; via: AnswerVia }) => answerQuestion(caseId, input));
+  return useQuestionMutation(caseId, (input: IntakeReply) => answerQuestion(caseId, input));
 }
 
 export function useSkipQuestionMutation(caseId: string) {

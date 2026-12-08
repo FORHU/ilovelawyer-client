@@ -260,6 +260,7 @@ export interface IntakeFormFields {
   roleAndTerms: IntakeItem[];
   /** The reason the OTHER side gave for the disputed action, as stated — never inferred. */
   reasonGiven: IntakeItem[];
+  currentStatus?: IntakeItem[];
   missing: ("parties" | "witnesses" | "typeOfAction" | "venue" | "timeline" | "clientGoals" | "relationship" | "roleAndTerms" | "reasonGiven")[];
 }
 
