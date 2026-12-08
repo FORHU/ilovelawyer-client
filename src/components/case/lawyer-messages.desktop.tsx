@@ -10,7 +10,9 @@ import { MESSAGE_MAX_LENGTH, useLawyerMessages } from "./use-lawyer-messages";
 import { useT } from "@/components/site/language-provider";
 export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimId, beforeHire = false }: LawyerMessagesProps) {
   const t = useT();
-  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, endRef, send } = useLawyerMessages({ requestId, claimId });
+  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, endRef, send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence } = useLawyerMessages({ requestId, claimId });
+  const documents = evidenceSharing ? files.map((file) => ({ id: file.documentId, name: file.filename })) : c.documents;
+  const selected = documents.find((document) => document.id === documentId);
 
   return (
     <div data-tour="lawyer-messages" className="flex flex-col gap-3 rounded-modal border border-line p-4">
@@ -21,7 +23,9 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
       <p className="text-[12.5px] leading-[1.6] text-ink-2">
         {beforeHire
           ? t("Ask them anything before you hire. They can see an anonymised summary of your case, not your name or documents.")
-          : t("They can already see your case and documents. Ask them anything here.")}
+          : evidenceSharing
+            ? t("New uploads stay private until you send them to {name}.", { name: lawyerName })
+            : t("They can already see your case and documents. Ask them anything here.")}
       </p>
 
       <div className="max-h-[420px] overflow-y-auto">
@@ -60,15 +64,16 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Documents go only to the lawyer you hired (phase 5b). */}
-            {!beforeHire && c.documents.length > 0 ? (
+            {!beforeHire && thread.isSuccess && documents.length > 0 ? (
               <select
                 value={documentId}
+                disabled={post.isPending}
                 onChange={(e) => setDocumentId(e.target.value)}
                 aria-label={t("Share a document")}
                 className="max-w-[60%] rounded-card border border-line-input bg-transparent px-2.5 py-1.5 text-[12.5px] text-ink-2"
               >
                 <option value="">{t("Share a document…")}</option>
-                {c.documents.map((d) => (
+                {documents.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
@@ -77,11 +82,24 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
             ) : (
               <span />
             )}
+            {evidenceSharing && eligible.hasNextPage && (
+              <Button type="button" size="sm" disabled={eligible.isFetching} onClick={() => void eligible.fetchNextPage()}>{t("Load more documents")}</Button>
+            )}
             <Button type="submit" size="sm" disabled={post.isPending || (!draft.trim() && !documentId)}>
               {post.isPending ? t("Sending…") : t("Send")}
             </Button>
           </div>
+          {confirmingEvidence && selected && (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Confirm file sharing")}>
+              <p className="min-w-0 break-words text-[12.5px]">{t("Share {file} with {name}?", { file: selected.name, name: lawyerName })}</p>
+              <Button type="button" size="sm" onClick={() => setConfirmingEvidence(false)}>{t("Cancel")}</Button>
+              <Button type="button" size="sm" onClick={() => send(undefined, true)}>{t("Confirm file sharing")}</Button>
+            </div>
+          )}
           {error && <ErrorBox message={error} />}
+          {evidenceSharing && eligible.isError && (
+            <Button type="button" size="sm" onClick={() => void eligible.refetch()}>{t("Retry loading files")}</Button>
+          )}
         </form>
       )}
     </div>

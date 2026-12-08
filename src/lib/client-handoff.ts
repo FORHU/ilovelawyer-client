@@ -329,6 +329,7 @@ export interface EngagementAiBudgetEvent {
 }
 
 export interface EngagementMessage {
+  attachment?: { shareId: string; filename: string | null; sharedAt: string; availability: "available" | "unavailable" } | null;
   id: string;
   requestId: string;
   claimId: string | null;
@@ -343,6 +344,7 @@ export interface EngagementMessage {
 /** A page of the engagement thread, oldest first, with how many of the other side's messages the
  * reader hasn't read (#517). */
 export interface EngagementThreadPage {
+  evidenceSharing?: boolean;
   total: number;
   unread: number;
   data: EngagementMessage[];
