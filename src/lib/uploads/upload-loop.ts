@@ -1,0 +1,197 @@
+import { apiFetch } from "@/lib/api/fetch";
+import { contentTypeOf } from "@/lib/cases/api";
+import type { CaseDocument } from "@/lib/types";
+import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY } from "./transfer";
+import { useUploadsStore } from "./uploads-store";
+
+/** Where one file goes: its folder, and a category that stops AI categorization (a folder upload's
+ * top-level folder name). */
+export interface UploadPlacement {
+  folderId?: string | null;
+  category?: string;
+}
+
+export interface UploadHooks {
+  signal?: AbortSignal;
+  onFileProgress?: (file: File, fraction: number) => void;
+  onFileSettled?: (file: File, status: "done" | "failed" | "cancelled", error?: string) => void;
+}
+
+export interface UploadResult {
+  added: CaseDocument[];
+  failed: { file: File; name: string; reason: string }[];
+}
+
+type Presigned =
+  | { key: string; uploadUrl: string }
+  | { key: string; multipart: { uploadId: string; partSize: number; parts: { partNumber: number; url: string }[] } };
+
+const PART_CONCURRENCY = 3;
+const PART_ATTEMPTS = 3;
+
+const base = (caseId: string) => `/api/client/cases/${encodeURIComponent(caseId)}/uploads`;
+
+async function send(caseId: string, item: Presigned, file: File, contentType: string, onProgress?: (f: number) => void, signal?: AbortSignal) {
+  if ("uploadUrl" in item) return putFileToS3(item.uploadUrl, file, contentType, onProgress, signal);
+  const { uploadId: id, partSize, parts } = item.multipart;
+  const sent = new Array<number>(parts.length).fill(0);
+  const report = () => onProgress?.(sent.reduce((a, b) => a + b, 0) / Math.max(file.size, 1));
+  const settled = await mapPoolSettled(parts, PART_CONCURRENCY, async (part, i) => {
+    const blob = file.slice(i * partSize, Math.min(file.size, (i + 1) * partSize));
+    let lastError: unknown;
+    for (let attempt = 0; attempt < PART_ATTEMPTS && !signal?.aborted; attempt += 1) {
+      try {
+        const etag = await putPartToS3(part.url, blob, (fraction) => {
+          sent[i] = fraction * blob.size;
+          report();
+        }, signal);
+        return { partNumber: part.partNumber, etag };
+      } catch (err) {
+        lastError = err;
+        sent[i] = 0;
+      }
+    }
+    throw lastError ?? new Error("Upload cancelled");
+  });
+  const failedPart = settled.find((r) => r.status === "rejected");
+  if (failedPart) throw (failedPart as PromiseRejectedResult).reason;
+  await apiFetch(`${base(caseId)}/multipart/complete`, {
+    method: "POST",
+    body: JSON.stringify({ key: item.key, uploadId: id, parts: settled.map((r) => (r as PromiseFulfilledResult<{ partNumber: number; etag: string }>).value) }),
+  });
+}
+
+/** Closes the grants of files that won't be confirmed and drops their parts. Best-effort. */
+async function release(caseId: string, items: Presigned[]) {
+  if (!items.length) return;
+  await apiFetch(`${base(caseId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ items: items.map((i) => ({ key: i.key, ...("multipart" in i ? { uploadId: i.multipart.uploadId } : {}) })) }),
+  }).catch(() => undefined);
+}
+
+/**
+ * The client app's upload loop, the same as the lawyer app's (client upload parity, phase 3):
+ * presign and confirm 50 files a request through /api/client/cases/:caseId/uploads, several files
+ * to S3 at once, files over 100 MB in parts (each part retried), no size limit. One failure doesn't
+ * stop the rest; `signal` stops it all and releases what wasn't confirmed.
+ */
+export async function uploadFilesInChunks({
+  caseId,
+  files,
+  perFile,
+  signal,
+  onFileProgress,
+  onFileSettled,
+}: { caseId: string; files: File[]; perFile?: (file: File) => UploadPlacement } & UploadHooks): Promise<UploadResult> {
+  const added: CaseDocument[] = [];
+  const failed: UploadResult["failed"] = [];
+  const fail = (file: File, reason: string) => {
+    const cancelled = !!signal?.aborted;
+    failed.push({ file, name: file.name, reason: cancelled ? "Cancelled" : reason });
+    onFileSettled?.(file, cancelled ? "cancelled" : "failed", cancelled ? undefined : reason);
+  };
+
+  for (const group of chunk(files, UPLOAD_BATCH_SIZE)) {
+    if (signal?.aborted) {
+      group.forEach((file) => fail(file, "Cancelled"));
+      continue;
+    }
+    const types = group.map(contentTypeOf);
+    const placements = group.map((file) => perFile?.(file) ?? {});
+    let items: Presigned[];
+    try {
+      const res = await apiFetch<{ items: Presigned[] }>(`${base(caseId)}/presign`, {
+        method: "POST",
+        body: JSON.stringify({
+          files: group.map((file, i) => ({
+            filename: file.name,
+            contentType: types[i],
+            fileSize: file.size,
+            ...(placements[i]!.folderId ? { folderId: placements[i]!.folderId } : {}),
+          })),
+        }),
+      });
+      items = res.items;
+      if (!items || items.length !== group.length) throw new Error("Presign batch size mismatch");
+    } catch (err) {
+      group.forEach((file) => fail(file, err instanceof Error ? err.message : "Upload failed"));
+      continue;
+    }
+
+    const settled = await mapPoolSettled(group, UPLOAD_CONCURRENCY, async (file, i) => {
+      await send(caseId, items[i]!, file, types[i]!, onFileProgress && ((fraction) => onFileProgress(file, fraction)), signal);
+      return { file, item: items[i]!, contentType: types[i]!, placement: placements[i]! };
+    });
+
+    const unconfirmed: Presigned[] = [];
+    const sentOk = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    settled.forEach((r, i) => {
+      if (r.status === "rejected") {
+        unconfirmed.push(items[i]!);
+        fail(group[i]!, r.reason instanceof Error ? r.reason.message : String(r.reason));
+      }
+    });
+
+    if (sentOk.length && signal?.aborted) {
+      sentOk.forEach(({ file, item }) => {
+        unconfirmed.push(item);
+        fail(file, "Cancelled");
+      });
+    } else if (sentOk.length) {
+      try {
+        const docs = await apiFetch<CaseDocument[]>(`${base(caseId)}/confirm`, {
+          method: "POST",
+          body: JSON.stringify({
+            items: sentOk.map(({ file, item, contentType, placement }) => ({
+              key: item.key,
+              name: file.name,
+              contentType,
+              fileSize: file.size,
+              ...(placement.folderId ? { folderId: placement.folderId } : {}),
+              ...(placement.category ? { category: placement.category } : {}),
+            })),
+          }),
+        });
+        added.push(...docs);
+        sentOk.forEach(({ file }) => onFileSettled?.(file, "done"));
+      } catch (err) {
+        sentOk.forEach(({ file, item }) => {
+          unconfirmed.push(item);
+          fail(file, err instanceof Error ? err.message : "Upload failed");
+        });
+      }
+    }
+    await release(caseId, unconfirmed);
+  }
+  return { added, failed };
+}
+
+/** Runs an upload with a row in the upload panel: progress, Cancel, and Retry for failed files. */
+export async function runTrackedUpload({
+  label,
+  isFolder = false,
+  files,
+  run,
+}: {
+  label: string;
+  isFolder?: boolean;
+  files: File[];
+  run: (files: File[], hooks: UploadHooks) => Promise<UploadResult>;
+}): Promise<UploadResult> {
+  const id = uploadId();
+  const controller = new AbortController();
+  useUploadsStore.getState().start({ id, label, isFolder, files, cancel: () => controller.abort() });
+  let result: UploadResult = { added: [], failed: [] };
+  try {
+    result = await run(files, {
+      signal: controller.signal,
+      onFileProgress: (file, fraction) => useUploadsStore.getState().progress(id, file, fraction),
+      onFileSettled: (file, status, error) => useUploadsStore.getState().settle(id, file, status, error),
+    });
+    return result;
+  } finally {
+    const retryFiles = controller.signal.aborted ? [] : result.failed.map(({ file }) => file);
+    useUploadsStore.getState().finish(id, retryFiles.length ? () => void runTrackedUpload({ label, isFolder, files: retryFiles, run }) : undefined);
+  }
+}

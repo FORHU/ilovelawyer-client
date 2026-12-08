@@ -1,0 +1,199 @@
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+
+// The client upload loop (uploadFilesInChunks), the upload panel's tracking around it, and
+// uploadAll's folder trees, with the API and S3 replaced by fakes.
+
+const apiFetch = vi.fn();
+const putFileToS3 = vi.fn();
+const putPartToS3 = vi.fn();
+
+vi.mock("@/lib/api/fetch", () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
+vi.mock("@/lib/uploads/transfer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/uploads/transfer")>();
+  return {
+    ...actual,
+    putFileToS3: (...args: unknown[]) => putFileToS3(...args),
+    putPartToS3: (...args: unknown[]) => putPartToS3(...args),
+  };
+});
+
+import { runTrackedUpload, uploadFilesInChunks, type UploadHooks, type UploadResult } from "@/lib/uploads/upload-loop";
+import { batchTotals, useUploadsStore } from "@/lib/uploads/uploads-store";
+import { collectFromFileList } from "@/lib/uploads/collect-entries";
+import { uploadAll } from "@/lib/cases/queries";
+
+const MB = 1024 * 1024;
+
+function sizedFile(name: string, size: number): File {
+  const file = new File(["x"], name);
+  Object.defineProperty(file, "size", { value: size });
+  Object.defineProperty(file, "slice", { value: (start: number, end: number) => ({ size: end - start }) });
+  return file;
+}
+
+function pickedFile(path: string): File {
+  const file = new File(["x"], path.split("/").pop()!);
+  Object.defineProperty(file, "webkitRelativePath", { value: path });
+  return file;
+}
+
+function body(call: unknown[]) {
+  return JSON.parse((call[1] as { body: string }).body);
+}
+
+const call = (suffix: string) => apiFetch.mock.calls.find(([url]) => (url as string).endsWith(suffix));
+
+beforeEach(() => {
+  apiFetch.mockReset();
+  putFileToS3.mockReset().mockResolvedValue(undefined);
+  putPartToS3.mockReset();
+  useUploadsStore.setState({ batches: [] });
+});
+
+describe("uploadFilesInChunks", () => {
+  it("sends a small file in one PUT and a large one in parts, then completes and confirms", async () => {
+    const small = sizedFile("a.pdf", 1 * MB);
+    const large = sizedFile("hearing.mp4", 250 * MB);
+    let partCalls = 0;
+    putPartToS3.mockImplementation(async () => `"etag-${++partCalls}"`);
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith("/presign")) {
+        return {
+          items: [
+            { key: "k-small", uploadUrl: "https://s3/small" },
+            { key: "k-large", multipart: { uploadId: "up-1", partSize: 100 * MB, parts: [1, 2, 3].map((n) => ({ partNumber: n, url: `https://s3/part-${n}` })) } },
+          ],
+        };
+      }
+      if (url.endsWith("/confirm")) return [{ id: "d1" }, { id: "d2" }];
+      return undefined;
+    });
+
+    const result = await uploadFilesInChunks({ files: [small, large], caseId: "c1", perFile: () => ({ folderId: "f1", category: "Evidence" }) });
+
+    expect(result.added).toHaveLength(2);
+    expect(putFileToS3).toHaveBeenCalledTimes(1);
+    expect(putPartToS3).toHaveBeenCalledTimes(3);
+    expect(call("/presign")![0]).toBe("/api/client/cases/c1/uploads/presign");
+    expect(body(call("/multipart/complete")!)).toMatchObject({ key: "k-large", uploadId: "up-1" });
+    expect(body(call("/multipart/complete")!).parts).toHaveLength(3);
+    expect(body(call("/confirm")!).items[0]).toMatchObject({ key: "k-small", folderId: "f1", category: "Evidence" });
+    expect(body(call("/presign")!).files[1]).toMatchObject({ fileSize: 250 * MB, folderId: "f1" });
+  });
+
+  it("presigns and confirms 50 files a request", async () => {
+    const files = Array.from({ length: 120 }, (_, i) => sizedFile(`f${i}.pdf`, 10));
+    apiFetch.mockImplementation(async (url: string, init: { body: string }) => {
+      const sent = JSON.parse(init.body);
+      if (url.endsWith("/presign")) return { items: sent.files.map((_: unknown, i: number) => ({ key: `k${i}`, uploadUrl: "u" })) };
+      if (url.endsWith("/confirm")) return sent.items.map((it: { key: string }) => ({ id: it.key }));
+      return undefined;
+    });
+    const result = await uploadFilesInChunks({ files, caseId: "c1" });
+    const presigns = apiFetch.mock.calls.filter(([url]) => (url as string).endsWith("/presign"));
+    expect(presigns.map((c) => body(c).files.length)).toEqual([50, 50, 20]);
+    expect(result.added).toHaveLength(120);
+    expect(result.failed).toEqual([]);
+  });
+
+  it("retries a failed part and releases a file that still fails", async () => {
+    const file = sizedFile("hearing.mp4", 150 * MB);
+    putPartToS3.mockRejectedValue(new Error("Network error uploading to storage"));
+    apiFetch.mockImplementation(async (url: string) =>
+      url.endsWith("/presign") ? { items: [{ key: "k1", multipart: { uploadId: "up-1", partSize: 100 * MB, parts: [{ partNumber: 1, url: "p1" }, { partNumber: 2, url: "p2" }] } }] } : undefined,
+    );
+    const result = await uploadFilesInChunks({ files: [file], caseId: "c1" });
+    expect(result.failed).toHaveLength(1);
+    expect(putPartToS3.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(body(call("/cancel")!).items).toEqual([{ key: "k1", uploadId: "up-1" }]);
+    expect(call("/confirm")).toBeUndefined();
+  });
+
+  it("fails the chunk the API refuses, with its message", async () => {
+    apiFetch.mockRejectedValue(new Error("You can't upload to this case."));
+    const result = await uploadFilesInChunks({ files: [sizedFile("a.pdf", 1)], caseId: "c1" });
+    expect(result.failed[0]!.reason).toBe("You can't upload to this case.");
+  });
+});
+
+describe("runTrackedUpload", () => {
+  const settleAll = (files: File[], hooks: UploadHooks, bad?: File): UploadResult => {
+    files.forEach((f) => hooks.onFileSettled?.(f, f === bad ? "failed" : "done", f === bad ? "boom" : undefined));
+    return { added: [], failed: files.includes(bad!) ? [{ file: bad!, name: bad!.name, reason: "boom" }] : [] };
+  };
+
+  it("shows the upload in the panel and offers Retry for the files that failed", async () => {
+    const ok = sizedFile("ok.pdf", 10);
+    const bad = sizedFile("bad.pdf", 20);
+    const run = vi.fn(async (files: File[], hooks: UploadHooks) => settleAll(files, hooks, bad));
+
+    await runTrackedUpload({ label: "2", files: [ok, bad], run });
+
+    const [batch] = useUploadsStore.getState().batches;
+    expect(batchTotals(batch!)).toMatchObject({ done: 1, failed: 1, active: false });
+    batch!.retry!();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    expect(run.mock.calls[1]![0]).toEqual([bad]);
+  });
+
+  it("works where crypto.randomUUID is missing (plain HTTP on a non-localhost host)", async () => {
+    const original = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(globalThis.crypto), "randomUUID");
+    Object.defineProperty(globalThis.crypto, "randomUUID", { value: undefined, configurable: true });
+    onTestFinished(() => {
+      delete (globalThis.crypto as { randomUUID?: unknown }).randomUUID;
+      if (original && !("randomUUID" in globalThis.crypto)) Object.defineProperty(globalThis.crypto, "randomUUID", original);
+    });
+    const file = sizedFile("a.pdf", 10);
+    await runTrackedUpload({ label: "a.pdf", files: [file], run: async (files, hooks) => settleAll(files, hooks) });
+    expect(batchTotals(useUploadsStore.getState().batches[0]!)).toMatchObject({ done: 1, failed: 0 });
+  });
+
+  it("cancels: the panel's Cancel aborts the signal and offers no Retry", async () => {
+    const file = sizedFile("a.pdf", 10);
+    const run = (files: File[], hooks: UploadHooks) =>
+      new Promise<UploadResult>((resolve) => {
+        hooks.signal!.addEventListener("abort", () => resolve({ added: [], failed: files.map((f) => ({ file: f, name: f.name, reason: "Cancelled" })) }));
+      });
+    const done = runTrackedUpload({ label: "a.pdf", files: [file], run });
+    useUploadsStore.getState().batches[0]!.cancel!();
+    await done;
+    const [batch] = useUploadsStore.getState().batches;
+    expect(batch!.retry).toBeUndefined();
+    expect(batchTotals(batch!).active).toBe(false);
+  });
+});
+
+describe("uploadAll (New case)", () => {
+  it("makes a picked folder's tree, files each file into its folder and skips AI for it", async () => {
+    const { files } = collectFromFileList([pickedFile("Evidence/2024/a.pdf"), pickedFile("Evidence/b.pdf")]);
+    const loose = new File(["x"], "loose.pdf");
+    apiFetch.mockImplementation(async (url: string, init: { body: string }) => {
+      const sent = JSON.parse(init.body);
+      if (url.endsWith("/folders/tree")) return { folders: { Evidence: "f-ev", "Evidence/2024": "f-24" } };
+      if (url.endsWith("/presign")) return { items: sent.files.map((_: unknown, i: number) => ({ key: `k${i}`, uploadUrl: "u" })) };
+      if (url.endsWith("/confirm")) return sent.items.map((it: { key: string }) => ({ id: it.key }));
+      return undefined;
+    });
+
+    const notUploaded = await uploadAll("c1", [...files.map((f) => f.file), loose]);
+
+    expect(notUploaded).toEqual([]);
+    expect(body(call("/folders/tree")!)).toEqual({ parentId: null, paths: ["Evidence/2024", "Evidence"] });
+    expect(body(call("/confirm")!).items.map((i: { name: string; folderId?: string; category?: string }) => [i.name, i.folderId, i.category])).toEqual([
+      ["a.pdf", "f-24", "Evidence"],
+      ["b.pdf", "f-ev", "Evidence"],
+      ["loose.pdf", undefined, undefined],
+    ]);
+  });
+
+  it("uploads loose files without making folders", async () => {
+    apiFetch.mockImplementation(async (url: string, init: { body: string }) => {
+      const sent = JSON.parse(init.body);
+      if (url.endsWith("/presign")) return { items: sent.files.map(() => ({ key: "k", uploadUrl: "u" })) };
+      if (url.endsWith("/confirm")) return [{ id: "d1" }];
+      return undefined;
+    });
+    await uploadAll("c1", [new File(["x"], "a.pdf")]);
+    expect(call("/folders/tree")).toBeUndefined();
+  });
+});

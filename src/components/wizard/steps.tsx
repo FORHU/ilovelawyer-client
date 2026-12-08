@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FileText, Plus, UploadCloud, X } from "lucide-react";
+import { FileText, FolderUp, Plus, UploadCloud, X } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -32,6 +32,8 @@ import { useSite } from "@/components/site/site-provider";
 import { useFileDrop } from "@/lib/use-file-drop";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
+import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
+import { folderOf, type CollectedUpload } from "@/lib/uploads/collect-entries";
 
 function Section({
   numeral,
@@ -477,15 +479,19 @@ export function useWizardFiles() {
     setRejected(turnedAway);
     if (accepted.length) addFiles(accepted);
   };
-  return { files, removeFile, limits, rejected, add };
+  // A whole folder: its files are added with their folder paths (folderOf), and uploadAll makes the
+  // same tree in the case once it's created.
+  const addFolder = (collected: CollectedUpload) => add(collected.files.map((f) => f.file));
+  return { files, removeFile, limits, rejected, add, addFolder };
 }
 
 export function StepDocuments() {
   const { title, side, others, budget } = useWizard();
   const kr = useSite().code === "KR";
-  const { files, removeFile, limits, rejected, add } = useWizardFiles();
+  const { files, removeFile, limits, rejected, add, addFolder } = useWizardFiles();
   const named = others.map((o) => o.name.trim()).filter(Boolean);
-  const { dragging, dragProps } = useFileDrop(add);
+  const { dragging, dragProps } = useFileDrop(add, false, (collecting) => void collecting.then(addFolder));
+  const [folderPicking] = useState(canPickFolders);
   const t = useT();
 
   return (
@@ -534,6 +540,16 @@ export function StepDocuments() {
           </button>
         )}
       </FilePicker>
+      {folderPicking && (
+        <FolderPicker onPick={addFolder}>
+          {(open) => (
+            <button type="button" onClick={open} className="flex min-h-11 items-center gap-2 self-center rounded-full border border-line-input px-4 text-[13px]">
+              <FolderUp size={15} aria-hidden />
+              {t("Or choose a folder")}
+            </button>
+          )}
+        </FolderPicker>
+      )}
       {rejected.length > 0 && (
         <div role="alert" className="text-[13px] text-error">
           {rejected.join(" ")}
@@ -547,7 +563,10 @@ export function StepDocuments() {
               className="flex items-center gap-3 border-b border-line px-4 py-3 text-[13px] last:border-b-0"
             >
               <FileText size={15} className="text-gold" />
-              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {folderOf(f) && <span className="text-muted">{folderOf(f)}/</span>}
+                {f.name}
+              </span>
               <button
                 type="button"
                 aria-label={t("Remove {name}", { name: f.name })}

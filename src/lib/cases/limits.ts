@@ -4,9 +4,10 @@ import { useSession } from "@/lib/auth/session";
 import { DOCUMENT_ACCEPT } from "@/components/ui/file-picker";
 import { tr } from "@/lib/i18n/translate";
 
-/** What the API accepts in an upload (GET /api/client/limits). */
+/** What the API accepts in an upload (GET /api/client/limits): file types only. There's no size
+ * limit (decided 2026-12-07); `maxBytes` came from older API versions and is ignored. */
 export interface UploadLimits {
-  upload: { extensions: string[]; maxBytes: number };
+  upload: { extensions: string[]; maxBytes?: number };
 }
 
 export function getLimits() {
@@ -32,29 +33,22 @@ function listTypes(types: string[]) {
   return upper.length > 1 ? tr("{list} or {last}", { list: upper.slice(0, -1).join(", "), last: upper.at(-1)! }) : upper.join("");
 }
 
-/** "PDF, DOC, DOCX, XLSX, TXT, JPG, JPEG or PNG, up to 1 GB at a time" */
+/** "PDF, DOC, DOCX, XLSX, TXT, JPG, JPEG or PNG" — no size, since there's no size limit. */
 export function describeLimits(limits?: UploadLimits) {
-  const list = listTypes(offeredExtensions(limits));
-  if (!limits) return list;
-  const gb = limits.upload.maxBytes / 1024 ** 3;
-  const size = gb >= 1 ? `${Math.round(gb)} GB` : `${Math.round(limits.upload.maxBytes / 1024 ** 2)} MB`;
-  return tr("{types}, up to {size} at a time", { types: list, size });
+  return listTypes(offeredExtensions(limits));
 }
 
 /** Splits picked or dropped files into those the API will take and reasons for those it won't, so a
- * dropped file the file dialog would have filtered out is turned away before it uploads. */
+ * dropped file the file dialog would have filtered out is turned away before it uploads. Type only:
+ * there's no size limit. */
 export function checkFiles(files: File[], limits?: UploadLimits) {
   const types = offeredExtensions(limits);
   const accepted: File[] = [];
   const rejected: string[] = [];
-  let total = 0;
   for (const file of files) {
     if (!types.includes(extensionOf(file.name))) {
       rejected.push(tr("{name} isn't a type we can read. We accept {types}.", { name: file.name, types: listTypes(types) }));
-    } else if (limits && total + file.size > limits.upload.maxBytes) {
-      rejected.push(tr("{name} would go over the upload size limit.", { name: file.name }));
     } else {
-      total += file.size;
       accepted.push(file);
     }
   }

@@ -73,6 +73,10 @@ export type DocumentFailureReason = "CORRUPTED" | "UNSUPPORTED" | "PROCESSING_FA
 
 export interface CaseDocument {
   category?: string | null;
+  /** The folder it's in (shared with the lawyer app); null = the case's top level. */
+  folderId?: string | null;
+  /** The folder's name; null at the top level. */
+  folderName?: string | null;
   documentType?: string | null;
   evidenceSuggestionId?: string | null;
   evidenceSource?: "FILE" | "GMAIL" | null;

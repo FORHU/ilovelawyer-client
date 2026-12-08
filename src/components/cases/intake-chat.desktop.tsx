@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, ArrowUp, FileText, Mic, Paperclip, Sparkles, Square, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ArrowUp, FileText, FolderUp, Mic, Paperclip, Sparkles, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PromptChip } from "@/components/ui/chip";
 import { ErrorBox } from "@/components/ui/banner";
@@ -15,6 +16,7 @@ import { BrowseLawyersLink } from "./browse-lawyers-link";
 import { LiveDictationStatus } from "./live-dictation-status";
 import { useT } from "@/components/site/language-provider";
 import { REGIONS, STARTERS, type IntakeViewProps } from "./use-intake-controller";
+import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
 
 function AiBubble({ children }: { children: React.ReactNode }) {
   const t = useT();
@@ -64,9 +66,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function IntakeChatDesktop({ creating, error, onCreate, onEditDetails, hasDraft, onUseForm, controller }: IntakeViewProps) {
   const {
     chat, step, typing, files, draft, text, setText, recorder, rejected, endRef, box,
-    send, submitFirst, canSend, onKey, addFiles, choiceStep, placeholder, areaNames, titleMissing, regionQuestion, regionMissing, canAttach, empty, messages, dragging, dragProps,
+    send, submitFirst, canSend, onKey, addFiles, addFolder, choiceStep, placeholder, areaNames, titleMissing, regionQuestion, regionMissing, canAttach, empty, messages, dragging, dragProps,
   } = controller;
   const t = useT();
+  const [folderPicking] = useState(canPickFolders);
 
   const composer = (
     <>
@@ -147,6 +150,22 @@ export function IntakeChatDesktop({ creating, error, onCreate, onEditDetails, ha
               </button>
             )}
           </FilePicker>
+          {folderPicking && (
+            <FolderPicker onPick={addFolder}>
+              {(open) => (
+                <button
+                  type="button"
+                  onClick={open}
+                  disabled={!canAttach}
+                  aria-label={t("Attach a folder")}
+                  data-no-tap
+                  className="flex size-11 shrink-0 items-center justify-center self-end rounded-full text-ink-2 transition-colors hover:bg-chip hover:text-ink disabled:opacity-40"
+                >
+                  <FolderUp size={20} aria-hidden="true" />
+                </button>
+              )}
+            </FolderPicker>
+          )}
           <textarea
             ref={box}
             rows={1}

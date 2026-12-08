@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Mail, Search, Upload } from "lucide-react";
+import { FolderUp, Mail, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropOverlay } from "@/components/ui/drop-overlay";
 import { FilePicker } from "@/components/ui/file-picker";
+import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
 import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { HeldEvidencePanel } from "@/components/evidence/held-evidence-panel";
 import { DocumentSuggestions } from "@/components/evidence/evidence-banner";
 import { useT } from "@/components/site/language-provider";
 import { Modal } from "@/components/ui/modal";
-import { useDocumentFolders } from "@/lib/cases/queries";
+import { useCreateFolder, useFolderPath, useFolders } from "@/lib/cases/folders";
 import { describeLimits } from "@/lib/cases/limits";
 import {
   documentKinds,
@@ -30,6 +31,7 @@ import { EvidenceSuggestionBanner } from "../evidence-suggestion-banner";
 import type { DocumentsProps } from "../overview-docs";
 import { useDocuments } from "../use-documents";
 import { DocumentDetails } from "./details";
+import { ArchivedFolders, FolderBreadcrumbs, FolderGrid } from "./folder-grid";
 import { DocumentDiscovery, DocumentsHead, LibraryRow, ListHeading } from "./library";
 
 const control = "min-h-11 max-w-full rounded-lg border border-line-input bg-surface px-2 text-sm";
@@ -38,7 +40,11 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
   const t = useT();
   const v = useDocuments(c, focusDocumentId, onFocused, true);
   const selection = useCategorySelection(c.id, c.documents);
-  const { list: folderList, create: createFolder } = useDocumentFolders(c.id);
+  const createFolder = useCreateFolder(c.id);
+  // The open folder's subfolders, shown while browsing (not while searching or filtering).
+  const levelFolders = useFolders(c.id, v.folderId, v.browsing);
+  const openFolderName = useFolderPath(c.id, v.folderId).data?.at(-1)?.name;
+  const [folderPicking] = useState(canPickFolders);
   const [folderName, setFolderName] = useState<string | null>(null);
   const [recentIds, setRecent] = useState<string[]>([]);
   const [gmail, setGmail] = useState(false);
@@ -46,11 +52,6 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
     search = useRef<HTMLInputElement>(null),
     list = useRef<HTMLElement>(null);
   const selected = c.documents.find((d) => d.id === v.pickedId);
-  const folders = useMemo(() => {
-    const result = new Map<string, number>((folderList.data?.folders ?? []).map((name) => [name, 0]));
-    for (const d of c.documents) if (d.category) result.set(d.category, (result.get(d.category) ?? 0) + 1);
-    return result;
-  }, [c.documents, folderList.data]);
   const recent = useMemo(() => {
     const docs = [...c.documents].sort((a, b) => Date.parse(b.uploadedAt) - Date.parse(a.uploadedAt));
     const byId = new Map(docs.map((d) => [d.id, d]));
@@ -103,7 +104,6 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
           citeLabels={(v.citations.get(selected.id) ?? []).map((cite) => cite.label)}
           overview={onOpenOverview}
           gap={gapForDocument(selected, v.missingEvidence?.gaps)}
-          folders={[...folders.keys()]}
         />
       )}
       {folderName !== null && (
@@ -118,11 +118,8 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
             onSubmit={(event) => {
               event.preventDefault();
               if (folderName.trim() && !createFolder.isPending)
-                createFolder.mutate(folderName.trim(), {
-                  onSuccess: ({ name }) => {
-                    setFolderName(null);
-                    v.setCategoryFilter(name);
-                  },
+                createFolder.mutate({ name: folderName.trim(), parentId: v.folderId }, {
+                  onSuccess: () => setFolderName(null),
                 });
             }}
           >
@@ -131,7 +128,7 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
               <input
                 className={control}
                 required
-                maxLength={200}
+                maxLength={255}
                 value={folderName}
                 onChange={(event) => setFolderName(event.target.value)}
               />
@@ -174,14 +171,32 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
             </label>
             <FilePicker onPick={v.add}>
               {(choose) => (
-                <Button variant="dark" onClick={choose} disabled={v.upload.isPending}>
+                <Button variant="dark" onClick={choose}>
                   <Upload size={16} aria-hidden />
-                  {v.categoryFilter
-                    ? t("Upload to {folder}", { folder: v.categoryFilter })
-                    : t("Upload files")}
+                  {openFolderName ? t("Upload to {folder}", { folder: openFolderName }) : t("Upload files")}
                 </Button>
               )}
             </FilePicker>
+            {folderPicking && (
+              <FolderPicker onPick={(collected) => void v.addFolder(collected)}>
+                {(choose) => (
+                  <Button variant="soft" onClick={choose}>
+                    <FolderUp size={16} aria-hidden />
+                    {t("Upload folder")}
+                  </Button>
+                )}
+              </FolderPicker>
+            )}
+            <Button
+              variant="soft"
+              onClick={() => {
+                createFolder.reset();
+                setFolderName("");
+              }}
+            >
+              <Plus size={16} aria-hidden />
+              {t("New folder")}
+            </Button>
           </div>
           <ResidentNumberWarning />
           {!!v.leftOver.length && (
@@ -202,32 +217,28 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
               {v.failed.join(" ")}
             </p>
           )}
-          {folderList.isError && (
+          {levelFolders.isError && (
             <p role="alert">
               {t("Could not load folders.")}{" "}
-              <button type="button" className="underline" onClick={() => void folderList.refetch()}>
+              <button type="button" className="underline" onClick={() => void levelFolders.refetch()}>
                 {t("Try again")}
               </button>
             </p>
           )}
-          {discovery && (
-            <DocumentDiscovery
-              recent={recent}
-              folders={folders}
-              open={open}
-              organize={() => {
-                createFolder.reset();
-                setFolderName("");
-              }}
-              browse={v.setCategoryFilter}
-            />
+          {discovery && !v.folderId && <DocumentDiscovery recent={recent} open={open} />}
+          <FolderBreadcrumbs caseId={c.id} folderId={v.browsing ? v.folderId : null} open={v.setFolderId} />
+          {v.browsing && !selection.active && !!levelFolders.data?.length && (
+            <section>
+              <h3 className="mb-2 text-lg font-semibold">{t("Folders")}</h3>
+              <FolderGrid caseId={c.id} folders={levelFolders.data} open={v.setFolderId} />
+            </section>
           )}
           <section ref={list} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <ListHeading
                 name={
                   v.categoryFilter ||
-                  (v.needle || v.kind || v.filter !== "all" ? t("Search results") : t("All documents"))
+                  (v.browsing ? (v.folderId ? (openFolderName ?? "…") : t("All documents")) : t("Search results"))
                 }
                 total={v.matchCount}
                 back={v.categoryFilter ? () => v.setCategoryFilter("") : undefined}
@@ -288,7 +299,7 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
               ))}
               {!v.visible.length && !v.uploading.length && (
                 <p className="p-5 text-sm text-ink-2">
-                  {v.categoryFilter && !v.needle && !v.kind && v.filter === "all"
+                  {(v.categoryFilter || v.folderId) && !v.needle && !v.kind && v.filter === "all"
                     ? t("This folder is empty. Upload files here or move files into it.")
                     : c.documents.length
                       ? t("No documents match.")
@@ -335,6 +346,7 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
               </div>
               <p className="text-xs text-ink-2">{describeLimits(v.limits)}</p>
               <HeldEvidencePanel caseId={c.id} documents={c.documents} query={v.query} />
+              <ArchivedFolders caseId={c.id} />
               <DocumentSuggestions
                 caseId={c.id}
                 fallback={
