@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { guideContext, guideQuestions, tourFor, tourForContext } from "../tours";
 
-// The UK site, with the AI chat and lawyers; KR has neither yet (lib/tenant/sites.ts).
-const UK = { ai: true, lawyers: true };
-const KR = { ai: false, lawyers: false };
+// The UK site, with the AI chat and lawyers; PH has neither yet; KR has both, and its AI takes no
+// credits (lib/tenant/sites.ts).
+const UK = { ai: true, lawyers: true, aiUnlimited: false };
+const PH = { ai: false, lawyers: false, aiUnlimited: false };
+const KR = { ai: true, lawyers: true, aiUnlimited: true };
 
 describe("guideContext", () => {
   it("tells the pages apart", () => {
@@ -55,15 +57,24 @@ describe("guideQuestions", () => {
 
 describe("on a site without the AI chat or lawyers", () => {
   it("has no chat tour on New case and no lawyer tour", () => {
-    expect(tourForContext("new-case", KR)).toBeNull();
-    expect(tourForContext("lawyer", KR)).toBeNull();
-    expect(tourForContext("case", KR)).toBe("T3");
+    expect(tourForContext("new-case", PH)).toBeNull();
+    expect(tourForContext("lawyer", PH)).toBeNull();
+    expect(tourForContext("case", PH)).toBe("T3");
   });
 
   it("tours a case's overview and documents only, and Cases without credits", () => {
-    expect(tourFor("T3", { credits: 50, ...KR }).steps.map((s) => s.target)).toEqual(["tab-overview", "tab-docs"]);
+    expect(tourFor("T3", { credits: 50, ...PH }).steps.map((s) => s.target)).toEqual(["tab-overview", "tab-docs"]);
+    expect(tourFor("T1", { credits: 50, ...PH }).steps.map((s) => s.target)).toEqual(["new-case", "guide"]);
+    expect(guideQuestions("case", { credits: 50, ...PH }).map((q) => q.step.target)).toEqual(["tab-docs"]);
+    expect(guideQuestions("new-case", { credits: 50, ...PH })).toEqual([]);
+  });
+});
+
+describe("on a site whose AI takes no credits", () => {
+  it("never mentions credits, in a tour or a guide question", () => {
     expect(tourFor("T1", { credits: 50, ...KR }).steps.map((s) => s.target)).toEqual(["new-case", "guide"]);
-    expect(guideQuestions("case", { credits: 50, ...KR }).map((q) => q.step.target)).toEqual(["tab-docs"]);
-    expect(guideQuestions("new-case", { credits: 50, ...KR })).toEqual([]);
+    expect(tourFor("T3", { credits: 50, ...KR }).steps.map((s) => s.target)).toEqual(["composer", "tab-overview", "tab-docs", "get-lawyer"]);
+    expect(guideQuestions("cases", { credits: 50, ...KR }).map((q) => q.step.target)).toEqual(["new-case"]);
+    expect(guideQuestions("case", { credits: 50, ...KR }).map((q) => q.step.target)).toEqual(["tab-docs", "get-lawyer"]);
   });
 });

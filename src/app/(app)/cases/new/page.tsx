@@ -34,7 +34,7 @@ import {
 } from "@/lib/cases/drafts";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
-import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
+import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { usePricingQuery } from "@/lib/pricing";
@@ -58,6 +58,7 @@ function NewCase() {
   const included = pricing?.case.credits ?? "…";
   const { create, creating, error } = useCreateCaseFromWizard();
   const createCaseDirect = useCreateCaseMutation();
+  const uploadAll = useUploadAll();
   const ensureAgreed = useSensitiveInfoGate();
   const { data: caseAreas } = useCaseAreasQuery();
   const stillHere = useStillHere();

@@ -33,18 +33,20 @@ export interface TourContext {
   ai: boolean;
   /** The site's lawyers take client requests. */
   lawyers: boolean;
+  /** The site's AI takes no credits (lib/tenant/sites.ts): no step talks about credits. */
+  aiUnlimited: boolean;
 }
 
 // The words are tr(): the tour only runs in the signed-in app, in the browser.
 
-export function tourFor(id: TourId, { credits, ai, lawyers }: TourContext): TourDef {
+export function tourFor(id: TourId, { credits, ai, lawyers, aiUnlimited }: TourContext): TourDef {
   switch (id) {
     case "T1":
       return {
         kicker: tr("Cases"),
         steps: [
           { target: "new-case", placement: "bottom", title: tr("Start your first case"), body: tr("Start here. It takes about two minutes, and your answers save as you go.") },
-          ...(ai
+          ...(ai && !aiUnlimited
             ? [
                 {
                   target: "cases-credits",
@@ -74,12 +76,16 @@ export function tourFor(id: TourId, { credits, ai, lawyers }: TourContext): Tour
           { target: "composer", placement: "top", lookOnPhone: true, title: "The interview", body: "The AI starts from what you told us and asks what's missing. Answer in your own words." },
           { target: "tab-overview", placement: "bottom", title: "Overview", body: "Your answers, organised into a case summary. It shows what's ready and what still needs filling in." },
           { target: "tab-docs", placement: "bottom", title: "Documents", body: "Add contracts, letters and screenshots. The AI reads them and cites them in your overview." },
-          {
-            target: "case-credits",
-            placement: "bottom",
-            title: "Credits",
-            body: `Each AI reply uses a credit.${credits ? ` You started with ${credits}.` : ""}`,
-          },
+          ...(aiUnlimited
+            ? []
+            : [
+                {
+                  target: "case-credits",
+                  placement: "bottom" as const,
+                  title: "Credits",
+                  body: `Each AI reply uses a credit.${credits ? ` You started with ${credits}.` : ""}`,
+                },
+              ]),
           ...(lawyers
             ? [
                 {
@@ -146,15 +152,23 @@ export interface GuideQuestion {
   step: TourStep;
 }
 
+/** Each question paired with the tour step that spotlights its target; a question whose step the
+ * site's tour leaves out (no credits, no lawyers) is left out too. */
+function asked(steps: TourStep[], questions: [string, string][]): GuideQuestion[] {
+  return questions.flatMap(([question, target]) => {
+    const step = steps.find((s) => s.target === target);
+    return step ? [{ question, step }] : [];
+  });
+}
+
 /** "How do I…" shortcuts: each one spotlights a single control, the way a tour step does. */
 export function guideQuestions(context: GuideContext | null, tour: TourContext): GuideQuestion[] {
   if (context === "cases") {
-    const [start, credits] = tourFor("T1", tour).steps;
-    if (!tour.ai) return [{ question: tr("How do I start a case?"), step: start }];
-    return [
-      { question: tr("How do I start a case?"), step: start },
-      { question: tr("What are credits?"), step: credits },
-    ];
+    const steps = tourFor("T1", tour).steps;
+    return asked(steps, [
+      [tr("How do I start a case?"), "new-case"],
+      [tr("What are credits?"), "cases-credits"],
+    ]);
   }
   if (context === "new-case") {
     if (!tour.ai) return [];
@@ -166,12 +180,11 @@ export function guideQuestions(context: GuideContext | null, tour: TourContext):
   }
   if (context === "case") {
     const steps = tourFor("T3", tour).steps;
-    if (!tour.ai) return [{ question: tr("Where do I add documents?"), step: steps[1] }];
-    return [
-      { question: tr("Where do I add documents?"), step: steps[2] },
-      { question: tr("How do I get a lawyer?"), step: steps[4] },
-      { question: tr("How many credits do I have?"), step: steps[3] },
-    ];
+    return asked(steps, [
+      [tr("Where do I add documents?"), "tab-docs"],
+      [tr("How do I get a lawyer?"), "get-lawyer"],
+      [tr("How many credits do I have?"), "case-credits"],
+    ]);
   }
   if (context === "lawyer" && tour.lawyers) {
     const [status, messages] = tourFor("T4", tour).steps;

@@ -2,10 +2,11 @@
 // DRAFT: a Korean lawyer must review all of it before launch. No [square-bracket] placeholders
 // remain; a test fails if one comes back.
 //
-// Pricing follows the Korean model (copy review, 19 Nov 2026): creating a case is free and credits
-// are paid, but ilovelawyer takes no fee for introducing or hiring a lawyer. The client picks one
-// lawyer and agrees and pays that lawyer's fee directly with them; ilovelawyer earns from credits and
-// lawyers' software subscriptions. The Attorney-at-Law Act bars paid referrals and fee sharing. This
+// Pricing follows the Korean model (copy review, 19 Nov 2026): creating a case is free, and so is
+// the client's AI chat, with no credits sold (SiteConfig.aiUnlimited; the API's clientAiUnlimited).
+// ilovelawyer takes no fee for introducing or hiring a lawyer. The client picks one lawyer and agrees
+// and pays that lawyer's fee directly with them; ilovelawyer earns from lawyers' software
+// subscriptions. The Attorney-at-Law Act bars paid referrals and fee sharing. This
 // copy is only true once the app and API drop the platform fee and multi-lawyer quotes (KAN-31,
 // KAN-32), so the revenue card (trust.cards[2]) and the lawyer-fee card (fees.cards[1]) ship in the
 // same release as that change.
@@ -123,8 +124,6 @@ export const KR_CONTENT: LandingContent = {
     city: "서울",
     clientName: "김지민",
     clientFirst: "지민",
-    credits: "46 크레딧",
-    topUp: "충전",
     getLawyer: "변호사 찾기",
     tabs: { interview: "인터뷰", overview: "개요", documents: "서류", lawyer: "변호사" },
     composerPlaceholder: "무슨 일인지 말씀해 주세요…",
@@ -258,7 +257,7 @@ export const KR_CONTENT: LandingContent = {
     cards: [
       {
         title: "사건 생성은 무료",
-        body: "사건마다 무료 AI 메시지 50개가 제공됩니다.",
+        body: "사건에 관해 AI와 대화하는 것도 무료이며, 따로 구매할 크레딧이 없습니다.",
       },
       {
         title: "변호사 보수",
@@ -266,7 +265,7 @@ export const KR_CONTENT: LandingContent = {
       },
       {
         title: "무료 상담 요청",
-        body: "무료 메시지를 모두 사용한 뒤에도 원하는 변호사에게 무료로 상담을 요청할 수 있습니다.",
+        body: "원하는 변호사에게 무료로 상담을 요청할 수 있습니다.",
       },
     ],
   },
@@ -303,7 +302,7 @@ export const KR_CONTENT: LandingContent = {
       },
       {
         q: "비용은 얼마인가요?",
-        a: "사건 생성, 사건당 AI 메시지 50개, 변호사 상담 요청은 무료입니다. 변호사 보수는 변호사와 직접 정합니다.",
+        a: "사건 생성, AI와의 대화, 변호사 상담 요청은 모두 무료입니다. 변호사 보수는 변호사와 직접 정합니다.",
       },
       {
         q: "ilovelawyer는 어떻게 수익을 얻나요?",

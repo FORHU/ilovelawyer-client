@@ -125,8 +125,6 @@ export const KR_EN_CONTENT: LandingContent = {
     city: "Seoul",
     clientName: "Kim Ji-min",
     clientFirst: "Ji-min",
-    credits: "46 credits",
-    topUp: "Top up",
     getLawyer: "Find a lawyer",
     tabs: { interview: "Interview", overview: "Overview", documents: "Documents", lawyer: "Lawyer" },
     composerPlaceholder: "Tell me what happened…",
@@ -261,7 +259,7 @@ export const KR_EN_CONTENT: LandingContent = {
     cards: [
       {
         title: "Creating a case is free",
-        body: "Each case includes 50 free AI messages.",
+        body: "Asking the AI about your case is free too, with no credits to buy.",
       },
       {
         title: "The lawyer's fee",
@@ -269,7 +267,7 @@ export const KR_EN_CONTENT: LandingContent = {
       },
       {
         title: "Free lawyer requests",
-        body: "After using your included messages, you can still request a lawyer for free.",
+        body: "Requesting the lawyer you choose is free.",
       },
     ],
   },
@@ -306,7 +304,7 @@ export const KR_EN_CONTENT: LandingContent = {
       },
       {
         q: "How much does it cost?",
-        a: "Creating a case, the first 50 AI messages per case, and requesting a lawyer are free. Agree any legal fees directly with your lawyer.",
+        a: "Creating a case, chatting with the AI and requesting a lawyer are all free. Agree any legal fees directly with your lawyer.",
       },
       {
         q: "How does ilovelawyer make money?",
