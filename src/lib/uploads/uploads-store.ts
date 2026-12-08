@@ -31,6 +31,7 @@ interface UploadsState {
   start: (batch: { id: string; label: string; isFolder: boolean; files: File[]; cancel: () => void }) => void
   progress: (batchId: string, file: File, fraction: number) => void
   settle: (batchId: string, file: File, status: Exclude<UploadFileStatus, "uploading">, error?: string) => void
+  awaitConfirmation: (batchId: string, file: File) => void
   finish: (batchId: string, retry?: () => void) => void
   dismiss: (batchId: string) => void
   clearFinished: () => void
@@ -80,6 +81,15 @@ export const useUploadsStore = create<UploadsState>((set) => ({
         return { ...b, rows }
       }),
     })),
+  // An unresolved confirm now has its own panel row and retries the existing grants together.
+  awaitConfirmation: (batchId, file) =>
+    set((state) => ({
+      batches: updateBatch(state.batches, batchId, (b) => {
+        const rows = new Map(b.rows)
+        rows.delete(file)
+        return { ...b, rows }
+      }),
+    })),
   finish: (batchId, retry) =>
     set((state) => ({
       batches: updateBatch(state.batches, batchId, (b) => {
@@ -87,7 +97,7 @@ export const useUploadsStore = create<UploadsState>((set) => ({
         const rows = new Map(b.rows)
         for (const [file, row] of rows) if (row.status === "uploading") rows.set(file, { ...row, status: "cancelled" })
         return { ...b, rows, cancel: undefined, retry }
-      }),
+      }).filter((b) => b.id !== batchId || b.rows.size > 0),
     })),
   dismiss: (batchId) => set((state) => ({ batches: state.batches.filter((b) => b.id !== batchId) })),
   clearFinished: () => set((state) => ({ batches: state.batches.filter((b) => b.cancel) })),

@@ -5,6 +5,40 @@ import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, FileText, Folder, Lo
 import { useT } from "@/components/site/language-provider";
 import { formatBytes } from "@/lib/format";
 import { batchTotals, useUploadsStore, type UploadBatch } from "@/lib/uploads/uploads-store";
+import { dismissConfirmation, restoreConfirmations, retryConfirmation, useConfirmations, type Confirmation } from "@/lib/uploads/confirmation";
+import { useSession } from "@/lib/auth/session";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateUploadedDocuments } from "@/lib/cases/queries";
+
+function ConfirmationRow({ entry }: { entry: Confirmation }) {
+  const t = useT();
+  const client = useQueryClient();
+  const checking = entry.state === "retrying";
+  const retry = async () => {
+    await retryConfirmation(entry.key);
+    invalidateUploadedDocuments(client, entry.ownerId, entry.caseId);
+  };
+  return (
+    <li className="flex items-center gap-2 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold" title={entry.names.join(", ")}>{entry.names.join(", ")}</p>
+        {entry.state === "review" ? (
+          <a href={`/cases/${encodeURIComponent(entry.caseId)}?tab=docs`} target="_blank" rel="noopener noreferrer" className="text-xs text-ink-2 underline">
+            {t("Check Documents before uploading these files again.")}
+          </a>
+        ) : <p className="text-xs text-ink-2">{t("Upload confirmation pending")}</p>}
+      </div>
+      {entry.state !== "review" && (
+        <button type="button" disabled={checking} onClick={() => void retry()} aria-label={t("Retry confirmation")} className="flex size-8 items-center justify-center rounded-full hover:bg-subtle">
+          {checking ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
+        </button>
+      )}
+      <button type="button" disabled={checking} onClick={() => dismissConfirmation(entry.key)} aria-label={t("Dismiss")} className="flex size-8 items-center justify-center rounded-full hover:bg-subtle">
+        <X size={14} aria-hidden />
+      </button>
+    </li>
+  );
+}
 
 function BatchRow({ batch }: { batch: UploadBatch }) {
   const t = useT();
@@ -15,7 +49,7 @@ function BatchRow({ batch }: { batch: UploadBatch }) {
   const failures = [...batch.rows.values()].filter((r) => r.status === "failed");
   const Icon = batch.isFolder ? Folder : FileText;
   // A plain number is "how many files" (useUploadDocumentsMutation's label for several).
-  const label = /^\d+$/.test(batch.label) ? t("{n} files", { n: Number(batch.label) }) : batch.label;
+  const label = /^\d+$/.test(batch.label) ? t("{n} files", { n: totals.count }) : batch.label;
 
   let status: string;
   if (totals.active) {
@@ -98,6 +132,12 @@ function BatchRow({ batch }: { batch: UploadBatch }) {
 export function UploadPanel() {
   const t = useT();
   const batches = useUploadsStore((s) => s.batches);
+  const userId = useSession((s) => s.user?.id);
+  const entries = useConfirmations((s) => s.entries);
+  const confirmations = entries.filter((e) => e.ownerId === userId && e.state !== "sending");
+  useEffect(() => {
+    if (userId) restoreConfirmations(userId);
+  }, [userId]);
   const clearFinished = useUploadsStore((s) => s.clearFinished);
   const [collapsed, setCollapsed] = useState(false);
   const active = batches.filter((b) => b.cancel);
@@ -112,17 +152,17 @@ export function UploadPanel() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [active.length]);
 
-  if (!batches.length) return null;
+  if (!batches.length && !confirmations.length) return null;
   const count = active.reduce((n, b) => n + batchTotals(b).count, 0);
 
   return (
     <section aria-label={t("Uploads")} className="fixed right-4 bottom-4 z-50 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
       <header className="flex items-center gap-2 bg-subtle px-4 py-2.5">
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{active.length ? t("Uploading {n} files", { n: count }) : t("Uploads complete")}</p>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{active.length ? t("Uploading {n} files", { n: count }) : confirmations.length ? t("Uploads") : t("Uploads complete")}</p>
         <button type="button" onClick={() => setCollapsed((v) => !v)} className="flex size-8 items-center justify-center rounded-full hover:bg-surface" aria-label={collapsed ? t("Show uploads") : t("Hide uploads")}>
           {collapsed ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
         </button>
-        {!active.length && (
+        {!active.length && !confirmations.length && (
           <button type="button" onClick={clearFinished} className="flex size-8 items-center justify-center rounded-full hover:bg-surface" aria-label={t("Close")}>
             <X size={16} aria-hidden />
           </button>
@@ -130,6 +170,7 @@ export function UploadPanel() {
       </header>
       {!collapsed && (
         <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+          {confirmations.map((entry) => <ConfirmationRow key={entry.key} entry={entry} />)}
           {[...batches].reverse().map((batch) => (
             <BatchRow key={batch.id} batch={batch} />
           ))}

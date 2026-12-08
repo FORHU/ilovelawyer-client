@@ -27,6 +27,7 @@ import { readSearchText } from "@/lib/marketing/search-prefill";
 import { useSite } from "@/components/site/site-provider";
 import { ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath } from "./after-sign-in";
 import { listCases } from "@/lib/cases/api";
+import { clearConfirmations } from "@/lib/uploads/confirmation";
 
 // TanStack Query hooks for every auth call. The request functions themselves live in ./api.ts;
 // the signed-in session (token + account) lives in ./session.ts.
@@ -196,6 +197,7 @@ export function useResetPasswordMutation() {
 
 /** Drops everything of the account this browser holds: its local data and every cached query. */
 function clearAccountData(queryClient: QueryClient) {
+  clearConfirmations();
   useApp.getState().signOut();
   useWizard.getState().claimFor("");
   useChosenLawyer.getState().clear();

@@ -7,7 +7,10 @@ const apiFetch = vi.fn();
 const putFileToS3 = vi.fn();
 const putPartToS3 = vi.fn();
 
-vi.mock("@/lib/api/fetch", () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
+vi.mock("@/lib/api/fetch", async (original) => ({
+  ...await original<typeof import("@/lib/api/fetch")>(),
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
+}));
 vi.mock("@/lib/uploads/transfer", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/uploads/transfer")>();
   return {
@@ -22,6 +25,9 @@ import { batchTotals, useUploadsStore } from "@/lib/uploads/uploads-store";
 import { collectFromFileList } from "@/lib/uploads/collect-entries";
 import { uploadAll } from "@/lib/cases/queries";
 import { DocumentUploadSelection } from "@/lib/documents/upload-selection";
+import { clearConfirmations, restoreConfirmations, retryConfirmation, useConfirmations } from "@/lib/uploads/confirmation";
+import { ApiError } from "@/lib/api/fetch";
+import { useSession } from "@/lib/auth/session";
 
 const MB = 1024 * 1024;
 
@@ -45,10 +51,120 @@ function body(call: unknown[]) {
 const call = (suffix: string) => apiFetch.mock.calls.find(([url]) => (url as string).endsWith(suffix));
 
 beforeEach(() => {
+  clearConfirmations();
   apiFetch.mockReset();
   putFileToS3.mockReset().mockResolvedValue(undefined);
   putPartToS3.mockReset();
   useUploadsStore.setState({ batches: [] });
+});
+
+describe("confirm recovery in the upload panel", () => {
+  const upload = (files: File[]) => runTrackedUpload({
+    files, label: "Synthetic files",
+    run: (batch, hooks) => uploadFilesInChunks({ caseId: "case-1", files: batch, ...hooks }),
+  });
+
+  it("replays the committed batch after a lost response and reload, retrying just a failed PUT separately", async () => {
+    const storage = {
+      setItem(key: string, value: string) { Object.assign(this, { [key]: value }); },
+      getItem(key: string) { return (this as Record<string, unknown>)[key]; },
+      removeItem(key: string) { Reflect.deleteProperty(this, key); },
+    };
+    vi.stubGlobal("sessionStorage", storage);
+    onTestFinished(() => { clearConfirmations(); useSession.getState().clear(); vi.unstubAllGlobals(); });
+    useSession.setState({ user: { id: "owner", role: "USER", username: "fixture", email: "fixture@example.invalid", name: "Fixture" } });
+    const documents = new Map<string, { id: string }[]>();
+    const presigned: string[][] = [];
+    const confirmations: { body: string; headers: Record<string, string> }[] = [];
+    let dropResponse = true;
+    apiFetch.mockImplementation(async (url: string, options) => {
+      const data = JSON.parse(options.body);
+      if (url.endsWith("/presign")) {
+        const names = data.files.map((f: { filename: string }) => f.filename);
+        presigned.push(names);
+        return { items: names.map((name: string) => ({ key: `grant-${presigned.length}-${name}`, uploadUrl: name })) };
+      }
+      if (url.endsWith("/confirm")) {
+        confirmations.push(options);
+        const key = options.headers["Idempotency-Key"];
+        expect(key).toBeTruthy();
+        if (!documents.has(key)) documents.set(key, data.items.map((i: { key: string }) => ({ id: i.key })));
+        if (dropResponse) { dropResponse = false; throw new ApiError("Response lost", 0); }
+        return documents.get(key);
+      }
+    });
+    putFileToS3.mockImplementation(async (url) => {
+      if (url === "retry.pdf" && presigned.length === 1) throw new Error("PUT failed");
+    });
+    const files = ["b.pdf", "retry.pdf", "a.pdf"].map((name) => new File(["fixture"], name));
+    const result = await upload(files);
+    expect(result.failed.map((f) => f.name)).toEqual(["retry.pdf"]);
+    expect(result.awaitingConfirmation?.map((f) => f.name)).toEqual(["b.pdf", "a.pdf"]);
+    expect(body(call("/cancel")!).items).toEqual([{ key: "grant-1-retry.pdf" }]);
+    const [batch] = useUploadsStore.getState().batches;
+    batch!.retry!();
+    await vi.waitFor(() => expect(confirmations).toHaveLength(2));
+    expect(presigned).toEqual([["b.pdf", "retry.pdf", "a.pdf"], ["retry.pdf"]]);
+
+    useConfirmations.setState({ entries: [] }); // This tab reloaded after the server committed.
+    restoreConfirmations("other-account");
+    expect(useConfirmations.getState().entries).toEqual([]);
+    restoreConfirmations("owner");
+    const [entry] = useConfirmations.getState().entries;
+    expect(entry).toMatchObject({ names: ["b.pdf", "a.pdf"], state: "unknown" });
+    const [replayed, concurrent] = await Promise.all([retryConfirmation(entry!.key), retryConfirmation(entry!.key)]);
+    expect(replayed).toEqual([{ id: "grant-1-b.pdf" }, { id: "grant-1-a.pdf" }]);
+    expect(concurrent).toBeUndefined();
+    expect(confirmations).toHaveLength(3);
+    expect(confirmations[2]).toEqual(confirmations[0]);
+    expect(confirmations[1]!.headers).not.toEqual(confirmations[0]!.headers);
+    expect([...documents.values()].flat()).toHaveLength(3);
+    expect(presigned).toHaveLength(2);
+    expect(putFileToS3).toHaveBeenCalledTimes(4);
+    expect(useConfirmations.getState().entries).toEqual([]);
+    restoreConfirmations("owner");
+    expect(useConfirmations.getState().entries).toEqual([]);
+  });
+
+  it("keeps a legacy consumed-grant rejection out of the fresh upload queue", async () => {
+    apiFetch.mockResolvedValueOnce({ items: [{ key: "grant", uploadUrl: "storage" }] })
+      .mockRejectedValueOnce(new ApiError("Gateway timed out", 504))
+      .mockRejectedValueOnce(new ApiError("Already confirmed", 400));
+    await upload([new File(["x"], "x.txt")]);
+    const [entry] = useConfirmations.getState().entries;
+    await retryConfirmation(entry!.key);
+    expect(useConfirmations.getState().entries[0]?.state).toBe("review");
+    await retryConfirmation(entry!.key);
+    expect(apiFetch).toHaveBeenCalledTimes(3);
+    expect(call("/cancel")).toBeUndefined();
+    expect(useUploadsStore.getState().batches).toEqual([]);
+  });
+
+  it("releases a rejected first confirmation and allows a normal file retry", async () => {
+    apiFetch.mockResolvedValueOnce({ items: [{ key: "grant", uploadUrl: "storage" }] })
+      .mockRejectedValueOnce(new ApiError("File type rejected", 422)).mockResolvedValueOnce({});
+    const result = await upload([new File(["x"], "x.txt")]);
+    expect(result.failed[0]?.reason).toBe("File type rejected");
+    expect(body(call("/cancel")!).items).toEqual([{ key: "grant" }]);
+    expect(useConfirmations.getState().entries).toEqual([]);
+    expect(useUploadsStore.getState().batches[0]?.retry).toBeTypeOf("function");
+  });
+
+  it("keeps the same intent after another ambiguous reply and stops on an explicit key conflict", async () => {
+    apiFetch.mockResolvedValueOnce({ items: [{ key: "grant", uploadUrl: "storage" }] })
+      .mockResolvedValueOnce(undefined) // An incomplete success response can also follow a commit.
+      .mockRejectedValueOnce(new ApiError("No response", 0))
+      .mockRejectedValueOnce(new ApiError("Different contents", 409, "IDEMPOTENCY_CONFLICT"));
+    await upload([new File(["x"], "x.txt")]);
+    const [entry] = useConfirmations.getState().entries;
+    await retryConfirmation(entry!.key);
+    expect(useConfirmations.getState().entries[0]?.state).toBe("unknown");
+    await retryConfirmation(entry!.key);
+    expect(useConfirmations.getState().entries[0]?.state).toBe("review");
+    const requests = apiFetch.mock.calls.slice(1);
+    expect(requests).toEqual([requests[0], requests[0], requests[0]]);
+    expect(putFileToS3).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("uploadFilesInChunks", () => {

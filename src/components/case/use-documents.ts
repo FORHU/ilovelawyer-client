@@ -143,8 +143,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
       onSuccess: (r) => {
         setFailed(r.failed.map((f) => f.reason));
         // Whatever still failed stays available to try again.
-        const stillFailed = files.filter((f) => r.failed.some((x) => x.name === f.name));
-        useFailedUploads.getState().set(c.id, stillFailed);
+        useFailedUploads.getState().set(c.id, r.failed.map(({ file }) => file));
       },
     });
   };
