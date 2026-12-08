@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/api/fetch";
+import { ConsultationPicker } from "./consultation-picker";
+import { ScopedConsultationForm } from "./scoped-consultation-form";
+import { useSession } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
@@ -32,36 +35,54 @@ export function LawyerRequestModal() {
   const lawyer = useLawyerRequestForm((s) => s.lawyer);
   const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
-  if (!caseId) return null;
+  const userId = useSession((s) => s.user?.id);
+  const site = useSite();
+  if (!caseId || !userId || site.clientRequests !== "open") return null;
   if (!lawyer) {
     return <Modal open onClose={close} title={t("Choose a lawyer for this consultation")}>
       <ChooseLawyerLink caseId={caseId} onChoose={close} />
     </Modal>;
   }
   // Keyed by case and lawyer, so each opening starts with an empty form.
-  return <RequestForm key={`${caseId}:${lawyer.id}`} caseId={caseId} lawyer={lawyer} />;
+  return <RequestForm key={`${site.code}:${userId}:${caseId}:${lawyer.id}`} caseId={caseId} lawyer={lawyer} />;
 }
 
 function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawyer }) {
-  const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
   const site = useSite().code;
   const kr = site === "KR";
   const selective = kr || site === "UK";
   const consent = useConsentQuery(true, true, selective);
+  const [scopedAttempt, setScopedAttempt] = useState(false);
+  const advertised = kr && !!consent.data?.upfrontApproval;
+  const t = useT();
+  if (scopedAttempt || advertised) {
+    return <ScopedConsultationForm caseId={caseId} lawyer={lawyer} onClose={close} onAttempt={() => setScopedAttempt(true)} />;
+  }
+  if (kr && consent.isPending) {
+    return <Modal open onClose={close} size="lg" title={t("Request {name}", { name: lawyer.name })}>
+      <p role="status">{t("Checking sharing details…")}</p>
+    </Modal>;
+  }
+  return <LegacyRequestForm {...{caseId, lawyer, kr, selective, site, consent}} />;
+}
+
+function LegacyRequestForm({caseId, lawyer, kr, selective, site, consent}: {
+  caseId: string; lawyer: RequestedLawyer; kr: boolean; selective: boolean;
+  site: string; consent: ReturnType<typeof useConsentQuery>;
+}) {
+  const close = useLawyerRequestForm((s) => s.close);
+  const t = useT();
   const preview = useConsultationPreview(caseId, selective);
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [shareConversation, setShareConversation] = useState(false);
   const availableFiles = preview.data?.documents ?? [];
-  const selectedFileCount = availableFiles.filter((file) => fileIds.includes(file.id)).length;
-  const allFilesSelected = availableFiles.length > 0 && selectedFileCount === availableFiles.length;
-  const someFilesSelected = selectedFileCount > 0 && !allFilesSelected;
   const previewReady = !selective || (!!preview.data?.summaryVersion && typeof preview.data.summary === "string" && (!kr || (typeof preview.data.requestSummary === "string" && Array.isArray(preview.data.caseAreas))) && Array.isArray(preview.data.documents) && !preview.isError && !preview.isFetching);
   const name = firstName(lawyer.name) ?? lawyer.name;
   const create = useCreateLawyerRequestMutation(caseId);
   const [note, setNote] = useState("");
   const [agreedVersion, setAgreedVersion] = useState<string | null>(null);
-  const wording = kr && consent.data?.workflow !== "KR_DIRECT" ? undefined : consent.data;
+  const wording = kr && (consent.isFetching || consent.isError || consent.data?.workflow !== "KR_DIRECT") ? undefined : consent.data;
   const profile = useLawyerQuery(kr ? lawyer?.id ?? "" : "");
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [names, setNames] = useState("");
@@ -180,33 +201,7 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
             <h3 className="font-semibold">{t("Case summary available after you approve")}</h3>
           </>}
           <p className="whitespace-pre-wrap break-words rounded-input border border-line p-3">{preview.data.summary || t("No case summary available.")}</p>
-          <fieldset className="grid min-w-0 gap-2">
-            <legend className="mb-2 font-semibold">{t("Files · Available after approval")}</legend>
-            {availableFiles.length === 0 && <p>{t("No files available to share.")}</p>}
-            {availableFiles.length > 0 && (
-              <label className="flex items-start gap-2 font-medium">
-                <input
-                  type="checkbox"
-                  className="mt-1 shrink-0"
-                  checked={allFilesSelected}
-                  ref={(input) => {
-                    if (input) input.indeterminate = someFilesSelected;
-                  }}
-                  onChange={(event) => setFileIds(event.target.checked ? availableFiles.map((file) => file.id) : [])}
-                />
-                {t("Select all files")}
-              </label>
-            )}
-            {availableFiles.map((file) => <label key={file.id} className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1 shrink-0" checked={fileIds.includes(file.id)} onChange={(event) => {
-                const checked = event.target.checked;
-                setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
-              }} />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
-            </label>)}
-          </fieldset>
-          <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
-            onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
+          <ConsultationPicker {...{availableFiles, fileIds, setFileIds, shareConversation, setShareConversation}} />
           {site === "UK" && conflictNamesField}
         </>}
       </section>}

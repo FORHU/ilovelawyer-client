@@ -3,14 +3,24 @@
 import { useState } from "react";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { useT } from "@/components/site/language-provider";
-import { useApprovalConsents, useConsentQuery, useWithdrawLawyerRequestMutation } from "@/lib/lawyer-requests/api";
+import { useApprovalConsents, useConsentQuery, useLawyerRequestQuery, useWithdrawLawyerRequestMutation } from "@/lib/lawyer-requests/api";
+import { useSession } from "@/lib/auth/session";
+import { useSite } from "@/components/site/site-provider";
+import { ScopedConsultationForm } from "./scoped-consultation-form";
 import type { LawyerTabProps } from "./lawyer-tab";
 import { LawyerMessages } from "./lawyer-messages";
 import { EngagedStage, WithdrawControl } from "./lawyer-stages";
 
 export function DirectConsultationStatus({ c, request }: LawyerTabProps) {
   const t = useT();
-  const needsKoreanSharing = request.workflow === "KR_DIRECT" && request.status === "CLAIMED" && !request.approvalConsented;
+  const krClaim = useSite().code === "KR" && request.workflow === "KR_DIRECT" && request.status === "CLAIMED";
+  const needsKoreanSharing = krClaim && !request.approvalConsentState && !request.approvalConsented;
+  const scopedStale = krClaim && request.approvalConsentState?.status === "STALE";
+  const userId = useSession((s) => s.user?.id);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const detail = useLawyerRequestQuery(scopedStale && reviewOpen ? request.id : null);
+  const current = detail.data;
+  const state = current?.approvalConsentState;
   const withdraw = useWithdrawLawyerRequestMutation(c.id);
   const name = request.requestedLawyer?.name ?? request.lawyer?.name ?? t("your lawyer");
   const approved = request.status === "ENGAGED";
@@ -32,8 +42,24 @@ export function DirectConsultationStatus({ c, request }: LawyerTabProps) {
       {pending && <p>{review
         ? t("Your lawyer can now check the parties for a conflict of interest.")
         : t("Only the chosen lawyer can review the case area and general request.")}</p>}
+      {scopedStale && <div className="grid gap-2">
+        <p>{t("Your consultation materials changed. Review what you are sharing before your lawyer approves.")}</p>
+        <button type="button" className="justify-self-start underline" onClick={() => {
+          if (reviewOpen) void detail.refetch();
+          setReviewOpen(true);
+        }}>{t("Review updated materials")}</button>
+        {reviewOpen && detail.isFetching && <p role="status">{t("Checking the consultation request…")}</p>}
+        {reviewOpen && !detail.isFetching && (detail.isError || !current || current.caseId !== c.id ||
+          current.status !== "CLAIMED" || !current.requestedLawyer || current.requestedLawyer.id !== request.requestedLawyer?.id ||
+          state?.mode !== "SCOPED_V1" || state.status !== "STALE" || !state.generationId ||
+          !Array.isArray(state.sharedDocumentIds) || typeof state.shareConversation !== "boolean"
+          ? <p role="status">{t("The request changed or its sharing details are unavailable.")}</p>
+          : <ScopedConsultationForm key={`${userId}:${current.id}:${state.generationId}`} caseId={current.caseId}
+              lawyer={current.requestedLawyer} renewal={{id: current.id, state, refresh: detail.refetch}}
+              onClose={() => setReviewOpen(false)} />)}
+      </div>}
       {needsKoreanSharing && <fieldset className="grid gap-3 rounded border p-4">
-        <legend>상담 승인 단계의 자료 제공 동의</legend>
+        <legend>{t("Consent for sharing after approval")}</legend>
         <p>{name} · {profile.data?.firmName ?? "개인 사무소"} · 등록번호 {profile.data?.registrationNumber ?? "확인 중"}</p>
         {choices.map(({ purpose, text }) => <label className="flex gap-2" key={keyFor(purpose)}><input type="checkbox" checked={!!checked[keyFor(purpose)]} onChange={(e) => setChecked({ ...checked, [keyFor(purpose)]: e.target.checked })} />{name} 변호사에게 {text}</label>)}
         <button type="button" disabled={!profile.data?.registrationNumber || !choices.length || !version || !choices.every((p) => checked[keyFor(p.purpose)]) || save.isPending} onClick={() => {
