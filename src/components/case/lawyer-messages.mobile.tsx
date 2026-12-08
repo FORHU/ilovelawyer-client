@@ -107,7 +107,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
             ) : (
               <ul className="flex flex-col gap-4">
                 {messages.map((m) => (
-                  <LawyerMessage key={m.id} message={m} large />
+                  <LawyerMessage key={m.id} message={m} requestId={requestId} large />
                 ))}
               </ul>
             )}

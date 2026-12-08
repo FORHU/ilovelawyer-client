@@ -329,7 +329,7 @@ export interface EngagementAiBudgetEvent {
 }
 
 export interface EngagementMessage {
-  attachment?: { shareId: string; filename: string | null; sharedAt: string; availability: "available" | "unavailable" } | null;
+  attachment?: { shareId: string; filename: string | null; sharedAt: string; availability: "available" | "unavailable"; grantId?: string; canWithdraw?: boolean } | null;
   id: string;
   requestId: string;
   claimId: string | null;

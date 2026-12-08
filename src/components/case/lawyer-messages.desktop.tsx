@@ -38,7 +38,7 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
         ) : (
           <ul className="flex flex-col gap-3.5">
             {messages.map((m) => (
-              <LawyerMessage key={m.id} message={m} />
+              <LawyerMessage key={m.id} message={m} requestId={requestId} />
             ))}
           </ul>
         )}

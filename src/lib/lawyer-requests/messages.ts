@@ -23,6 +23,7 @@ export function useEngagementMessagesQuery(requestId: string, claimId?: string) 
     queryKey: messagesKey(userId, requestId, claimId),
     queryFn: () =>
       apiFetch<EngagementThreadPage>(`/api/client/lawyer-requests/${requestId}/messages?limit=${THREAD_LIMIT}${claimId ? `&claimId=${claimId}` : ""}`),
+    refetchInterval: query => query.state.data?.data.some(message => message.attachment?.canWithdraw) ? 5000 : false,
   });
 }
 
@@ -35,6 +36,18 @@ export function usePostEngagementMessageMutation(requestId: string, claimId?: st
         method: "POST", body: JSON.stringify(input), ...(key && { headers: { "Idempotency-Key": key } }),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: messagesKey(userId, requestId, claimId) }),
+  });
+}
+
+export function useWithdrawEngagementEvidence(requestId: string) {
+  const userId = useSession(state => state.user?.id);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shareId, grantId }: { shareId: string; grantId: string }) =>
+      apiFetch<void>(`/api/client/lawyer-requests/${requestId}/evidence/${shareId}/withdraw`, {
+        method: "POST", body: JSON.stringify({ expectedGrantId: grantId }),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: lawyerRequestKeys.detail(userId, requestId) }),
   });
 }
 
