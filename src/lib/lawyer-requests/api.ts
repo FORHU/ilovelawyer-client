@@ -38,7 +38,16 @@ export interface LawyerRequestEligibility {
 
 /** What the client agrees to. The wording is a draft until a solicitor has reviewed it. */
 export interface KrSharing { version: string; purposes: string[]; names: string[] }
+export interface Permission { purpose: string; text: string }
+export interface UpfrontApproval {
+  mode: "SCOPED_V1";
+  consentVersion: string;
+  sharingVersion: string;
+  approvalPermissions: Permission[];
+}
 export interface LawyerRequestConsent {
+  upfrontApproval?: UpfrontApproval;
+  sharing?: { version: string };
   approvalPermissions?: { purpose: string; text: string }[];
   sharingVersion?: string;
   permissions?: { purpose: string; text: string }[];
@@ -121,6 +130,13 @@ export interface PaymentStart {
 /** LawyerRequestForClient in the contract. */
 export interface LawyerRequest {
   approvalConsented?: boolean;
+  approvalConsentState?: {
+    mode: "SCOPED_V1";
+    status: "VALID" | "STALE";
+    generationId: string;
+    sharedDocumentIds: string[];
+    shareConversation: boolean;
+  };
   selectiveSharing?: boolean;
   /** Missing on older responses. Existing quote-based requests keep their original workflow. */
   workflow?: "KR_DIRECT" | "DIRECT" | "LEGACY";
@@ -240,13 +256,41 @@ export function useConsultationPreview(caseId: string, enabled: boolean) {
   });
 }
 
-export function getConsent(direct = false, selective = false) {
-  return apiFetch<LawyerRequestConsent>(`/api/client/lawyer-requests/consent${direct ? `?direct=true${selective ? "&selective=true" : ""}` : ""}`);
+export function getConsent(direct = false, selective = false, requestId?: string) {
+  const context = requestId ? `&requestId=${encodeURIComponent(requestId)}` : "";
+  return apiFetch<LawyerRequestConsent>(`/api/client/lawyer-requests/consent${direct ? `?direct=true${selective ? "&selective=true" : ""}${context}` : ""}`);
 }
 
+export interface ScopeInput extends Omit<ConsultationSelection, "conflictNames"> {
+  lawyerId: string;
+  consentVersion: string;
+  sharingVersion: string;
+  requestId?: string;
+}
+export interface ConsultationScope {
+  scopeToken: string;
+  expiresAt: string;
+  summary: string;
+  documents: { id: string; name: string }[];
+  shareConversation: boolean;
+  lawyer: RequestedLawyer;
+}
+export function issueConsentScope(caseId: string, input: ScopeInput) {
+  return post<ConsultationScope>(`/api/client/cases/${encodeURIComponent(caseId)}/consultation-consent-scope`, input);
+}
+interface ApprovalEnvelope { sharingVersion: string; purposes: string[]; scopeToken: string }
+export type CreateRequestInput = { note: string; consentVersion: string; sharing?: KrSharing; lawyerId?: string; approvalConsent?: ApprovalEnvelope } & Partial<ConsultationSelection>;
+export type RenewalInput = Pick<ScopeInput, "lawyerId" | "summaryVersion" | "sharedDocumentIds" | "shareConversation"> & {
+  expectedGenerationId: string;
+  approvalConsent: ApprovalEnvelope;
+};
+
 /** With `lawyerId`, only that lawyer is offered it for 24 hours; then it goes to every matching lawyer. */
-export function createLawyerRequest(input: { caseId: string; note: string; consentVersion: string; consentAccepted: true; sharing?: KrSharing; lawyerId?: string } & Partial<ConsultationSelection>) {
-  return requestFrom(post<LawyerRequest>("/api/client/lawyer-requests", input));
+export function createLawyerRequest(input: CreateRequestInput & { caseId: string; consentAccepted: true }, idempotencyKey?: string) {
+  return requestFrom(apiFetch<LawyerRequest>("/api/client/lawyer-requests", {
+    method: "POST", body: JSON.stringify(input),
+    ...(idempotencyKey && { headers: { "Idempotency-Key": idempotencyKey } }),
+  }));
 }
 
 /** All the client's requests, newest first, or just one case's with `caseId`. */
@@ -384,9 +428,10 @@ export function useLawyerRequestQuery(id: string | null) {
   });
 }
 
-export function useConsentQuery(enabled: boolean, direct = false, selective = false) {
+export function useConsentQuery(enabled: boolean, direct = false, selective = false, requestId?: string) {
   const site = useSite().code;
-  return useQuery({ queryKey: ["lawyer-request-consent", site, direct, selective], queryFn: () => getConsent(direct, selective), enabled, staleTime: 1000 * 60 * 10 });
+  const userId = useUserId();
+  return useQuery({ queryKey: ["lawyer-request-consent", site, userId, direct, selective, requestId], queryFn: () => getConsent(direct, selective, requestId), enabled: enabled && !!userId, staleTime: site === "KR" && selective ? 0 : 1000 * 60 * 10 });
 }
 
 /** Every query a change to one case's request can affect: that case's own keys, plus the
@@ -415,7 +460,7 @@ export function useCreateLawyerRequestMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (input: { note: string; consentVersion: string; sharing?: KrSharing; lawyerId?: string } & Partial<ConsultationSelection>) => createLawyerRequest({ caseId, ...input, consentAccepted: true }),
+    mutationFn: ({ idempotencyKey, ...input }: CreateRequestInput & { idempotencyKey?: string }) => createLawyerRequest({ caseId, ...input, consentAccepted: true }, idempotencyKey),
     // The new request is the case's open one from now: shown right away, before the refetch, so
     // nothing in between offers a lawyer as if none was asked (the form's own onSuccess runs after
     // this, and drops a lawyer chosen first).
@@ -428,8 +473,11 @@ export function useApprovalConsents(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; lawyerId: string; version: string; purposes: string[] }) => post<LawyerRequest>(`/api/client/lawyer-requests/${id}/approval-consents`, body),
-    onSuccess: (row) => seedOpenRequest(queryClient, userId, caseId, row),
+    mutationFn: ({ id, ...body }: { id: string } & ({ lawyerId: string; version: string; purposes: string[] } | RenewalInput)) => requestFrom(post<LawyerRequest>(`/api/client/lawyer-requests/${id}/approval-consents`, body)),
+    onSuccess: (row) => {
+      seedOpenRequest(queryClient, userId, caseId, row);
+      queryClient.setQueryData(lawyerRequestKeys.detail(userId, row.id), row);
+    },
     onSettled: () => invalidateLawyerRequests(queryClient, userId, caseId),
   });
 }
