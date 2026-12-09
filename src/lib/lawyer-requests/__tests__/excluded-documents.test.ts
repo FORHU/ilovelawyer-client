@@ -87,6 +87,13 @@ describe("the toast", () => {
     expect(toasts()[0].link?.label).toBe("서류로 이동");
   });
 
+  it("says files may not be sent, not that they can't be read, when they're all still being read", () => {
+    showExcludedDocumentsToast(en, "c", [pending]);
+    expect(toasts()[0].title).toBe("Some of your uploaded documents are still being read and may not be sent to the lawyer.");
+    showExcludedDocumentsToast(en, "c", [pending, corrupted]);
+    expect(toasts()[0].title).toBe("Some of your uploaded documents cannot be read and will not be sent to the lawyer.");
+  });
+
   it("is not shown when no file is affected", () => {
     showExcludedDocumentsToast(en, "c", []);
     expect(toasts()).toEqual([]);
@@ -133,6 +140,23 @@ describe("one form's notice", () => {
     notice(en, "c", [pending]);
     notice(en, "c", []);
     expect(toasts()).toEqual([]);
+  });
+
+  it("is shown again in the new language when the client switches", () => {
+    const notice = createExcludedNotice();
+    notice(en, "c", [corrupted]);
+    notice(ko, "c", [corrupted]);
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0].items?.[0].detail).toBe("이 파일은 손상되어 처리할 수 없습니다.");
+  });
+
+  it("is taken down when the form closes, and shown afresh when it opens again", () => {
+    const notice = createExcludedNotice();
+    notice(en, "c", [corrupted]);
+    notice.close();
+    expect(toasts()).toEqual([]);
+    notice(en, "c", [corrupted]);
+    expect(toasts()).toHaveLength(1);
   });
 
   it("replaces a notice another form left up, so it's never shown twice", () => {

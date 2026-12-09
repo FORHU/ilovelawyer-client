@@ -38,6 +38,13 @@ function Case() {
     setSeenTabParam(tabParam);
     if (tabParam) setTab(tabFromParam(tabParam));
   }
+  // And the URL follows the tab the client picks here, so such a link still changes it afterwards.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if ((params.get("tab") ?? "chat") === tab) return;
+    params.set("tab", tab);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+  }, [tab]);
   /** A document link from Overview (#45): switches to Documents and scrolls to that file. */
   const [focusDocumentId, setFocusDocumentId] = useState<string | null>(null);
   const clearFocusDocument = useCallback(() => setFocusDocumentId(null), []);

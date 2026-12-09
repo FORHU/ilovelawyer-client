@@ -13,12 +13,13 @@ import { firstName } from "@/lib/format";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { toast } from "@/lib/toast";
-import { excludedToNotify, useExcludedDocumentsQuery, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
+import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
 import {
   LAWYER_NOTE_MAX_LENGTH,
   useConsentQuery,
   useConsultationPreview,
   useCreateLawyerRequestMutation,
+  useExcludedDocumentsQuery,
   useLawyerRequestForm,
   type RequestedLawyer,
 } from "@/lib/lawyer-requests/api";
@@ -80,8 +81,9 @@ function LegacyRequestForm({caseId, lawyer, kr, selective, site, consent}: {
   const availableFiles = preview.data?.documents ?? [];
   // PH sends every file and loads the unreadable ones on their own; UK and KR read them from the preview.
   const excludedQuery = useExcludedDocumentsQuery(caseId, !selective);
-  const excludedSource = selective ? preview.data && (preview.data.excludedDocuments ?? []) : excludedQuery.data && (excludedQuery.data.excludedDocuments ?? []);
-  useExcludedDocumentsToast(t, caseId, excludedSource && excludedToNotify(excludedSource, selective ? fileIds : undefined), close);
+  const excludedSource = selective ? preview.data : excludedQuery.data;
+  const excluded = excludedSource && excludedToNotify(excludedSource.excludedDocuments, selective ? fileIds : undefined);
+  useExcludedDocumentsToast(t, caseId, excluded, close);
   const previewReady = !selective || (!!preview.data?.summaryVersion && typeof preview.data.summary === "string" && (!kr || (typeof preview.data.requestSummary === "string" && Array.isArray(preview.data.caseAreas))) && Array.isArray(preview.data.documents) && !preview.isError && !preview.isFetching);
   const name = firstName(lawyer.name) ?? lawyer.name;
   const create = useCreateLawyerRequestMutation(caseId);

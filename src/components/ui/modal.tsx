@@ -53,19 +53,28 @@ export function Modal({ open, onClose, locked, title, subtitle, size = "md", chi
         return;
       }
       if (e.key !== "Tab" || !panel.current) return;
-      const items = Array.from(
-        panel.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      );
+      // The toasts sit above the modal (components/ui/toaster.tsx), so their links and Dismiss
+      // buttons are part of the loop too: a toast that stays until dismissed must be reachable.
+      const toasts = document.querySelectorAll<HTMLElement>(`[data-toaster] :is(${FOCUSABLE})`);
+      const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE), ...toasts].filter((el) => !el.matches(":disabled"));
       if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+      if (!toasts.length) {
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
       }
+      // The toaster isn't next to the modal in the page, so step through the loop by hand.
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      const next = at === -1 ? (e.shiftKey ? items.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + items.length) % items.length;
+      items[next].focus();
     };
     document.addEventListener("keydown", onKey);
     return () => {

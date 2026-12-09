@@ -41,7 +41,7 @@ function ToastCard({ toast }: { toast: Toast }) {
         {!!toast.items?.length && (
           <ul className="mt-1 flex max-h-[30dvh] flex-col gap-2 overflow-y-auto text-[13px] leading-[1.45]">
             {toast.items.map((item, i) => (
-              <li key={i} className="flex flex-col">
+              <li key={`${i}:${item.label}`} className="flex flex-col">
                 <span className="font-medium text-ink">{item.label}</span>
                 <span className="text-ink-2">{item.detail}</span>
               </li>
@@ -72,7 +72,7 @@ export function Toaster() {
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[9010] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-6 md:right-6 md:items-end">
+    <div data-toaster aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[9010] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-6 md:right-6 md:items-end">
       {ready && toasts.map((item) => (
         <ToastCard key={item.id} toast={item} />
       ))}
