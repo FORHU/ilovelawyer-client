@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { caseKeys } from "@/lib/cases/queries";
+import type { ExcludedDocument } from "./excluded-documents";
 import {
   clientRequestStage,
   clientRequestStatusLabel,
@@ -231,6 +232,9 @@ export interface ConsultationPreview {
   summary: string;
   summaryVersion: string;
   documents: { id: string; name: string }[];
+  /** Files that won't reach the lawyer (lib/lawyer-requests/excluded-documents.ts). Missing on an
+   * API that doesn't send it yet: no notice then. */
+  excludedDocuments?: ExcludedDocument[];
 }
 
 export type ConsultationSelection = {

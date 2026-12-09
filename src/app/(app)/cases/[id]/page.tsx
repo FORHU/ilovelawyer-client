@@ -30,7 +30,14 @@ function Case() {
   const { data: latestRequest } = useLatestLawyerRequestQuery(id);
   const t = useT();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState(() => tabFromParam(searchParams.get("tab")));
+  const tabParam = searchParams.get("tab");
+  const [tab, setTab] = useState(() => tabFromParam(tabParam));
+  // A link to this case with another ?tab= (the unreadable-files notice's "Go to Documents") opens that tab.
+  const [seenTabParam, setSeenTabParam] = useState(tabParam);
+  if (seenTabParam !== tabParam) {
+    setSeenTabParam(tabParam);
+    if (tabParam) setTab(tabFromParam(tabParam));
+  }
   /** A document link from Overview (#45): switches to Documents and scrolls to that file. */
   const [focusDocumentId, setFocusDocumentId] = useState<string | null>(null);
   const clearFocusDocument = useCallback(() => setFocusDocumentId(null), []);
