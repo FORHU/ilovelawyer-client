@@ -59,7 +59,7 @@ export function useTopUp() {
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
   const pay = usePayment();
-  const { data: pricing, error: pricingError } = usePricingQuery();
+  const { data: pricing, error: pricingError } = usePricingQuery(pay.open);
   const summary = topUpSummary(pricing, pay.pack, pay.quote);
   const checkingOut = !!pay.openPayment && !pay.openPayment.submitted;
   const confirming = !!pay.openPayment?.submitted;

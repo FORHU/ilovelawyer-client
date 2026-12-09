@@ -1,7 +1,8 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/fetch";
 import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
-import type { Case, CaseDocument, CaseIntake } from "@/lib/types";
+import type { Case, CaseIntake } from "@/lib/types";
 import {
   archiveCase,
   cancelMessage,
@@ -26,6 +27,10 @@ import {
   type CaseChanges,
   type NewCase,
 } from "./api";
+
+import { runTrackedUpload, uploadFilesInChunks, type UploadHooks, type UploadPlacement } from "@/lib/uploads/upload-loop";
+import { folderOf, topLevelFolder } from "@/lib/uploads/collect-entries";
+import { createFolderTree, folderKeys } from "@/lib/cases/folders";
 
 // TanStack Query hooks for the client's cases. The request functions live in ./api.ts.
 
@@ -182,18 +187,27 @@ export function useUpdateCaseMutation(caseId: string) {
   });
 }
 
+/** Delete now couldn't erase the case's chats (503 CASE_ERASURE_UNAVAILABLE). UK and PH have then
+ * scheduled it for deletion in 30 days instead; on KR nothing was deleted and it stays archived. */
+export const isErasureUnavailable = (err: unknown) => err instanceof ApiError && err.code === "CASE_ERASURE_UNAVAILABLE";
+
 /** Archive, restore and delete move a case between lists, so every case query is refreshed. */
 function useCaseRemovalMutation<T>(fn: (id: string) => Promise<T>) {
   const queryClient = useQueryClient();
   const userId = useUserId();
+  const refresh = (id: string) => {
+    queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
+    queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
+    queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+  };
   return useMutation({
     mutationFn: fn,
-    onSuccess: (_result, id) => {
-      queryClient.removeQueries({ queryKey: caseKeys.detail(userId, id) });
-      queryClient.removeQueries({ queryKey: caseKeys.messages(userId, id) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.archived(userId) });
-      queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "pending-deletion"] });
+    onSuccess: (_result, id) => refresh(id),
+    // A failed Delete now still scheduled the case: it has moved to Pending deletion.
+    onError: (err, id) => {
+      if (isErasureUnavailable(err)) refresh(id);
     },
   });
 }
@@ -254,7 +268,11 @@ export function uploadDocumentsKey(userId: string | undefined, caseId: string) {
   return [...caseKeys.all(userId), "upload-documents", caseId] as const;
 }
 
-type DocumentUpload = File[] | { files: File[]; category: string };
+/** Plain files (the chat), or files with where they go: a folder, a category, or a placement per file
+ * (a folder upload). The object form shows in the upload panel under `label`. */
+type DocumentUpload =
+  | File[]
+  | { files: File[]; category?: string; folderId?: string | null; perFile?: (file: File) => UploadPlacement; label?: string; isFolder?: boolean };
 
 function uploadFiles(input: DocumentUpload) {
   return Array.isArray(input) ? input : input.files;
@@ -269,8 +287,18 @@ export function useUploadingFiles(caseId: string): File[] {
   }).flat();
 }
 
-/** Uploads files one after another. Resolves with what went in and what didn't, rather than
- * failing the whole batch for one bad file. */
+export function invalidateUploadedDocuments(queryClient: QueryClient, userId: string | undefined, caseId: string) {
+  void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: folderKeys.all(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
+}
+
+/** Uploads any number of files, of any size, through the shared upload loop (50 a request, several
+ * at once, large files in parts). Resolves with what went in and what didn't, rather than failing
+ * the whole batch for one bad file. The object form shows in the upload panel, with Cancel and
+ * Retry. */
 export function useUploadDocumentsMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
@@ -278,26 +306,16 @@ export function useUploadDocumentsMutation(caseId: string) {
     mutationKey: uploadDocumentsKey(userId, caseId),
     mutationFn: async (input: DocumentUpload) => {
       const files = uploadFiles(input);
-      const category = Array.isArray(input) ? undefined : input.category;
-      const added: CaseDocument[] = [];
-      const failed: { name: string; reason: string }[] = [];
-      for (const file of files) {
-        try {
-          added.push(await uploadDocument(caseId, file, undefined, category));
-        } catch (err) {
-          failed.push({ name: file.name, reason: err instanceof Error ? err.message : "Upload failed" });
-        }
-      }
-      return { added, failed };
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
-      // A newly added document can be what the intake's automatic refresh was waiting on, or
-      // what makes a generated one STALE — either way the tab's own poll (useIntakeQuery) picks
-      // the rest up once the document finishes reading, this just avoids the wait for that poll.
-      queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
+      const run = (toSend: File[], hooks: UploadHooks) => {
+        const opts = Array.isArray(input) ? undefined : input;
+        const perFile = opts?.perFile ?? (opts?.folderId || opts?.category ? () => ({ folderId: opts.folderId, category: opts.category }) : undefined);
+        // Panel retries can finish after the original mutation has already settled.
+        return uploadFilesInChunks({ caseId, files: toSend, perFile, ...hooks })
+          .finally(() => invalidateUploadedDocuments(queryClient, userId, caseId));
+      };
+      return Array.isArray(input)
+        ? run(files, {})
+        : runTrackedUpload({ label: input.label ?? (files.length === 1 ? files[0]!.name : `${files.length}`), isFolder: input.isFolder, files, run });
     },
   });
 }
@@ -350,16 +368,48 @@ export function useDocumentUrlMutation(caseId: string) {
   return useMutation({ mutationFn: (documentId: string) => getDocumentUrl(caseId, documentId) });
 }
 
-/** For uploading right after creating a case, before any component for it is mounted. Returns the
- * files that didn't go in, so the case can offer to retry them. */
+/** For uploading right after creating a case, before any component for it is mounted. Files picked
+ * or dropped as a folder (folderOf) get that folder tree made first, with the uploaded names, and
+ * go into it, skipping AI categorization; loose files go to the top level. Returns the files that
+ * didn't go in, so the case can offer to retry them. */
 export async function uploadAll(caseId: string, files: File[]) {
-  const failed: File[] = [];
-  for (const file of files) {
+  const dirs = [...new Set(files.map(folderOf).filter(Boolean))];
+  let folders: Record<string, string> = {};
+  if (dirs.length) {
     try {
-      await uploadDocument(caseId, file);
+      ({ folders } = await createFolderTree(caseId, null, dirs));
     } catch {
-      failed.push(file);
+      // Without the tree the files still go in, at the top level.
     }
   }
-  return failed;
+  const { failed } = await uploadFilesInChunks({
+    caseId,
+    files,
+    perFile: (file) => {
+      const dir = folderOf(file);
+      return dir && folders[dir] ? { folderId: folders[dir], category: topLevelFolder(dir) } : {};
+    },
+  });
+  return failed.map(({ file }) => file);
+}
+
+/** uploadAll for a component. Once done it drops the case as cached: useCreateCaseMutation seeded it
+ * with no documents, and that copy would otherwise stay fresh (staleTime) and show an empty Documents
+ * tab, and no folders, even though the files went in. */
+export function useUploadAll() {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return async (caseId: string, files: File[]) => {
+    const failed = await uploadAll(caseId, files);
+    if (failed.length < files.length) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: folderKeys.all(userId, caseId) }),
+        queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) }),
+      ]);
+    }
+    return failed;
+  };
 }

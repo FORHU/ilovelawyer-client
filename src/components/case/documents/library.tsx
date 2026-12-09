@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FileAudio, FileImage, FileText, FileVideo, Folder, Plus } from "lucide-react";
+import { ArrowLeft, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { documentKind, documentKindLabels } from "@/lib/documents/filter-sort";
 import { formatBytes, formatDay } from "@/lib/format";
@@ -27,75 +27,31 @@ function FileIcon({ name, large = false }: { name: string; large?: boolean }) {
   );
 }
 
-export function DocumentDiscovery({
-  recent,
-  folders,
-  open,
-  browse,
-  organize,
-}: {
-  recent: CaseDocument[];
-  folders: Map<string, number>;
-  open: (id: string) => void;
-  browse: (folder: string) => void;
-  organize: () => void;
-}) {
+/** The case's most recently added files, at the top level when nothing is being searched. Folders
+ * are their own section (FolderGrid). */
+export function DocumentDiscovery({ recent, open }: { recent: CaseDocument[]; open: (id: string) => void }) {
   const t = useT();
+  if (!recent.length) return null;
   return (
-    <>
-      {recent.length > 0 && (
-        <section>
-          <h3 className="mb-3 text-lg font-semibold">{t("Recent files")}</h3>
-          <div className="grid grid-flow-col auto-cols-[min(70%,230px)] snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid-flow-row sm:grid-cols-3">
-            {recent.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => open(d.id)}
-                className="min-w-0 snap-start rounded-xl border border-line bg-surface text-left hover:border-line-hover"
-              >
-                <FileIcon name={d.name} large />
-                <span className="block truncate px-3 pt-2 text-sm font-semibold">{d.name}</span>
-                <span className="block truncate px-3 pb-3 text-xs text-ink-2">
-                  {t(documentKindLabels[documentKind(d.name)])} · {d.category || t("Unfiled")}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t("Folders")}</h3>
+    <section>
+      <h3 className="mb-3 text-lg font-semibold">{t("Recent files")}</h3>
+      <div className="grid grid-flow-col auto-cols-[min(70%,230px)] snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid-flow-row sm:grid-cols-3">
+        {recent.map((d) => (
           <button
-            onClick={organize}
+            key={d.id}
             type="button"
-            className="flex min-h-11 items-center gap-1 text-sm font-medium"
+            onClick={() => open(d.id)}
+            className="min-w-0 snap-start rounded-xl border border-line bg-surface text-left hover:border-line-hover"
           >
-            <Plus size={15} aria-hidden />
-            {t("New folder")}
+            <FileIcon name={d.name} large />
+            <span className="block truncate px-3 pt-2 text-sm font-semibold">{d.name}</span>
+            <span className="block truncate px-3 pb-3 text-xs text-ink-2">
+              {t(documentKindLabels[documentKind(d.name)])} · {d.folderName || t("Unfiled")}
+            </span>
           </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {[...folders].map(([name, count]) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => browse(name)}
-              className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-3 text-left hover:border-line-hover"
-            >
-              <Folder size={25} aria-hidden className="shrink-0 fill-amber-100 text-amber-700" />
-              <span className="min-w-0">
-                <b className="block truncate text-sm">{name}</b>
-                <small className="text-ink-2">
-                  {t(count === 1 ? "{n} file" : "{n} files", { n: count })}
-                </small>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -160,7 +116,7 @@ export function LibraryRow({
           </small>
         </span>
       </span>
-      <span className="hidden truncate text-xs text-ink-2 sm:block">{doc.category || t("Unfiled")}</span>
+      <span className="hidden truncate text-xs text-ink-2 sm:block">{doc.folderName || t("Unfiled")}</span>
       <span className="hidden text-xs text-ink-2 sm:block">{formatDay(doc.uploadedAt)}</span>
       <span className="text-xs text-ink-2">{doc.size == null ? "—" : formatBytes(doc.size)}</span>
     </button>

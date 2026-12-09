@@ -57,7 +57,8 @@ describe.each(["PH", "UK", "KR"] as const)("%s client settings", (site) => {
 
   it("offers the site's account closure action", () => {
     const html = render(site, "mobile", "account");
-    expect(html).toContain(site === "PH" ? "Close account…" : "Contact support");
+    // PH and KR (#1087) clients close their own account; UK ones contact support.
+    expect(html).toContain(site === "UK" ? "Contact support" : "Close account…");
     expect(html).toContain("Sign out");
   });
 });

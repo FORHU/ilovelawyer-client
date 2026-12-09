@@ -16,6 +16,7 @@ import { DraftsSection } from "./drafts";
 import { PendingCases } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, PAGE_SIZE, notesLine, useCasesList, type CaseMenuItem, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { currentLang, currentLocale } from "@/lib/i18n/translate";
 
 // "12 Nov", or "11월 12일" in Korean.
@@ -25,6 +26,8 @@ const shortDate = (iso: string) => new Intl.DateTimeFormat(currentLocale(), { da
 function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean; request?: string; onMenu: () => void }) {
   const note = notesLine(c.notes);
   const t = useT();
+  // KR clients don't pay, so a case's credits mean nothing to them.
+  const kr = useSite().code === "KR";
   const docs = c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length });
   const body = (
     <>
@@ -37,7 +40,7 @@ function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean
           <FileText size={12} aria-hidden="true" />
           {docs}
         </span>
-        <span className="tabular-nums">{t("{n} credits", { n: c.credits })}</span>
+        {!kr && <span className="tabular-nums">{t("{n} credits", { n: c.credits })}</span>}
       </span>
       <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[13px]">
         <span className={cn("font-medium", request ? "text-gold" : "text-muted")}>{request ?? (archived ? t("Archived") : t("No lawyer request"))}</span>
@@ -89,6 +92,7 @@ export function CasesListMobile() {
   const [sorting, setSorting] = useState(false);
   const { status, list, searching } = v;
   const t = useT();
+  const { aiUnlimited } = useSite();
 
   if (v.hidden) return <div className="flex-1" />;
 
@@ -104,7 +108,9 @@ export function CasesListMobile() {
           <div>
             <h1 className="font-display text-[28px] font-normal leading-[1.1] tracking-[-0.02em]">{t("Your cases")}</h1>
             <p data-tour="cases-credits" className="mt-1.5 text-[14px] leading-[1.45] text-ink-2">
-              {t("{count}. Each case is free and includes {included} chat credits.", { count: v.count, included: v.included })}
+              {aiUnlimited
+                ? t("{count}. Each case is free.", { count: v.count })
+                : t("{count}. Each case is free and includes {included} chat credits.", { count: v.count, included: v.included })}
             </p>
           </div>
 
@@ -201,7 +207,9 @@ export function CasesListMobile() {
               </div>
               <div className="font-display text-[22px] tracking-[-0.02em]">{t("Create your first case")}</div>
               <div className="text-[14px] leading-[1.55] text-ink-2">
-                {t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included: v.included })}
+                {aiUnlimited
+                  ? t("Each case keeps your details, documents and AI consultation in one place. Free to create.")
+                  : t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included: v.included })}
               </div>
             </div>
           )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, FileText, Plus, UploadCloud, X } from "lucide-react";
+import { Check, FileText, FolderUp, Plus, UploadCloud, X } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -18,6 +18,7 @@ import { useSite } from "@/components/site/site-provider";
 import { IntakeNotesField, OthersField, SideField, useWizardFiles } from "./steps";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
+import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
 
 // The phone's version of the four steps. Same questions and same store as the desktop steps, laid
 // out for a thumb: one column, no cards inside cards, pickers in sheets, and full-width choices.
@@ -294,7 +295,9 @@ export function StepBudgetMobile() {
 export function StepDocumentsMobile() {
   const { title, side, others, budget } = useWizard();
   const kr = useSite().code === "KR";
-  const { files, removeFile, limits, rejected, add } = useWizardFiles();
+  const { files, removeFile, limits, rejected, add, addFolder } = useWizardFiles();
+  // Most phones can't pick a folder; a tablet or a narrow desktop window can.
+  const [folderPicking] = useState(canPickFolders);
   const named = others.map((o) => o.name.trim()).filter(Boolean);
   const t = useT();
   const summary: [string, string][] = [
@@ -331,6 +334,16 @@ export function StepDocumentsMobile() {
             </button>
           )}
         </FilePicker>
+        {folderPicking && (
+          <FolderPicker onPick={addFolder}>
+            {(open) => (
+              <button type="button" onClick={open} data-no-tap className="flex min-h-11 items-center gap-2 self-center rounded-full border border-line-input px-4 text-[13px]">
+                <FolderUp size={15} aria-hidden="true" />
+                {t("Or choose a folder")}
+              </button>
+            )}
+          </FolderPicker>
+        )}
       </div>
 
       {rejected.length > 0 && (

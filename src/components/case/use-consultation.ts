@@ -13,6 +13,7 @@ import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-ac
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { tr } from "@/lib/i18n/translate";
+import { ApiError } from "@/lib/api/fetch";
 import { useDictation } from "@/lib/voice/use-dictation";
 import { useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useSocketConnected } from "@/lib/socket";
@@ -65,7 +66,8 @@ export function useConsultation(c: Case) {
   const messages = data?.messages ?? [];
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
   const thinking = sendMessage.isPending || !!data?.replying;
-  const out = credits <= 0;
+  // KR clients don't pay, so their chat has no credit limit (#291).
+  const out = useSite().code !== "KR" && credits <= 0;
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
   const latestAnswer = messages.findLast((m) => m.role === "ai");
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
@@ -120,7 +122,7 @@ export function useConsultation(c: Case) {
 
   const send = async (raw: string) => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || credits <= 0 || attachmentPending || asking.current) return;
+    if ((!text && sendableAttachedIds.length === 0) || thinking || out || attachmentPending || asking.current) return;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
@@ -161,6 +163,11 @@ export function useConsultation(c: Case) {
             setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
             return;
           }
+          // KR's chat has no credits, so the API bounds it by a rate limit instead (#291).
+          if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
+            setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
+            return;
+          }
           setNotice(err instanceof Error ? err.message : "Couldn't send that. Try again.");
         },
       },
@@ -197,7 +204,7 @@ export function useConsultation(c: Case) {
     // it waits, unread, until they do.
     await ensureAgreed();
     upload.mutate(files, {
-      onSuccess: ({ added, failed }) => {
+      onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
           const one = added.length === 1;
@@ -206,6 +213,7 @@ export function useConsultation(c: Case) {
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }
         if (failed.length) parts.push(failed.map((f) => f.reason).join(" "));
+        if (awaitingConfirmation?.length) parts.push(tr("Upload confirmation pending"));
         setNotice(parts.join(" "));
       },
     });

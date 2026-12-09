@@ -13,6 +13,8 @@ import { useApp } from "@/lib/store";
 import { areasLabel, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
+import { offersDelete } from "@/lib/cases/removal";
 import { usePendingCases } from "@/lib/cases/queries";
 import { msg } from "@/lib/i18n/msg";
 import { formatDayLocal } from "@/lib/format";
@@ -62,6 +64,7 @@ export function useCasesList() {
   const { data: openRequests } = useOpenLawyerRequestsQuery();
   const { data: pricing } = usePricingQuery();
   const restore = useUnarchiveCaseMutation();
+  const { archiveBeforeDelete } = useSite();
 
   // Landing here with no cases goes straight to the chat that starts one (lib/landing.ts). Until
   // the list has loaded, and while it is empty, nothing is drawn so the empty page never flashes.
@@ -118,7 +121,10 @@ export function useCasesList() {
       ? [
           { label: t("Edit details"), icon: <Pencil size={14} />, onSelect: () => setEditing(c) },
           { label: t("Archive case"), icon: <Archive size={14} />, onSelect: () => setRemoving({ c, mode: "archive" }) },
-          { label: t("Delete case"), icon: <Trash2 size={14} />, onSelect: () => setRemoving({ c, mode: "delete" }), danger: true },
+          // An archive-first site (KR) deletes only from Archived.
+          ...(offersDelete(archiveBeforeDelete, "ACTIVE")
+            ? [{ label: t("Delete case"), icon: <Trash2 size={14} />, onSelect: () => setRemoving({ c, mode: "delete" }), danger: true }]
+            : []),
         ]
       : [
           {

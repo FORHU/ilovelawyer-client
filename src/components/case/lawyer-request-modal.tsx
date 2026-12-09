@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/api/fetch";
+import { ConsultationPicker } from "./consultation-picker";
+import { ScopedConsultationForm } from "./scoped-consultation-form";
+import { useSession } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
@@ -32,23 +35,44 @@ export function LawyerRequestModal() {
   const lawyer = useLawyerRequestForm((s) => s.lawyer);
   const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
-  if (!caseId) return null;
+  const userId = useSession((s) => s.user?.id);
+  const site = useSite();
+  if (!caseId || !userId || site.clientRequests !== "open") return null;
   if (!lawyer) {
     return <Modal open onClose={close} title={t("Choose a lawyer for this consultation")}>
       <ChooseLawyerLink caseId={caseId} onChoose={close} />
     </Modal>;
   }
   // Keyed by case and lawyer, so each opening starts with an empty form.
-  return <RequestForm key={`${caseId}:${lawyer.id}`} caseId={caseId} lawyer={lawyer} />;
+  return <RequestForm key={`${site.code}:${userId}:${caseId}:${lawyer.id}`} caseId={caseId} lawyer={lawyer} />;
 }
 
 function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawyer }) {
-  const t = useT();
   const close = useLawyerRequestForm((s) => s.close);
   const site = useSite().code;
   const kr = site === "KR";
   const selective = kr || site === "UK";
   const consent = useConsentQuery(true, true, selective);
+  const [scopedAttempt, setScopedAttempt] = useState(false);
+  const advertised = kr && !!consent.data?.upfrontApproval;
+  const t = useT();
+  if (scopedAttempt || advertised) {
+    return <ScopedConsultationForm caseId={caseId} lawyer={lawyer} onClose={close} onAttempt={() => setScopedAttempt(true)} />;
+  }
+  if (kr && consent.isPending) {
+    return <Modal open onClose={close} size="lg" title={t("Request {name}", { name: lawyer.name })}>
+      <p role="status">{t("Checking sharing details…")}</p>
+    </Modal>;
+  }
+  return <LegacyRequestForm {...{caseId, lawyer, kr, selective, site, consent}} />;
+}
+
+function LegacyRequestForm({caseId, lawyer, kr, selective, site, consent}: {
+  caseId: string; lawyer: RequestedLawyer; kr: boolean; selective: boolean;
+  site: string; consent: ReturnType<typeof useConsentQuery>;
+}) {
+  const close = useLawyerRequestForm((s) => s.close);
+  const t = useT();
   const preview = useConsultationPreview(caseId, selective);
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [shareConversation, setShareConversation] = useState(false);
@@ -58,10 +82,22 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
   const create = useCreateLawyerRequestMutation(caseId);
   const [note, setNote] = useState("");
   const [agreedVersion, setAgreedVersion] = useState<string | null>(null);
-  const wording = kr && consent.data?.workflow !== "KR_DIRECT" ? undefined : consent.data;
+  const wording = kr && (consent.isFetching || consent.isError || consent.data?.workflow !== "KR_DIRECT") ? undefined : consent.data;
   const profile = useLawyerQuery(kr ? lawyer?.id ?? "" : "");
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [names, setNames] = useState("");
+  const conflictNamesField = (
+    <label className="grid min-w-0 gap-2">
+      <span>{t("Names for the conflict check (optional, one per line)")}</span>
+      <textarea
+        className="w-full min-w-0 rounded-input border border-line-input bg-surface p-3 outline-none focus:border-ink-2"
+        value={names}
+        maxLength={2400}
+        rows={3}
+        onChange={(event) => setNames(event.target.value)}
+      />
+    </label>
+  );
   const permissions = wording?.permissions ?? [];
   const agreementKey = `${wording?.version}:${preview.data?.summaryVersion ?? ""}`;
   const keyFor = (purpose: string) => `${agreementKey}:${wording?.sharingVersion}:${purpose}`;
@@ -165,22 +201,8 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
             <h3 className="font-semibold">{t("Case summary available after you approve")}</h3>
           </>}
           <p className="whitespace-pre-wrap break-words rounded-input border border-line p-3">{preview.data.summary || t("No case summary available.")}</p>
-          <fieldset className="grid gap-2">
-            <legend className="mb-2 font-semibold">{t("Files · Available after approval")}</legend>
-            {availableFiles.length === 0 && <p>{t("No files available to share.")}</p>}
-            {availableFiles.map((file) => <label key={file.id} className="flex items-start gap-2">
-              <input type="checkbox" checked={fileIds.includes(file.id)} onChange={(event) => {
-                const checked = event.target.checked;
-                setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
-              }} />
-              <span className="break-words">{file.name}</span>
-            </label>)}
-          </fieldset>
-          <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
-            onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
-          {site === "UK" && <label>{t("Names for the conflict check (optional, one per line)")}
-            <textarea className="block w-full rounded-input border border-line p-2" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} />
-          </label>}
+          <ConsultationPicker {...{availableFiles, fileIds, setFileIds, shareConversation, setShareConversation}} />
+          {site === "UK" && conflictNamesField}
         </>}
       </section>}
 
@@ -201,9 +223,9 @@ function RequestForm({ caseId, lawyer }: { caseId: string; lawyer: RequestedLawy
         </div>
       )}
 
-      {kr ? <fieldset className="grid gap-3">
+      {kr ? <fieldset className="grid min-w-0 gap-3">
         <legend>{lawyer?.name} · {profile.data?.firmName ?? "개인 사무소"} · 등록번호 {profile.data?.registrationNumber ?? "확인 중"}</legend>
-        <label>이해충돌 확인용 이름 (선택 사항, 한 줄에 한 명)<textarea className="block w-full border" value={names} maxLength={2400} onChange={(e) => setNames(e.target.value)} /></label>
+        {conflictNamesField}
         {permissions.map(({ purpose, text }) => <label key={keyFor(purpose)} className="flex gap-2"><input type="checkbox" checked={!!choices[keyFor(purpose)]} onChange={(e) => setChoices({ ...choices, [keyFor(purpose)]: e.target.checked })} />{lawyer?.name} 변호사에게 {text}</label>)}
       </fieldset> : <button
         type="button"

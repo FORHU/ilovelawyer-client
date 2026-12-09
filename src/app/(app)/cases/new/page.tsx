@@ -34,10 +34,9 @@ import {
 } from "@/lib/cases/drafts";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
-import { uploadAll, useCreateCaseMutation } from "@/lib/cases/queries";
+import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
-import { usePricingQuery } from "@/lib/pricing";
 import { useApp } from "@/lib/store";
 import { useWizard } from "@/lib/wizard-store";
 import { useSite } from "@/components/site/site-provider";
@@ -54,10 +53,9 @@ function NewCase() {
   const firstCase = useFirstCase();
   const t = useT();
   const wiz = useWizard();
-  const { data: pricing } = usePricingQuery();
-  const included = pricing?.case.credits ?? "…";
   const { create, creating, error } = useCreateCaseFromWizard();
   const createCaseDirect = useCreateCaseMutation();
+  const uploadAll = useUploadAll();
   const ensureAgreed = useSensitiveInfoGate();
   const { data: caseAreas } = useCaseAreasQuery();
   const stillHere = useStillHere();
@@ -182,7 +180,7 @@ function NewCase() {
   if (!ready) return null;
 
   const onNext = () => {
-    if (wiz.next(site.regionQuestion, site.code === "KR")) void create();
+    if (wiz.next(site.regionQuestion, site.code === "KR")) void create("form");
   };
   const onBack = () => {
     if (wiz.back(site.code === "KR")) router.push("/cases");
@@ -278,7 +276,7 @@ function NewCase() {
   // path for someone who wants to check/adjust fields before anything is created, not the default.
   const onChatCreate = (draft: IntakeDraft, files: File[]) => {
     loadIntoWizard(draft, files);
-    void create();
+    void create("chat");
   };
 
   // The story screen is the way in where the site has it, unless a chat already under way was
@@ -348,7 +346,6 @@ function NewCase() {
 
   return (
     <NewCaseForm
-      included={included}
       creating={creating}
       error={error}
       onBack={onBack}

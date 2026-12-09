@@ -3,11 +3,13 @@
 import { useDeleteCaseNow, usePendingCases, useRestorePendingCase } from "@/lib/cases/queries";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/site/language-provider";
+import { useSite } from "@/components/site/site-provider";
 import { Button } from "@/components/ui/button";
 import { formatDayLocal } from "@/lib/format";
 
 export function PendingCases() {
   const t = useT();
+  const { archiveBeforeDelete } = useSite();
   const pending = usePendingCases();
   const restore = useRestorePendingCase();
   const remove = useDeleteCaseNow();
@@ -26,7 +28,8 @@ export function PendingCases() {
     timer = setTimeout(refresh, 0);
     return () => clearTimeout(timer);
   }, [pending.data]);
-  if (!pending.data?.length) return null;
+  // KR deletes a case for good at once (#1087): it has no Pending deletion.
+  if (archiveBeforeDelete || !pending.data?.length) return null;
   return <section className="space-y-3">
     <h2 className="font-semibold">{t("Pending deletion")}</h2>
     {pending.data.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3">

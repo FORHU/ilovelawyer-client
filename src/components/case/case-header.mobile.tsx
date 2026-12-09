@@ -50,7 +50,7 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           </div>
           <h1 className="line-clamp-2 break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]">{c.title}</h1>
         </div>
-        {kr ? <span className="self-center text-sm">{c.credits} {t("credits")}</span> : <button
+        {kr ? null : <button
           type="button"
           onClick={() => usePayment.getState().openFor(c.id)}
           data-tour="case-credits"

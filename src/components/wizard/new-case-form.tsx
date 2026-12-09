@@ -5,8 +5,6 @@ import { NewCaseFormDesktop } from "./new-case-form.desktop";
 import { NewCaseFormMobile } from "./new-case-form.mobile";
 
 export interface NewCaseFormProps {
-  /** The chat credits a new case includes, for the "Free · includes…" line. */
-  included: number | string;
   creating: boolean;
   error: string;
   /** Back a step, or out to the cases list from the first. */

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import type { EngagementMessage, EngagementThreadPage } from "@/lib/client-handoff";
@@ -23,6 +23,7 @@ export function useEngagementMessagesQuery(requestId: string, claimId?: string) 
     queryKey: messagesKey(userId, requestId, claimId),
     queryFn: () =>
       apiFetch<EngagementThreadPage>(`/api/client/lawyer-requests/${requestId}/messages?limit=${THREAD_LIMIT}${claimId ? `&claimId=${claimId}` : ""}`),
+    refetchInterval: query => query.state.data?.data.some(message => message.attachment?.canWithdraw) ? 5000 : false,
   });
 }
 
@@ -30,9 +31,38 @@ export function usePostEngagementMessageMutation(requestId: string, claimId?: st
   const userId = useSession((s) => s.user?.id);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { body?: string; documentId?: string }) =>
-      apiFetch<EngagementMessage>(threadPath(requestId, "", claimId), { method: "POST", body: JSON.stringify(input) }),
+    mutationFn: ({ key, ...input }: { body?: string; documentId?: string; expectedRevisionId?: string; key?: string }) =>
+      apiFetch<EngagementMessage>(threadPath(requestId, "", claimId), {
+        method: "POST", body: JSON.stringify(input), ...(key && { headers: { "Idempotency-Key": key } }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: messagesKey(userId, requestId, claimId) }),
+  });
+}
+
+export function useWithdrawEngagementEvidence(requestId: string) {
+  const userId = useSession(state => state.user?.id);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shareId, grantId }: { shareId: string; grantId: string }) =>
+      apiFetch<void>(`/api/client/lawyer-requests/${requestId}/evidence/${shareId}/withdraw`, {
+        method: "POST", body: JSON.stringify({ expectedGrantId: grantId }),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: lawyerRequestKeys.detail(userId, requestId) }),
+  });
+}
+
+export type EligibleEvidence = { documentId: string; revisionId: string; filename: string };
+
+export function useEligibleEvidence(requestId: string, enabled: boolean) {
+  const userId = useSession((s) => s.user?.id);
+  return useInfiniteQuery({
+    queryKey: [...lawyerRequestKeys.detail(userId, requestId), "eligible-evidence"],
+    enabled,
+    initialPageParam: "",
+    queryFn: ({ pageParam, signal }) => apiFetch<{ items: EligibleEvidence[]; nextCursor: string | null }>(
+      `/api/client/lawyer-requests/${requestId}/evidence/eligible${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`, { signal },
+    ),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
