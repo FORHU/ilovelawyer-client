@@ -13,7 +13,7 @@ describe("caseBasics", () => {
   });
 
   it("takes the problem, place and other side from the case form", () => {
-    const b = caseBasics({ ...bare, areas: [{ code: "EMPLOYMENT" }] as never, ukJurisdiction: "England and Wales" as never, others: [{ name: "Harlow", role: "Employer" }] as never }, empty);
+    const b = caseBasics({ ...bare, areas: [{ code: "EMPLOYMENT" }] as never, ukJurisdiction: "England and Wales" as never, others: [{ id: "p1", name: "Harlow", role: "Opposing party" }] }, empty);
     expect(met(b)).toEqual(["problem", "where", "other-side"]);
   });
 
@@ -28,7 +28,7 @@ describe("caseBasics", () => {
   });
 
   it("counts them from the overview too", () => {
-    const b = caseBasics(bare, { ...empty, timeline: [{}] as never, goals: [{}] as never, people: [{}] as never });
+    const b = caseBasics(bare, { ...empty, timeline: [{}] as never, goals: [{}] as never, people: [{ kind: "opponent" }] as never });
     expect(met(b)).toEqual(["other-side", "what-happened", "what-you-want"]);
   });
 });

@@ -6,6 +6,7 @@ import { useSession } from "@/lib/auth/session";
 import type { CaseIntake } from "@/lib/types";
 import { correctStory, getIntake, getStoryFacts, startStory } from "./api";
 import { caseKeys } from "./queries";
+import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
 import { msg } from "@/lib/i18n/msg";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 
@@ -119,7 +120,15 @@ export function useCorrectStoryMutation(caseId: string | null) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (text: string) => correctStory(caseId!, text),
+    mutationFn: async (text: string) => {
+      const id = caseId!;
+      const state = await getQuestions(id);
+      if (!state?.messages) return correctStory(id, text);
+      const updated = await answerQuestion(id, { after: state.messages.at(-1)?.id ?? null, text });
+      queryClient.setQueryData(questionsKey(userId, id), updated);
+      queryClient.setQueryData(questionsStatusKey(userId, id), updated);
+      return { intake: await getIntake(id) };
+    },
     onSuccess: ({ intake }) => {
       queryClient.setQueryData(caseKeys.intake(userId, caseId!), intake);
       queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId!) });

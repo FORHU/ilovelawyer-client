@@ -211,6 +211,7 @@ export interface IntakeEvent extends IntakeItem {
 }
 
 export interface IntakePerson extends IntakeItem {
+  kind?: "client" | "opponent" | "witness" | "other" | "unknown";
   name: string;
   /** How they're involved, e.g. "the employer", "a witness". */
   role: string;
@@ -247,6 +248,8 @@ export interface IntakeCompleteness {
  * "employee and employer" / "job title and salary") — see ilovelawyer-api's
  * client-intake-extract.ts (deriveFormFields), which this mirrors. */
 export interface IntakeFormFields {
+  opponents?: IntakePerson[];
+  incidentTown?: (IntakeItem & { ukJurisdiction?: UkJurisdiction | null }) | null;
   parties: IntakePerson[];
   witnesses: IntakePerson[];
   /** The case's own area names, e.g. "Employment" — set at case creation. */
@@ -261,6 +264,7 @@ export interface IntakeFormFields {
   roleAndTerms: IntakeItem[];
   /** The reason the OTHER side gave for the disputed action, as stated — never inferred. */
   reasonGiven: IntakeItem[];
+  currentStatus?: IntakeItem[];
   missing: ("parties" | "witnesses" | "typeOfAction" | "venue" | "timeline" | "clientGoals" | "relationship" | "roleAndTerms" | "reasonGiven")[];
 }
 

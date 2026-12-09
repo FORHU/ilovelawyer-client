@@ -57,12 +57,12 @@ export function useQuestions(caseId: string) {
 
   function send(value: string, how: AnswerVia) {
     const said = value.trim();
-    if (!current || saving || !said || !online) return;
+    if ((!state?.messages && !current) || saving || !said || !online) return;
     setError("");
     setPending({ text: said, skipped: false });
     if (how !== "tap") setText("");
     answer.mutate(
-      { questionId: current.id, text: said, via: how },
+      state?.messages ? { after: state.messages.at(-1)?.id ?? null, text: said } : { questionId: current!.id, text: said, via: how },
       {
         onSuccess: () => {
           setPending(null);

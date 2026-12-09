@@ -34,12 +34,12 @@ export interface CaseDraft {
 }
 
 /** What POST /api/client/cases needs, from the wizard's answers. */
-export function newCaseFromDraft(draft: CaseDraft, includeBudget = true): NewCase {
+export function newCaseFromDraft(draft: CaseDraft, includeBudget = true, regionQuestion = true): NewCase {
   return {
     title: draft.title.trim(),
     areas: draft.areas,
     // No answer is "not known yet", never outside the UK (#973).
-    ...(draft.region ? regionFields(draft.region) : { ukJurisdiction: null, outsideUk: false }),
+    ...(regionQuestion && draft.region ? regionFields(draft.region) : { ukJurisdiction: null, outsideUk: false }),
     where: draft.where.trim(),
     side: draft.side || null,
     others: draft.others.filter((o) => o.name.trim()).map(({ name, role }) => ({ name: name.trim(), role })),
@@ -90,7 +90,7 @@ export function useCreateCaseFromWizard() {
     const { round, draftId } = w;
     let created;
     try {
-      created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR"));
+      created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR", site.regionQuestion));
     } catch (err) {
       setCreating(false);
       return setError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");

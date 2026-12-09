@@ -19,6 +19,56 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("shows a reported offer before any follow-up and prefers the later correction", () => {
+    const offer = "They offered £200. I haven't received anything.";
+    const draft = fields({ currentStatus: [{ id: "offer", text: offer, sources: [] }] });
+    expect(caseFileOf(null, draft)).toEqual([{ detail: "status", label: "Where things stand", value: offer, state: "filled" }]);
+    const later = { history: [], current: null, correctedDetails: { status: "They have since paid £150." } };
+    expect(caseFileOf(later, draft).map((r) => r.value)).toEqual(["They have since paid £150."]);
+  });
+
+  it.each([["Leeds", true, "Leeds, England and Wales"], ["대전", false, "대전"], ["Cebu City", false, "Cebu City"]])(
+    "shows the saved place %s when an old transcript misfiled a correction as a location",
+    (where, regionQuestion, expected) => {
+      const history = [{ id: "place", question: "Where?", why: "", answer: "The supplier is Delta.", skipped: false }];
+      const rows = caseFileOf({ history, current: null }, fields(), { where: String(where), ukJurisdiction: "England and Wales" }, Boolean(regionQuestion));
+      expect(rows.find((r) => r.detail === "place")?.value).toBe(expected);
+    },
+  );
+  it("shows the town recorded from the opening story on the first question and after reopening", () => {
+    const place = { where: "Leeds", ukJurisdiction: "England and Wales" as const };
+    const rows = caseFileOf({ history: [], current: current("terms") }, fields(), place);
+    expect(rows.find((r) => r.detail === "place")).toMatchObject({ value: "Leeds, England and Wales", state: "filled" });
+    expect(caseFileOf(null, null, place)).toContainEqual(rows.find((r) => r.detail === "place"));
+  });
+
+  it("shows a known town while intake asks for the missing region", () => {
+    const incidentTown = { id: "m1", text: "Newport", sources: [] };
+    const rows = caseFileOf({ history: [], current: current("place") }, fields({ incidentTown }));
+    expect(rows).toContainEqual({ detail: "place", label: "Where", value: "Newport", state: "filled" });
+  });
+
+  it("keeps the saved region when an earlier story places the incident in another region", () => {
+    const incidentTown = { id: "m1", text: "Stirling", ukJurisdiction: "Scotland" as const, sources: [] };
+    const rows = caseFileOf(null, fields({ incidentTown }), { where: "", ukJurisdiction: "Northern Ireland" });
+    expect(rows).toContainEqual({ detail: "place", label: "Where", value: "Northern Ireland", state: "filled" });
+  });
+
+  it("does not count the client, a witness, or an unclassified participant as an opponent", () => {
+    const person = { id: "p", name: "Priya", text: "", role: "tenant", sources: [] };
+    expect(caseFileOf(null, fields({ parties: [person, { ...person, name: "Sam", kind: "witness" }, { ...person, kind: "client" }] }))).toEqual([]);
+  });
+  it("keeps Priya's correction in the thread while showing the corrected opponent and open location", () => {
+    const questions = {
+      history: [{ id: "place", question: "Where?", why: "", answer: "I am Priya. I am not the other side.", value: null, skipped: false }],
+      current: current("place"),
+      correctedDetails: { otherSide: "Mr Whitfield" },
+    };
+    expect(caseFileOf(questions, fields()).map((r) => [r.detail, r.value, r.state])).toEqual([
+      ["otherSide", "Mr Whitfield", "filled"], ["place", null, "asking"],
+    ]);
+  });
+
   it("shows an answer as soon as it's given, in the client's words", () => {
     const rows = caseFileOf(
       { history: [{ id: "otherSide", question: "Who?", why: "", answer: "ABC Corporation", skipped: false }], current: current("reasonGiven") },
@@ -41,7 +91,7 @@ describe("caseFileOf", () => {
       },
       null,
     );
-    expect(rows).toEqual([{ detail: "terms", label: "Your role and pay", value: "Driver · ₩3,000,000 a month", state: "filled" }]);
+    expect(rows).toEqual([{ detail: "terms", label: "Terms and amounts", value: "Driver · ₩3,000,000 a month", state: "filled" }]);
   });
 
   it("separates the thousands of an amount typed bare, and only after a currency sign", () => {
@@ -51,16 +101,18 @@ describe("caseFileOf", () => {
     expect(withSeparators("Room 1204, 2019", "en")).toBe("Room 1204, 2019");
   });
 
-  it("doesn't say back the intake's lines about the client, only the names and place", () => {
+  it("shows the relationship, location and goal supplied in the opening story", () => {
     const item = (text: string) => ({ id: text, text, sources: [] });
     const rows = caseFileOf(null, fields({ relationship: [item("The client was an employee of ABC Corp.")], clientGoals: [item("The client wants pay.")], venue: "Manila" }));
-    expect(rows.map((r) => r.detail)).toEqual(["place"]);
+    expect(rows.map((r) => [r.detail, r.value])).toEqual([
+      ["relationship", "The client was an employee of ABC Corp."], ["place", "Manila"], ["goal", "The client wants pay."],
+    ]);
   });
 
   it("fills what the story already told, and marks a skipped detail", () => {
     const rows = caseFileOf(
       { history: [{ id: "witnesses", question: "Anyone saw?", why: "", answer: null, skipped: true }], current: null },
-      fields({ parties: [{ id: "p", text: "", sources: [], name: "Acme Logistics", role: "the employer" }], venue: "Seoul" }),
+      fields({ parties: [{ id: "p", text: "", sources: [], name: "Acme Logistics", role: "the employer", kind: "opponent" }], venue: "Seoul" }),
     );
     expect(rows.map((r) => [r.detail, r.value, r.state])).toEqual([
       ["otherSide", "Acme Logistics", "filled"],

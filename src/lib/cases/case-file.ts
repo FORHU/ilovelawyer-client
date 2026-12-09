@@ -1,5 +1,5 @@
 import { msg } from "@/lib/i18n/msg";
-import type { IntakeFormFields } from "@/lib/types";
+import type { Case, IntakeFormFields, IntakePerson } from "@/lib/types";
 import type { QuestionDetail, QuestionsState } from "./questions";
 
 // "Your case" beside the questions and evidence (components/steps/case-rail.tsx): each detail the
@@ -9,7 +9,7 @@ import type { QuestionDetail, QuestionsState } from "./questions";
 const DETAILS: readonly { detail: QuestionDetail; label: string }[] = [
   { detail: "otherSide", label: msg("The other side") },
   { detail: "relationship", label: msg("Relationship") },
-  { detail: "terms", label: msg("Your role and pay") },
+  { detail: "terms", label: msg("Terms and amounts") },
   { detail: "reasonGiven", label: msg("Reason given") },
   { detail: "status", label: msg("Where things stand") },
   { detail: "place", label: msg("Where") },
@@ -30,17 +30,28 @@ function detailOf(id: string): string {
   return id.split(".")[0] ?? id;
 }
 
-/** What the story already told us about a detail, from the intake's case fields: only the names
- * and the place. Its other fields are written about the client for their lawyer ("The client was an
- * employee of…"), which reads wrong said back to the client, so those wait for the client's answer. */
+export function isOpponent(person: { role: string; kind?: IntakePerson["kind"] }): boolean {
+  return person.kind ? person.kind === "opponent" : /^(?:the )?(?:opposing party|opponent|other side)$/i.test(person.role);
+}
+
 function fromStory(detail: QuestionDetail, f: IntakeFormFields): string {
   switch (detail) {
     case "otherSide":
-      return f.parties.map((p) => p.name).join(", ");
+      return (f.opponents ?? f.parties.filter(isOpponent)).map((p) => p.name).join(", ");
     case "place":
       return f.venue ?? "";
     case "witnesses":
       return f.witnesses.map((p) => p.name).join(", ");
+    case "terms":
+      return (f.roleAndTerms ?? []).map((i) => i.text).join(" · ");
+    case "relationship":
+      return (f.relationship ?? []).map((i) => i.text).join(" · ");
+    case "reasonGiven":
+      return (f.reasonGiven ?? []).map((i) => i.text).join(" · ");
+    case "status":
+      return (f.currentStatus ?? []).map((i) => i.text).join(" · ");
+    case "goal":
+      return (f.clientGoals ?? []).map((i) => i.text).join(" · ");
     default:
       return "";
   }
@@ -58,22 +69,41 @@ export function withSeparators(text: string, locale?: string): string {
  * told us; the question being asked now shows as asking, one skipped as skipped. Details nobody has
  * mentioned yet aren't listed: the questions are the way to them.
  */
-export function caseFileOf(questions: Pick<QuestionsState, "history" | "current"> | null | undefined, fields: IntakeFormFields | null | undefined): CaseFileRow[] {
+export function caseFileOf(questions: Pick<QuestionsState, "history" | "current" | "correctedDetails"> | null | undefined, fields: IntakeFormFields | null | undefined,
+  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">, ukRegion = true): CaseFileRow[] {
   const rows: CaseFileRow[] = [];
   for (const { detail, label } of DETAILS) {
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
-    const said = asked.filter((h) => !h.skipped && h.answer?.trim()).map((h) => h.answer!.trim());
+    const corrected = questions?.correctedDetails?.[detail];
+    const said = corrected === undefined
+      ? asked.filter((h) => !h.skipped).map((h) => {
+        if (h.value !== undefined) return h.value?.trim();
+        if (detail === "place" || (detail === "otherSide" && fields?.opponents !== undefined)) return null;
+        return h.answer?.trim();
+      }).filter(Boolean)
+      : corrected ? [corrected] : [];
     if (said.length) {
       rows.push({ detail, label, value: withSeparators(said.join(" · "), "en"), state: "filled" });
       continue;
     }
-    if (questions?.current && detailOf(questions.current.id) === detail) {
-      rows.push({ detail, label, value: null, state: "asking" });
-      continue;
+    if (detail === "place" && corrected === undefined) {
+      const region = ukRegion ? casePlace?.ukJurisdiction : null;
+      const storyTown = fields?.incidentTown;
+      const town = casePlace?.where?.trim() || (region && storyTown?.ukJurisdiction !== region ? null : storyTown?.text);
+      const value = ukRegion && casePlace?.outsideUk ? "Outside the UK" : [town, region].filter(Boolean).join(", ");
+      if (value) {
+        rows.push({ detail, label, value, state: "filled" });
+        continue;
+      }
     }
-    const story = fields ? fromStory(detail, fields).trim() : "";
-    if (story) rows.push({ detail, label, value: story, state: "filled" });
-    else if (asked.length) rows.push({ detail, label, value: null, state: "skipped" });
+    const story = fields && corrected === undefined ? fromStory(detail, fields).trim() : "";
+    if (story) {
+      rows.push({ detail, label, value: withSeparators(story, "en"), state: "filled" });
+    } else if (questions?.current && detailOf(questions.current.id) === detail) {
+      rows.push({ detail, label, value: null, state: "asking" });
+    } else if (asked.some((h) => h.skipped)) {
+      rows.push({ detail, label, value: null, state: "skipped" });
+    }
   }
   return rows;
 }

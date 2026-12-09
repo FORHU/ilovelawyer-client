@@ -240,6 +240,7 @@ function caseDraftRows(f: IntakeFormFields, t: T) {
     { label: t("Relationship"), value: joined(f.relationship) },
     { label: t("Role & terms"), value: joined(f.roleAndTerms) },
     { label: t("Reason given"), value: joined(f.reasonGiven) },
+    { label: t("Where things stand"), value: joined(f.currentStatus ?? []) },
     { label: t("Witnesses"), value: f.witnesses.map((p) => p.name).join(", ") },
     { label: t("Client wants"), value: joined(f.clientGoals) },
   ];

@@ -41,7 +41,7 @@ export function QuestionsScreen({ caseId }: { caseId: string }) {
     );
   } else {
     body = <Thread q={q} />;
-    bar = q.state.status === "DONE" ? <Finished caseId={caseId} caseHref={caseHref} /> : <AnswerBar q={q} />;
+    bar = q.state.status === "DONE" && !q.state.messages ? <Finished caseId={caseId} caseHref={caseHref} /> : <AnswerBar q={q} caseHref={caseHref} />;
   }
 
   const header = <Header q={q} caseId={caseId} caseHref={caseHref} />;
@@ -66,7 +66,7 @@ export function QuestionsScreen({ caseId }: { caseId: string }) {
 function Header({ q, caseId, caseHref }: { q: QuestionsController; caseId: string; caseHref: string }) {
   const t = useT();
   const mobile = useDevice() === "mobile";
-  const progress = q.state ? progressOf(q.state) : null;
+  const progress = q.state && !q.state.messages ? progressOf(q.state) : null;
   return (
     <header className="flex shrink-0 flex-col gap-2.5 px-4 pt-3 pb-2 md:px-0 md:pt-6">
       <StepTopRow
@@ -83,7 +83,7 @@ function Header({ q, caseId, caseHref }: { q: QuestionsController; caseId: strin
           )
         }
       />
-      <h1 className="font-display text-[26px] leading-[1.15] tracking-[-0.02em] md:text-[30px]">{t("Questions")}</h1>
+      <h1 className="font-display text-[26px] leading-[1.15] tracking-[-0.02em] md:text-[30px]">{q.state?.messages ? t("Your story") : t("Questions")}</h1>
       {progress && progress.total > 0 && (
         <div
           role="progressbar"
@@ -136,7 +136,8 @@ function MyBubble({ text, skipped, live }: { text: string | null; skipped: boole
 }
 
 function Turn({ turn }: { turn: ThreadTurn }) {
-  return turn.kind === "question" ? <AiBubble text={turn.text} why={turn.why} /> : <MyBubble text={turn.text} skipped={turn.skipped} />;
+  if (turn.kind === "answer") return <MyBubble text={turn.text} skipped={turn.skipped} />;
+  return <AiBubble text={turn.text} why={turn.kind === "question" ? turn.why : undefined} />;
 }
 
 /** The conversation: what's been asked and answered, the question now, the answer being saved, and
@@ -153,7 +154,7 @@ function Thread({ q }: { q: QuestionsController }) {
   }, [turns.length, q.pending, state.status, spoken]);
 
   return (
-    <div role="log" aria-label={t("Questions about your case")} aria-live="polite" className="flex flex-col gap-3">
+    <div role="log" aria-label={q.state?.messages ? t("Your story") : t("Questions about your case")} aria-live="polite" className="flex flex-col gap-3">
       {turns.map((turn) => (
         <Turn key={turn.key} turn={turn} />
       ))}
@@ -171,13 +172,13 @@ function Thread({ q }: { q: QuestionsController }) {
           <MyBubble text={spoken || t("Listening…")} skipped={false} live={q.recorder.phase === "recording"} />
         </div>
       )}
-      {state.status === "DONE" && <AiBubble text={t(endMessageOf(state))} />}
+      {state.status === "DONE" && !state.messages && <AiBubble text={t(endMessageOf(state))} />}
       <div ref={end} />
     </div>
   );
 }
 
-function AnswerBar({ q }: { q: QuestionsController }) {
+function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }) {
   const t = useT();
   const current = q.current;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -246,9 +247,9 @@ function AnswerBar({ q }: { q: QuestionsController }) {
               value={q.text}
               onChange={(e) => q.setText(e.target.value)}
               onKeyDown={onKey}
-              maxLength={1500}
-              placeholder={t("Type your answer")}
-              aria-label={t("Type your answer")}
+              maxLength={q.state?.messages ? 8000 : 1500}
+              placeholder={q.state?.messages ? t("Message") : t("Type your answer")}
+              aria-label={q.state?.messages ? t("Message") : t("Type your answer")}
               enterKeyHint="send"
               className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-ink outline-none placeholder:text-muted"
             />
@@ -267,9 +268,9 @@ function AnswerBar({ q }: { q: QuestionsController }) {
             {q.recorder.phase !== "starting" && <span className="tabular-nums">{clock(q.recorder.seconds)}</span>}
           </span>
         ) : (
-          <span className="text-[13px] text-ink-2">{current?.chips.length ? t("Talk, type, or tap a suggestion.") : t("Talk or type your answer.")}</span>
+          !q.state?.messages && <span className="text-[13px] text-ink-2">{current?.chips.length ? t("Talk, type, or tap a suggestion.") : t("Talk or type your answer.")}</span>
         )}
-        <button
+        {q.state?.messages ? <Link href={`${caseHref}/evidence`} className="text-[13.5px] underline">{t("Add your proof")}</Link> : <button
           type="button"
           onClick={q.skip}
           disabled={q.saving || !q.online || listening}
@@ -277,7 +278,7 @@ function AnswerBar({ q }: { q: QuestionsController }) {
           className="min-h-11 text-[13.5px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink disabled:opacity-40"
         >
           {t("I don’t know, skip")}
-        </button>
+        </button>}
       </div>
     </div>
   );

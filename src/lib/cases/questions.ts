@@ -22,13 +22,15 @@ export interface QuestionView {
 }
 
 export interface QuestionsState {
+  messages?: { id: string; role: "user" | "assistant"; text: string }[];
   status: "OPEN" | "DONE";
   /** Fixed when the list was written; 0 when nothing needed asking. */
   total: number;
   answered: number;
   skipped: number;
   current: QuestionView | null;
-  history: { id: string; question: string; why: string; answer: string | null; skipped: boolean }[];
+  history: { id: string; question: string; why: string; answer: string | null; skipped: boolean; value?: string | null; reply?: string; messageId?: string; clarification?: boolean }[];
+  correctedDetails?: Partial<Record<QuestionDetail, string>>;
 }
 
 export type AnswerVia = "tap" | "typed" | "voice";
@@ -39,15 +41,17 @@ function post<T>(path: string, body: unknown): Promise<T> {
 
 /** Where the case's questions are, without starting them: null when there's no list. Never asks the AI. */
 export function getQuestions(caseId: string) {
-  return apiFetch<QuestionsState | null>(`/api/client/cases/${caseId}/questions`);
+  return apiFetch<QuestionsState | null>(`/api/client/cases/${caseId}/questions?mode=conversation`);
 }
 
 /** Starts the questions (the API writes the list once), or picks them up where they were left. */
 export function startQuestions(caseId: string) {
-  return post<QuestionsState>(`/api/client/cases/${caseId}/questions`, {});
+  return post<QuestionsState>(`/api/client/cases/${caseId}/questions`, { mode: "conversation" });
 }
 
-export function answerQuestion(caseId: string, input: { questionId: string; text: string; via: AnswerVia }) {
+type IntakeReply = { after: string | null; text: string } | { questionId: string; text: string; via: AnswerVia };
+export function answerQuestion(caseId: string, input: IntakeReply) {
+  if ("after" in input) return post<QuestionsState>(`/api/client/cases/${caseId}/questions/conversation`, input);
   return post<QuestionsState>(`/api/client/cases/${caseId}/questions/answer`, input);
 }
 
@@ -72,18 +76,26 @@ export function remainingOf(state: QuestionsState | null | undefined): number {
 
 export type ThreadTurn =
   | { kind: "question"; key: string; text: string; why: string }
+  | { kind: "reply"; key: string; text: string }
   | { kind: "answer"; key: string; text: string | null; skipped: boolean };
 
 /** The conversation so far, oldest first: each question and what the client said to it, then the
  * question they're on. A skipped answer has no text: the screen shows "I'm not sure." in the
  * client's language. */
-export function threadOf(state: Pick<QuestionsState, "history" | "current">): ThreadTurn[] {
+export function threadOf(state: Pick<QuestionsState, "history" | "current" | "messages">): ThreadTurn[] {
+  if (state.messages) return state.messages.map((m) => m.role === "user"
+    ? { kind: "answer", key: m.id, text: m.text, skipped: false }
+    : { kind: "reply", key: m.id, text: m.text });
   const turns: ThreadTurn[] = [];
+  let clarification: string | undefined;
   for (const h of state.history) {
-    turns.push({ kind: "question", key: `q-${h.id}`, text: h.question, why: h.why });
-    turns.push({ kind: "answer", key: `a-${h.id}`, text: h.answer, skipped: h.skipped });
+    const key = h.messageId ?? h.id;
+    if (clarification !== h.id) turns.push({ kind: "question", key: `q-${key}`, text: h.question, why: h.why });
+    turns.push({ kind: "answer", key: `a-${key}`, text: h.answer, skipped: h.skipped });
+    if (h.reply) turns.push({ kind: "reply", key: `reply-${key}`, text: h.reply });
+    clarification = h.clarification ? h.id : undefined;
   }
-  if (state.current) turns.push({ kind: "question", key: `q-${state.current.id}`, text: state.current.question, why: state.current.why });
+  if (state.current && state.current.id !== clarification) turns.push({ kind: "question", key: `current-${state.current.id}`, text: state.current.question, why: state.current.why });
   return turns;
 }
 
@@ -153,10 +165,12 @@ export function useQuestionsQuery(caseId: string) {
     queryFn: async () => {
       const state = await startQuestions(caseId);
       queryClient.setQueryData(questionsStatusKey(userId, caseId), state);
+      void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+      void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
       return state;
     },
     enabled: !!userId,
-    staleTime: Infinity,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: (count, err) => (isStillPreparing(err) ? count < PREPARING_RETRIES : count < 1 && !(err instanceof ApiError && err.status < 500)),
     retryDelay: (_count, err) => (isStillPreparing(err) ? PREPARING_RETRY_MS : 1000),
@@ -175,7 +189,7 @@ function useQuestionMutation<V>(caseId: string, call: (input: V) => Promise<Ques
       queryClient.setQueryData(questionsKey(userId, caseId), state);
       queryClient.setQueryData(questionsStatusKey(userId, caseId), state);
       void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      if (state.status === "DONE") {
+      if (state.status === "DONE" || state.history.at(-1)?.reply) {
         void queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
         void queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) });
         void queryClient.invalidateQueries({ queryKey: caseKeys.lawyerReadiness(userId, caseId) });
@@ -189,7 +203,7 @@ function useQuestionMutation<V>(caseId: string, call: (input: V) => Promise<Ques
 }
 
 export function useAnswerQuestionMutation(caseId: string) {
-  return useQuestionMutation(caseId, (input: { questionId: string; text: string; via: AnswerVia }) => answerQuestion(caseId, input));
+  return useQuestionMutation(caseId, (input: IntakeReply) => answerQuestion(caseId, input));
 }
 
 export function useSkipQuestionMutation(caseId: string) {
