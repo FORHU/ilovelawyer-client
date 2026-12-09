@@ -6,7 +6,8 @@ import { caseKeys } from "@/lib/cases/queries";
 import { useSession } from "@/lib/auth/session";
 import { money, usePricingQuery } from "@/lib/pricing";
 import { usePayment } from "@/lib/payment-store";
-import { useApp } from "@/lib/store";
+import { isCurrentAccount } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import { tr } from "@/lib/i18n/translate";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -42,9 +43,11 @@ export function topUpButtonLabel(s: { processing: boolean; confirming: boolean; 
   return tr("Pay {amount}", { amount: s.total ? money(s.total) : "" });
 }
 
-/** Shows the credits once a top-up has gone through: the banner, and the cases read again. */
+/** Shows the credits once a top-up has gone through: a toast, and the cases read again. */
 export async function showTopUpDone(queryClient: QueryClient, userId: string | undefined, added: number) {
-  useApp.getState().setBanner(tr("{n} chat credits added to this case.", { n: added }));
+  if (isCurrentAccount(userId)) {
+    toast.success(tr("{n} chat credits added to this case.", { n: added }));
+  }
   await queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
 }
 

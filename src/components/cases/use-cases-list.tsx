@@ -9,7 +9,7 @@ import { parseNotes } from "@/lib/cases/notes";
 import { useArchivedCasesQuery, useCasesQuery, useUnarchiveCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
 import { usePricingQuery } from "@/lib/pricing";
-import { useApp } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import { areasLabel, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
@@ -130,7 +130,7 @@ export function useCasesList() {
           {
             label: t("Restore case"),
             icon: <RotateCcw size={14} />,
-            onSelect: () => restore.mutate(c.id, { onSuccess: () => useApp.getState().setBanner(t("Case restored.")) }),
+            onSelect: () => restore.mutate(c.id, { onSuccess: () => toast.success(t("Case restored.")) }),
           },
           { label: t("Delete case"), icon: <Trash2 size={14} />, onSelect: () => setRemoving({ c, mode: "delete" }), danger: true },
         ];

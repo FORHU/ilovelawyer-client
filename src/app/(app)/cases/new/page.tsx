@@ -37,7 +37,8 @@ import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
 import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
-import { useApp } from "@/lib/store";
+import { isCurrentAccount } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import { useWizard } from "@/lib/wizard-store";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
@@ -223,6 +224,7 @@ function NewCase() {
       setChatError(t("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
       return;
     }
+    if (!isCurrentAccount(userId)) return;
     const id = draftId.current;
     let created;
     try {
@@ -232,19 +234,21 @@ function NewCase() {
       setChatError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
       return;
     }
+    if (!isCurrentAccount(userId)) return;
     // It's a case now, not a draft. The next New case starts a new one.
     if (id) removeDraft(id);
     if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    if (userId) useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId);
     const notUploaded = await uploadAll(created.id, files);
+    if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);
     void sendMessage(created.id, text);
     setChatCreating(false);
     // Moved on while it was being made (another page, or New case again): it's finished all the
     // same and waits under Your cases, without pulling the client back to it.
     if (stillHere()) router.push(`/cases/${created.id}`);
-    else useApp.getState().setBanner(`Your case "${created.title}" is created. You'll find it under Your cases.`);
+    else toast.success(t("Your case \"{title}\" is created. You'll find it under Your cases.", { title: created.title }));
   };
 
   // The story screen (components/story): its text is kept as the draft's chat text, with no

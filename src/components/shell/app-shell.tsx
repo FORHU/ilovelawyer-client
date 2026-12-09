@@ -7,7 +7,6 @@ import { LawyerRequestModal } from "@/components/case/lawyer-request-modal";
 import { LandingWatcher } from "@/components/shell/landing-watcher";
 import { SupportDeepLink } from "@/components/support/support-deep-link";
 import { TourLayer } from "@/components/tour/tour-layer";
-import { SuccessBanner } from "@/components/ui/banner";
 import { Toaster } from "@/components/ui/toaster";
 import { UploadPanel } from "@/components/uploads/upload-panel";
 import { leaveToLogin } from "@/lib/auth/api";
@@ -59,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ready = useHydrated();
   const status = useSession((s) => s.status);
   const user = useSession((s) => s.user);
-  const { banner, setBanner, claimFor } = useApp();
+  const claimFor = useApp((s) => s.claimFor);
 
   // A reload starts with no access token in memory: resume from the refresh cookie, if any.
   useRestoreSessionQuery();
@@ -113,7 +112,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobile ? <MobileTop name={user?.name || ""} /> : <DesktopSide />}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
         {!mobile && <DesktopHeader />}
-        {banner &&<SuccessBanner message={banner} onDismiss={() => setBanner("")} />}
         {user?.role === "USER" && <PrivacyNoticeBanner key={user.id} userId={user.id} />}
         {site.code === "PH" && user?.role === "USER" && <PhAiModelNotice key={user.id} userId={user.id} />}
         {children}

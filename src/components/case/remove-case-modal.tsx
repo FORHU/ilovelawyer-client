@@ -11,7 +11,7 @@ import { useSession } from "@/lib/auth/session";
 import { useArchiveCaseMutation, useDeleteCaseMutation } from "@/lib/cases/queries";
 import { invalidateLawyerRequests, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { ARCHIVE_BLOCK_TEXT, archiveBlockFor, archiveBlockFromCode, type ArchiveBlock } from "@/lib/cases/removal";
-import { useApp } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import type { Case } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -41,7 +41,7 @@ function ArchiveFirstArchiveModal({ c, onClose }: { c: Case; onClose: () => void
     setError("");
     archive.mutate(c.id, {
       onSuccess: () => {
-        useApp.getState().setBanner(t("Case archived. You can restore it from your cases list."));
+        toast.success(t("Case archived. You can restore it from your cases list."));
         onClose();
         router.push("/cases");
       },
@@ -99,7 +99,7 @@ function PermanentDeleteModal({ c, onClose }: { c: Case; onClose: () => void }) 
     setError("");
     remove.mutate(c.id, {
       onSuccess: () => {
-        useApp.getState().setBanner(t("Case deleted."));
+        toast.success(t("Case deleted."));
         onClose();
       },
       onError: (err) => {
@@ -152,7 +152,7 @@ function DefaultRemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
       onSuccess: () => {
         // The API just withdrew any open lawyer request on this case as a side effect.
         invalidateLawyerRequests(queryClient, userId, c.id);
-        useApp.getState().setBanner(immediate ? t("Case deleted.") : deleting ? t("Your case is pending deletion. You can restore it from Your cases.") : t("Case archived. You can restore it from your cases list."));
+        toast.success(immediate ? t("Case deleted.") : deleting ? t("Your case is pending deletion. You can restore it from Your cases.") : t("Case archived. You can restore it from your cases list."));
         onClose();
         router.push("/cases");
       },

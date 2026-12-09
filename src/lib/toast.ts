@@ -8,6 +8,7 @@ export interface Toast {
   tone?: "success" | "info" | "error";
   title: string;
   description?: string;
+  durationMs?: number;
   /** Where to go next, e.g. the case the request was sent for. */
   link?: { href: string; label: string };
 }

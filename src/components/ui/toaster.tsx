@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -21,9 +21,9 @@ function ToastCard({ toast }: { toast: Toast }) {
   const t = useT();
   const tone = TONES[toast.tone ?? "success"];
   useEffect(() => {
-    const id = setTimeout(() => dismiss(toast.id), TOAST_MS);
+    const id = setTimeout(() => dismiss(toast.id), toast.durationMs ?? TOAST_MS);
     return () => clearTimeout(id);
-  }, [toast.id, dismiss]);
+  }, [toast.id, toast.durationMs, dismiss]);
 
   return (
     <div
@@ -32,9 +32,9 @@ function ToastCard({ toast }: { toast: Toast }) {
       style={{ animation: "fade-in .15s ease" }}
     >
       <tone.Icon size={18} className={cn("mt-0.5 shrink-0", tone.icon)} aria-hidden />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 [overflow-wrap:anywhere]">
         <p className="text-[14px] font-semibold text-ink">{toast.title}</p>
-        {toast.description && <p className="text-[13px] leading-[1.55] text-ink-2">{toast.description}</p>}
+        {toast.description && <p className="max-h-[40dvh] overflow-y-auto text-[13px] leading-[1.55] text-ink-2">{toast.description}</p>}
         {toast.link && (
           <Link href={toast.link.href} onClick={() => dismiss(toast.id)} className="mt-0.5 self-start text-[13px] font-medium">
             {toast.link.label}
@@ -52,10 +52,15 @@ function ToastCard({ toast }: { toast: Toast }) {
  * Above modals, and above the phone's bottom tab bar. */
 export function Toaster() {
   const toasts = useToasts((s) => s.toasts);
-  if (toasts.length === 0) return null;
+  // Mount the live region before inserting messages queued during sign-in.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[84px] z-[60] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-6 md:right-6 md:items-end">
-      {toasts.map((item) => (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[9010] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-6 md:right-6 md:items-end">
+      {ready && toasts.map((item) => (
         <ToastCard key={item.id} toast={item} />
       ))}
     </div>
