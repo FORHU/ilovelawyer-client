@@ -749,9 +749,12 @@ export function CompletionCard({ c, request }: { c: Case; request: LawyerRequest
   );
 }
 
-export function EngagedStage({ c, request }: { c: Case; request: LawyerRequest }) {
+export function EngagedStage({ c, request, onEnding }: { c: Case; request: LawyerRequest; onEnding?: (ending: boolean) => void }) {
   const t = useT();
   const end = useEndLawyerRequestMutation(c.id);
+  const closing = end.isPending || end.isSuccess;
+  const ending = useRef(false);
+  const [restoreFocus, setRestoreFocus] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const lawyer = request.lawyer;
@@ -772,20 +775,25 @@ export function EngagedStage({ c, request }: { c: Case; request: LawyerRequest }
           <span className="min-w-[240px] flex-1 text-[13px] text-error-ink max-md:min-w-full">{request.workflow === "KR_DIRECT"
             ? t("End this consultation? Live sharing ends. Your lawyer keeps the case copy created at approval. You can still read the messages.")
             : t("End this engagement? {name} loses access to your case. Your messages stay readable.", { name: first })}</span>
-          <Button variant="soft" size="sm" className="max-md:!h-11 max-md:flex-1" onClick={() => setAsking(false)} disabled={end.isPending} autoFocus>
+          <Button variant="soft" size="sm" className="focus-visible:outline-2 focus-visible:outline-offset-2 max-md:!h-11 max-md:flex-1" onClick={() => setAsking(false)} disabled={closing} autoFocus>
             {t("Keep working")}
           </Button>
           <Button
             variant="danger"
             size="sm"
-            className="!normal-case !text-[13px] !font-semibold tracking-normal max-md:!h-11 max-md:flex-1"
-            disabled={end.isPending}
+            className="!normal-case !text-[13px] !font-semibold tracking-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error max-md:!h-11 max-md:flex-1"
+            disabled={closing}
             onClick={() => {
+              if (ending.current) return;
+              ending.current = true;
+              onEnding?.(true);
               setError("");
               end.mutate(
                 { id: request.id },
                 {
                   onError: (err) => {
+                    ending.current = false;
+                    onEnding?.(false);
                     setAsking(false);
                     setError(err instanceof Error ? err.message : t("Couldn't end the engagement. Try again."));
                   },
@@ -793,11 +801,12 @@ export function EngagedStage({ c, request }: { c: Case; request: LawyerRequest }
               );
             }}
           >
-            {end.isPending ? t("Ending…") : t("End engagement")}
+            {closing ? t("Ending…") : t("End engagement")}
           </Button>
         </div>
       ) : (
-        <Button variant="quiet" size="sm" className="self-start !text-error hover:!text-error-ink max-md:!h-11" onClick={() => setAsking(true)}>
+        <Button variant="soft" size="sm" className="self-start !border-error !text-error-ink hover:!bg-error-bg focus-visible:outline-2 focus-visible:outline-offset-2 max-md:!h-11"
+          autoFocus={restoreFocus} onClick={() => { setRestoreFocus(true); setAsking(true); }}>
           {t("End engagement")}
         </Button>
       )}
