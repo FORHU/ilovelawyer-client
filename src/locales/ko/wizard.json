@@ -91,5 +91,11 @@
   "The more you tell us, the better we can help.": "자세히 알려 주실수록 더 잘 도와드릴 수 있어요.",
   "Tell us in your own words. We’ll ask a few questions, then you check the details before your case is created.": "편하게 말씀해 주세요. 몇 가지 질문을 드린 뒤, 사건을 만들기 전에 내용을 확인하실 수 있어요.",
   "Or choose a folder": "또는 폴더 선택",
-  "Your case is created.": "사건을 만들었습니다."
+  "Your case is created.": "사건을 만들었습니다.",
+  "Your case \"{title}\" is created. You'll find it under Your cases.": "“{title}” 사건을 만들었습니다. 내 사건에서 확인할 수 있습니다.",
+  "Your case is created with {n} chat credits.": "채팅 크레딧 {n}개가 포함된 사건을 만들었습니다.",
+  "Your case is created, but one file didn't upload.": "사건을 만들었지만 파일 1개를 업로드하지 못했습니다.",
+  "Your case is created, but {n} files didn't upload.": "사건을 만들었지만 파일 {n}개를 업로드하지 못했습니다.",
+  "{names}. You can try it again from Documents.": "{names}. 문서에서 다시 업로드할 수 있습니다.",
+  "{names}. You can try them again from Documents.": "{names}. 문서에서 다시 업로드할 수 있습니다."
 }

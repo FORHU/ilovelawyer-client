@@ -15,7 +15,8 @@ import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { tr } from "@/lib/i18n/translate";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
-import { useApp } from "@/lib/store";
+import { isCurrentAccount } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import { regionFields, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
 import { useWizard } from "@/lib/wizard-store";
 
@@ -80,12 +81,14 @@ export function useCreateCaseFromWizard() {
   const [error, setError] = useState("");
 
   const create = async (mode: "chat" | "form") => {
-    if (creating) return;
+    const userId = useSession.getState().user?.id;
+    if (creating || !userId) return;
     setCreating(true);
     setError("");
     // Asked before what they wrote or attached could reach the AI (#173). Declining still makes the
     // case; the AI just doesn't read it.
     if (!krAiNoticePending(site.code, notice.data)) await ensureAgreed();
+    if (!isCurrentAccount(userId)) return;
     const w = useWizard.getState();
     const { round, draftId } = w;
     let created;
@@ -95,25 +98,35 @@ export function useCreateCaseFromWizard() {
       setCreating(false);
       return setError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
     }
+    if (!isCurrentAccount(userId)) return;
     // It's a case now, not a draft.
     if (draftId) removeDraft(draftId);
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    const userId = useSession.getState().user?.id;
-    if (userId) useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId);
     const notUploaded = await uploadAll(created.id, w.files);
+    if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);
     // A New case pressed meanwhile has its own draft, which isn't this one to clear.
     if (useWizard.getState().round === round) {
       w.reset();
       useWizard.setState({ draftId: null });
     }
-    useApp.getState().setBanner(
-      notUploaded.length
-        ? `Your case is created, but ${notUploaded.map((f) => f.name).join(", ")} didn't upload. You can try ${notUploaded.length === 1 ? "it" : "them"} again from Documents.`
-        : mode === "form" || site.aiUnlimited
-          ? tr("Your case is created.")
-          : `Your case is created with ${created.credits} chat credits.`,
-    );
+    if (notUploaded.length) {
+      const names = notUploaded.map((file) => file.name).join(", ");
+      const title = notUploaded.length === 1
+        ? tr("Your case is created, but one file didn't upload.")
+        : tr("Your case is created, but {n} files didn't upload.", { n: notUploaded.length });
+      toast.error(title, {
+        description: notUploaded.length === 1
+          ? tr("{names}. You can try it again from Documents.", { names })
+          : tr("{names}. You can try them again from Documents.", { names }),
+        durationMs: 15_000,
+      });
+    } else {
+      toast.success(mode === "form" || site.aiUnlimited
+        ? tr("Your case is created.")
+        : tr("Your case is created with {n} chat credits.", { n: created.credits }));
+    }
     setCreating(false);
     if (stillHere()) router.push(`/cases/${created.id}`);
   };
