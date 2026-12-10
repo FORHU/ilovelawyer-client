@@ -20,10 +20,11 @@ export function excludedToNotify(excluded: readonly ExcludedDocument[] | undefin
 }
 
 /** Why one file won't reach the lawyer, as a translation key. Corrupted and unsupported read as on
- * the Documents tab; a processing failure can be retried there. */
+ * the Documents tab; a processing failure may be retried or the file uploaded again there (a missing
+ * file can't be retried, only replaced). */
 export function excludedReason(reason: ExcludedDocument["reason"]) {
   if (reason === "PENDING") return msg("Still being read. It may not be sent.");
-  if (reason === "PROCESSING_FAILED") return msg("We couldn't read this file just now. Try again from Documents.");
+  if (reason === "PROCESSING_FAILED") return msg("We couldn't process this file. Try again or upload it again from Documents.");
   return failureMessage({ failureReason: reason });
 }
 

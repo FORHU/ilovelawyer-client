@@ -42,7 +42,7 @@ describe("the reason for each file", () => {
   });
 
   it("offers a retry for a processing failure and warns about a file still being read", () => {
-    expect(excludedReason("PROCESSING_FAILED")).toBe("We couldn't read this file just now. Try again from Documents.");
+    expect(excludedReason("PROCESSING_FAILED")).toBe("We couldn't process this file. Try again or upload it again from Documents.");
     expect(excludedReason("PENDING")).toBe("Still being read. It may not be sent.");
   });
 
@@ -69,7 +69,7 @@ describe("the toast", () => {
     expect(shown.items).toEqual([
       { label: "lease.pdf", detail: "This file is corrupted and cannot be processed." },
       { label: "voice.amr", detail: "This file format is not supported." },
-      { label: "scan.jpg", detail: "We couldn't read this file just now. Try again from Documents." },
+      { label: "scan.jpg", detail: "We couldn't process this file. Try again or upload it again from Documents." },
       { label: "contract.docx", detail: "Still being read. It may not be sent." },
     ]);
   });
@@ -83,7 +83,7 @@ describe("the toast", () => {
   it("is in Korean on KR", () => {
     showExcludedDocumentsToast(ko, "c", [failed]);
     expect(toasts()[0].title).toBe("올리신 서류 중 일부를 읽을 수 없어 변호사에게 전달되지 않습니다.");
-    expect(toasts()[0].items?.[0].detail).toBe(KO["We couldn't read this file just now. Try again from Documents."]);
+    expect(toasts()[0].items?.[0].detail).toBe(KO["We couldn't process this file. Try again or upload it again from Documents."]);
     expect(toasts()[0].link?.label).toBe("서류로 이동");
   });
 
@@ -132,7 +132,7 @@ describe("one form's notice", () => {
     expect(toasts()).toHaveLength(1);
     notice(en, "c", [corrupted, { ...pending, reason: "PROCESSING_FAILED" }]);
     expect(toasts()).toHaveLength(1);
-    expect(toasts()[0].items?.[1].detail).toBe("We couldn't read this file just now. Try again from Documents.");
+    expect(toasts()[0].items?.[1].detail).toBe("We couldn't process this file. Try again or upload it again from Documents.");
   });
 
   it("is taken down when nothing is left to name, e.g. a file still being read is unchosen", () => {
