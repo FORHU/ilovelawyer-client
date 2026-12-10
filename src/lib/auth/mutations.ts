@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useRouter } from "next/navigation";
 import { resetLanding } from "@/lib/landing";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
-import { useApp } from "@/lib/store";
+import { tr } from "@/lib/i18n/translate";
+import { toast } from "@/lib/toast";
+import { isCurrentAccount, useApp } from "@/lib/store";
 import { useWizard } from "@/lib/wizard-store";
 import {
   cancelSignup,
@@ -57,31 +59,29 @@ export const authKeys = {
   resetToken: (token: string) => [...authKeys.all, "reset-token", token] as const,
 };
 
-/** A plain sign-in shows no banner: the app header already says "Welcome back". */
-const NO_BANNER = "";
-const DELETION_CANCELLED_BANNER = "Welcome back. Signing in cancelled your account deletion.";
-const NEW_ACCOUNT_BANNER = "Welcome to ilovelawyer. Create your first case to get started.";
-/** A returning client with no case, sent on to make one (where the site has no privacy step first). */
-const FIRST_CASE_BANNER = "Welcome back. Create your first case to get started.";
-
 /** Every successful sign-in path ends here: keep the session, make this browser's local data the
  * account's own, greet, and go to the cases, or, for an account made just now, on to its first
  * case (afterSignInPath). */
 function useCompleteSignIn() {
   const router = useRouter();
   const storyIntake = useSite().storyIntake === "open";
-  return async (data: AuthResponse, banner: string, { replace = false, isNewAccount = false } = {}) => {
+  return async (data: AuthResponse, greeting?: string, { replace = false, isNewAccount = false } = {}) => {
     useSession.getState().setSession(data.user, data.accessToken);
     // The app store hydrates lazily (useHydrated); load it first so claimFor compares against
     // what this browser actually holds.
     await useApp.persist.rehydrate();
+    if (useSession.getState().user?.id !== data.user.id) return;
     useApp.getState().claimFor(data.user.id);
     // An account made just now has none; anyone else is checked, so a client who signed up and left
     // before their first case (or verified their email later, at Sign In) makes it now.
     const hasCases = isNewAccount ? false : await hasAnyCase();
+    if (!isCurrentAccount(data.user.id)) return;
     const path = afterSignInPath({ isNewAccount, hasCases, storyIntake, searchText: readSearchText() });
-    // The onboarding says its own welcome; a banner would land on the first case's screen.
-    useApp.getState().setBanner(path === ONBOARDING_PRIVACY_PATH ? NO_BANNER : hasCases === false && !isNewAccount ? FIRST_CASE_BANNER : banner);
+    // The privacy step introduces the first case itself.
+    if (path !== ONBOARDING_PRIVACY_PATH) {
+      if (hasCases === false && !isNewAccount) toast.info(tr("Welcome back. Create your first case to get started."));
+      else if (greeting) toast.success(greeting);
+    }
     // Into the new-client flow, the sign-in page leaves the history: Back from the first case
     // mustn't land on a sign-up that's done.
     if (replace || path === ONBOARDING_PRIVACY_PATH) router.replace(path);
@@ -104,11 +104,15 @@ export function useRestoreSessionQuery() {
   });
 }
 
+function loginGreeting(data: AuthResponse) {
+  return data.deletionCancelled ? tr("Welcome back. Signing in cancelled your account deletion.") : undefined;
+}
+
 export function useLoginMutation() {
   const complete = useCompleteSignIn();
   return useMutation({
     mutationFn: login,
-    onSuccess: (data) => complete(data, data.deletionCancelled ? DELETION_CANCELLED_BANNER : NO_BANNER),
+    onSuccess: (data) => complete(data, loginGreeting(data)),
   });
 }
 
@@ -117,7 +121,7 @@ export function useGoogleLoginMutation() {
   return useMutation({
     mutationFn: ({ idToken, remember, confirmedAdult }: { idToken: string; remember: boolean; confirmedAdult?: boolean }) =>
       googleLogin(idToken, remember, confirmedAdult),
-    onSuccess: (data) => complete(data, data.deletionCancelled ? DELETION_CANCELLED_BANNER : NO_BANNER, { isNewAccount: data.isNewAccount === true }),
+    onSuccess: (data) => complete(data, loginGreeting(data), { isNewAccount: data.isNewAccount === true }),
   });
 }
 
@@ -128,7 +132,7 @@ export function useGoogleLinkMutation() {
   return useMutation({
     mutationFn: ({ idToken, password, remember }: { idToken: string; password: string; remember: boolean }) =>
       googleLink(idToken, password, remember),
-    onSuccess: (data) => complete(data, NO_BANNER),
+    onSuccess: (data) => complete(data),
   });
 }
 
@@ -148,7 +152,7 @@ export function useVerifyOtpMutation() {
   return useMutation({
     mutationFn: ({ email, code }: { email: string; code: string; source: "signup" | "signin" }) => verifyOtp(email, code),
     onSuccess: (data, { source }) =>
-      complete(data, source === "signup" ? NEW_ACCOUNT_BANNER : NO_BANNER, {
+      complete(data, source === "signup" ? tr("Welcome to ilovelawyer. Create your first case to get started.") : undefined, {
         isNewAccount: source === "signup",
       }),
   });
@@ -187,8 +191,8 @@ export function useResetPasswordMutation() {
       complete(
         data,
         data.deletionCancelled
-          ? "Your password is updated, and signing in cancelled your account deletion."
-          : "Your password is updated. You're signed in.",
+          ? tr("Your password is updated, and signing in cancelled your account deletion.")
+          : tr("Your password is updated. You're signed in."),
         // Not back to the reset page: its link is used up.
         { replace: true },
       ),

@@ -14,6 +14,7 @@ import type { CaseDocument, DocumentStatus } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
 import { useSensitiveInfoStatus } from "@/lib/consent/sensitive-info";
 import { msg } from "@/lib/i18n/msg";
+import { failureMessage } from "@/lib/cases/document-failure";
 import { tr, type T } from "@/lib/i18n/translate";
 
 /** Name, status and "In overview" columns on a wide screen; the status and use drop under the name on a phone. */
@@ -48,11 +49,7 @@ export function useDocumentStatus(d: CaseDocument) {
 }
 
 /** #193: why a file couldn't be read. Such a file isn't sent to the lawyer and can't be opened. */
-export function failureMessage(d: Pick<CaseDocument, "failureReason">) {
-  if (d.failureReason === "CORRUPTED") return msg("This file is corrupted and cannot be processed.");
-  if (d.failureReason === "UNSUPPORTED") return msg("This file format is not supported.");
-  return msg("We couldn't read this file. Try again, or upload a PDF or a clearer scan.");
-}
+export { failureMessage };
 
 /** The warning beside a file that couldn't be read; hovering it says why. `decorative` drops the
  * label where the reason is already written next to it, so a screen reader doesn't say it twice. */

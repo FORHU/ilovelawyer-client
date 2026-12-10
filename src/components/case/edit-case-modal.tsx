@@ -10,7 +10,7 @@ import { budgetFromDraft, draftFromBudget, ownAmountError, type BudgetDraft } fr
 import { composeNotes, parseNotes } from "@/lib/cases/notes";
 import { useUpdateCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
-import { useApp } from "@/lib/store";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/cn";
 import { useSite } from "@/components/site/site-provider";
 import { caseRegion, regionFields, type Case, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
@@ -70,7 +70,7 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
       },
       {
         onSuccess: () => {
-          useApp.getState().setBanner(t("Case details saved."));
+          toast.success(t("Case details saved."));
           onClose();
         },
         onError: (err) => setError(err instanceof Error ? err.message : t("Couldn't save your changes. Try again.")),

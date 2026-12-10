@@ -30,7 +30,21 @@ function Case() {
   const { data: latestRequest } = useLatestLawyerRequestQuery(id);
   const t = useT();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState(() => tabFromParam(searchParams.get("tab")));
+  const tabParam = searchParams.get("tab");
+  const [tab, setTab] = useState(() => tabFromParam(tabParam));
+  // A link to this case with another ?tab= (the unreadable-files notice's "Go to Documents") opens that tab.
+  const [seenTabParam, setSeenTabParam] = useState(tabParam);
+  if (seenTabParam !== tabParam) {
+    setSeenTabParam(tabParam);
+    if (tabParam) setTab(tabFromParam(tabParam));
+  }
+  // And the URL follows the tab the client picks here, so such a link still changes it afterwards.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if ((params.get("tab") ?? "chat") === tab) return;
+    params.set("tab", tab);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+  }, [tab]);
   /** A document link from Overview (#45): switches to Documents and scrolls to that file. */
   const [focusDocumentId, setFocusDocumentId] = useState<string | null>(null);
   const clearFocusDocument = useCallback(() => setFocusDocumentId(null), []);

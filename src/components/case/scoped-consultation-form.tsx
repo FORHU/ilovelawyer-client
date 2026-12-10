@@ -14,13 +14,22 @@ import { ambiguousConsent, matchesSelection, scopedWording, staleConsent } from 
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { toast } from "@/lib/toast";
+import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
 import { ConsultationPicker } from "./consultation-picker";
 
 type Intent = { kind: "create"; body: CreateRequestInput & { idempotencyKey: string } }
   | { kind: "renew"; body: RenewalInput & { id: string } };
 type Wording = NonNullable<ReturnType<typeof scopedWording>>;
 type Review = { input: ScopeInput; wording: Wording; token: string };
-type RenewalContext = { id: string; state: NonNullable<LawyerRequest["approvalConsentState"]>; refresh: () => Promise<unknown> };
+type RenewalContext = {
+  id: string;
+  state: NonNullable<LawyerRequest["approvalConsentState"]>;
+  refresh: () => Promise<unknown>;
+  // Refreshing the request can remount the form with a new consent generation.
+  message: string;
+  setMessage: (message: string) => void;
+  onSaved: () => void;
+};
 
 export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, renewal }: {
   caseId: string; lawyer: RequestedLawyer; onClose: () => void; onAttempt?: () => void; renewal?: RenewalContext;
@@ -35,7 +44,9 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
   const [shareConversation, setShareConversation] = useState(renewal?.state.shareConversation ?? false);
   const [names, setNames] = useState("");
   const [revision, setRevision] = useState(0);
-  const [message, setMessage] = useState("");
+  const [createMessage, setCreateMessage] = useState("");
+  const message = renewal?.message ?? createMessage;
+  const setMessage = renewal?.setMessage ?? setCreateMessage;
   const [retry, setRetry] = useState<Intent | null>(null);
   const sending = useRef(false);
   const pending = create.isPending || renew.isPending;
@@ -45,6 +56,7 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
     available?.summaryVersion && typeof available.requestSummary === "string" &&
     Array.isArray(available.caseAreas) && Array.isArray(available.documents) &&
     profile.data?.id === lawyer.id && !!profile.data.registrationNumber;
+  useExcludedDocumentsToast(t, caseId, available && excludedToNotify(available.excludedDocuments ?? [], fileIds), onClose);
   const missing = fileIds.some((id) => !available?.documents?.some((file) => file.id === id));
   const input: ScopeInput | undefined = wording && ready && !missing ? {
     lawyerId: lawyer.id, summaryVersion: available.summaryVersion, sharedDocumentIds: fileIds,
@@ -68,6 +80,7 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
     try {
       if (intent.kind === "renew") {
         await renew.mutateAsync(intent.body);
+        renewal?.onSaved();
         await renewal?.refresh();
       } else {
         await create.mutateAsync(intent.body);
@@ -114,7 +127,7 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
     title={renewal ? t("Review updated consultation materials") : t("Request {name}", { name: lawyer.name })}
     subtitle={t("Only {name} will receive this consultation request.", { name: lawyer.name })}>
     {message && <p role="alert">{message}</p>}
-    {retry ? <Button disabled={pending} onClick={() => void send(retry)}>{t("Try again")}</Button> :
+    {retry ? <Button className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink max-md:!h-11" disabled={pending} onClick={() => void send(retry)}>{renewal && pending ? t("Saving…") : t("Try again")}</Button> :
       <fieldset disabled={pending} className="grid min-w-0 gap-4">
         {available && Array.isArray(available.documents) && <>
           {!renewal && <section className="grid gap-2">
@@ -136,7 +149,7 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
         </label>}
         {input && wording && profile.data?.registrationNumber ? <ScopeReview key={JSON.stringify([caseId, input, wording, revision])}
           {...{caseId, input, wording, submit, refreshReview, names}} registration={profile.data.registrationNumber}
-          firm={profile.data.firmName} renewal={!!renewal} /> :
+          firm={profile.data.firmName} renewal={!!renewal} saving={renew.isPending} /> :
           !missing && (preview.isFetching || consent.isFetching || profile.isFetching
             ? <p role="status">{t("Loading case summary…")}</p>
             : <button type="button" onClick={refreshReview}>{t("Couldn’t load the sharing details. Try again.")}</button>)}
@@ -144,9 +157,9 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
   </Modal>;
 }
 
-function ScopeReview({ caseId, input, wording, names, registration, firm, renewal, submit, refreshReview }: {
+function ScopeReview({ caseId, input, wording, names, registration, firm, renewal, saving, submit, refreshReview }: {
   caseId: string; input: ScopeInput; wording: Wording; names: string; registration: string; firm?: string | null;
-  renewal: boolean; submit: (review: Review) => void; refreshReview: () => void;
+  renewal: boolean; saving: boolean; submit: (review: Review) => void; refreshReview: () => void;
 }) {
   // The parent keys this component by the complete scope and wording. Each selection starts unchecked.
   const t = useT();
@@ -189,14 +202,14 @@ function ScopeReview({ caseId, input, wording, names, registration, firm, renewa
       <p>{scope.shareConversation ? t("AI conversation included") : t("AI conversation excluded")}</p>
       <p className="whitespace-pre-line">{wording.text}</p>
     </section>
-    <PurposeChecks key={names} {...{wording, renewal}} onAccept={() => {
+    <PurposeChecks key={names} {...{wording, renewal, saving}} onAccept={() => {
       if (Date.now() >= Date.parse(scope.expiresAt)) refreshReview();
       else submit({ input, wording, token: scope.scopeToken });
     }} />
   </>;
 }
 
-function PurposeChecks({ wording, renewal, onAccept }: { wording: Wording; renewal: boolean; onAccept: () => void }) {
+function PurposeChecks({ wording, renewal, saving, onAccept }: { wording: Wording; renewal: boolean; saving: boolean; onAccept: () => void }) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const t = useT();
   const group = (title: string, permissions: Permission[]) => <fieldset className="grid gap-2">
@@ -209,8 +222,8 @@ function PurposeChecks({ wording, renewal, onAccept }: { wording: Wording; renew
   return <>
     {!renewal && group(t("Consent when sending the request"), wording.requests)}
     {group(t("Consent for sharing after approval"), wording.approvalPermissions)}
-    <Button size="xl" disabled={!required.every((p) => checked[p.purpose])} onClick={onAccept}>
-      {renewal ? t("Agree to share the updated materials") : t("Send request")}
+    <Button size="xl" className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink" disabled={saving || !required.every((p) => checked[p.purpose])} onClick={onAccept}>
+      {renewal ? saving ? t("Saving…") : t("Agree to share the updated materials") : t("Send request")}
     </Button>
   </>;
 }

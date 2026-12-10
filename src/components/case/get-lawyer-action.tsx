@@ -9,7 +9,7 @@ import { useMessagesQuery } from "@/lib/cases/queries";
 import { firstName } from "@/lib/format";
 import { useEligibilityQuery, useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useChosenLawyerCard } from "@/lib/lawyers/use-chosen-lawyer-card";
-import { useApp } from "@/lib/store";
+import { toast } from "@/lib/toast";
 
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
@@ -65,7 +65,7 @@ export function GetLawyerAction({ caseId }: { caseId: string }) {
         type="button"
         title={why}
         aria-label={t("Lawyer not available yet. {why}", { why })}
-        onClick={() => useApp.getState().setBanner(why)}
+        onClick={() => toast.info(why)}
         data-no-tap
         className="flex h-11 flex-1 shrink-0 items-center justify-center gap-2 rounded-full border border-dashed border-line px-4 text-[12.5px] text-muted md:h-9 md:flex-none"
       >
