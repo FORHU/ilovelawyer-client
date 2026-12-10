@@ -226,6 +226,107 @@ describe("uploadFilesInChunks", () => {
     expect(call("/confirm")).toBeUndefined();
   });
 
+  describe("a part that stored but whose ETag can't be read (ilovelawyer-api#845)", () => {
+    const NOT_FINISHED = "Upload couldn't be finished. Please try again or contact support.";
+    const multipart = (n: number) => ({ items: [{ key: "k1", multipart: { uploadId: "up-1", partSize: 100 * MB, parts: Array.from({ length: n }, (_, i) => ({ partNumber: i + 1, url: `p${i + 1}` })) } }] });
+    const etagUnlessPart = (hidden: string) => async (url: string) => (url === hidden ? null : `"etag-${url}"`);
+
+    it("isn't sent again, and goes to complete without an etag so the API reads it from ListParts", async () => {
+      putPartToS3.mockImplementation(etagUnlessPart("p2"));
+      apiFetch.mockImplementation(async (url: string) => (url.endsWith("/presign") ? multipart(3) : url.endsWith("/confirm") ? [{ id: "d1" }] : undefined));
+      const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 250 * MB)], caseId: "c1" });
+      expect(result.failed).toEqual([]);
+      expect(result.added).toHaveLength(1);
+      expect(putPartToS3.mock.calls.map(([url]) => url).sort()).toEqual(["p1", "p2", "p3"]);
+      expect(body(call("/multipart/complete")!).parts).toEqual([
+        { partNumber: 1, etag: '"etag-p1"' },
+        { partNumber: 2 },
+        { partNumber: 3, etag: '"etag-p3"' },
+      ]);
+    });
+
+    it("fails the file with plain copy when the API can't complete it, and releases the upload", async () => {
+      putPartToS3.mockResolvedValue(null);
+      apiFetch.mockImplementation(async (url: string) => {
+        if (url.endsWith("/presign")) return multipart(2);
+        if (url.endsWith("/multipart/complete")) throw new Error("parts[0].etag is required");
+        return undefined;
+      });
+      const settledFiles = vi.fn();
+      const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1", onFileSettled: settledFiles });
+      expect(result.failed[0]!.reason).toBe(NOT_FINISHED);
+      expect(settledFiles).toHaveBeenCalledWith(expect.anything(), "failed", NOT_FINISHED);
+      expect(putPartToS3).toHaveBeenCalledTimes(2);
+      expect(body(call("/cancel")!).items).toEqual([{ key: "k1", uploadId: "up-1" }]);
+      expect(call("/confirm")).toBeUndefined();
+    });
+
+    it("keeps the API's own message when every part had its ETag", async () => {
+      putPartToS3.mockImplementation(etagUnlessPart("none"));
+      apiFetch.mockImplementation(async (url: string) => {
+        if (url.endsWith("/presign")) return multipart(2);
+        if (url.endsWith("/multipart/complete")) throw new Error("You can't upload to this case.");
+        return undefined;
+      });
+      const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1" });
+      expect(result.failed[0]!.reason).toBe("You can't upload to this case.");
+    });
+
+    it("still retries a part whose PUT failed (5xx) up to 3 times, then completes", async () => {
+      let p1 = 0;
+      putPartToS3.mockImplementation(async (url: string) => {
+        if (url === "p1" && ++p1 < 3) throw new Error("Upload to storage failed (503)");
+        return `"etag-${url}"`;
+      });
+      apiFetch.mockImplementation(async (url: string) => (url.endsWith("/presign") ? multipart(2) : url.endsWith("/confirm") ? [{ id: "d1" }] : undefined));
+      const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1" });
+      expect(result.failed).toEqual([]);
+      expect(p1).toBe(3);
+      expect(body(call("/multipart/complete")!).parts).toEqual([{ partNumber: 1, etag: '"etag-p1"' }, { partNumber: 2, etag: '"etag-p2"' }]);
+    });
+  });
+
+  describe("sizes around the multipart threshold (the API decides; the client follows its presign)", () => {
+    it.each([
+      ["just under 100 MB", 100 * MB - 1],
+      ["exactly 100 MB", 100 * MB],
+    ])("%s goes up in one PUT", async (_, size) => {
+      apiFetch.mockImplementation(async (url: string) => (url.endsWith("/presign") ? { items: [{ key: "k1", uploadUrl: "u1" }] } : [{ id: "d1" }]));
+      const result = await uploadFilesInChunks({ files: [sizedFile("a.mp4", size)], caseId: "c1" });
+      expect(result.added).toHaveLength(1);
+      expect(putFileToS3).toHaveBeenCalledTimes(1);
+      expect(putPartToS3).not.toHaveBeenCalled();
+      expect(body(call("/presign")!).files[0].fileSize).toBe(size);
+    });
+
+    it.each([
+      ["just over 100 MB", 100 * MB + 1, 2],
+      ["about 1 GB", 1024 * MB, 11],
+    ])("%s goes up in parts that cover the file exactly", async (_, size, partCount) => {
+      putPartToS3.mockImplementation(async (url: string) => `"etag-${url}"`);
+      const parts = Array.from({ length: partCount }, (_, i) => ({ partNumber: i + 1, url: `p${i + 1}` }));
+      apiFetch.mockImplementation(async (url: string) =>
+        url.endsWith("/presign") ? { items: [{ key: "k1", multipart: { uploadId: "up-1", partSize: 100 * MB, parts } }] } : url.endsWith("/confirm") ? [{ id: "d1" }] : undefined);
+      const result = await uploadFilesInChunks({ files: [sizedFile("a.mp4", size)], caseId: "c1" });
+      expect(result.added).toHaveLength(1);
+      const sizes = putPartToS3.mock.calls.map(([, blob]) => (blob as Blob).size);
+      expect(sizes.reduce((a, b) => a + b, 0)).toBe(size);
+      expect(sizes.slice(0, -1).every((s) => s === 100 * MB)).toBe(true);
+      expect(body(call("/multipart/complete")!).parts).toHaveLength(partCount);
+    });
+
+    it("presigns 3.1 GB across 5 files in one request, with no client-side byte limit per request", async () => {
+      const sizes = [1024, 1024, 512, 512, 102.4].map((mb) => Math.round(mb * MB));
+      apiFetch.mockImplementation(async (url: string) =>
+        url.endsWith("/presign") ? { items: sizes.map((_, i) => ({ key: `k${i}`, uploadUrl: `u${i}` })) } : sizes.map((_, i) => ({ id: `d${i}` })));
+      const result = await uploadFilesInChunks({ files: sizes.map((s, i) => sizedFile(`f${i}.mp4`, s)), caseId: "c1" });
+      const presigns = apiFetch.mock.calls.filter(([url]) => (url as string).endsWith("/presign"));
+      expect(presigns).toHaveLength(1);
+      expect(body(presigns[0]!).files.reduce((a: number, f: { fileSize: number }) => a + f.fileSize, 0)).toBeGreaterThan(3.1 * 1000 * MB);
+      expect(result.added).toHaveLength(5);
+    });
+  });
+
   it("fails the chunk the API refuses, with its message", async () => {
     apiFetch.mockRejectedValue(new Error("You can't upload to this case."));
     const result = await uploadFilesInChunks({ files: [sizedFile("a.pdf", 1)], caseId: "c1" });
