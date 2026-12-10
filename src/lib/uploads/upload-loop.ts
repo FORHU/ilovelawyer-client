@@ -1,7 +1,7 @@
 import { ApiError, apiFetch } from "@/lib/api/fetch";
 import { contentTypeOf } from "@/lib/cases/api";
 import type { CaseDocument } from "@/lib/types";
-import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY, UPLOAD_NOT_FINISHED } from "./transfer";
+import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY, UPLOAD_NOT_FINISHED, waitBeforeRetry } from "./transfer";
 import { tr } from "@/lib/i18n/translate";
 import { useUploadsStore } from "./uploads-store";
 import { useSession } from "@/lib/auth/session";
@@ -69,22 +69,48 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
   const failedPart = settled.find((r) => r.status === "rejected");
   if (failedPart) throw (failedPart as PromiseRejectedResult).reason;
   const sentParts = settled.map((r) => (r as PromiseFulfilledResult<SentPart>).value);
-  try {
-    await apiFetch(`${base(caseId)}/multipart/complete`, {
-      method: "POST",
-      body: JSON.stringify({ key: item.key, uploadId: id, parts: sentParts }),
-    });
-  } catch (err) {
-    // The API refused to complete an upload it had to fill etags for (ListParts found a part
-    // missing or the wrong size): say so plainly rather than with the API's wording. Sign-in,
-    // permission, server and network errors keep their own message.
-    if (signal?.aborted || sentParts.every((p) => p.etag) || !refusedCompletion(err)) throw err;
-    throw new Error(tr(UPLOAD_NOT_FINISHED), { cause: err });
+  const completion = JSON.stringify({ key: item.key, uploadId: id, parts: sentParts });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await apiFetch(`${base(caseId)}/multipart/complete`, { method: "POST", body: completion });
+      return;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      // A transient failure (503 MULTIPART_RETRYABLE, a gateway error, or no response): the API
+      // keeps the upload open, so complete it again on the same grant. No part is sent again and
+      // nothing is released in between; complete is safe to replay (ilovelawyer-api#845).
+      if (retryableCompletion(err) && attempt < COMPLETE_ATTEMPTS) {
+        await waitBeforeRetry(completeRetryDelay(err, attempt), signal);
+        continue;
+      }
+      throw completionFailure(err);
+    }
   }
 }
 
-function refusedCompletion(err: unknown): boolean {
-  return err instanceof ApiError && [400, 409, 422].includes(err.status);
+/** Tries of multipart/complete per file, waiting 1 s, 2 s, then 4 s between them. */
+const COMPLETE_ATTEMPTS = 4;
+const COMPLETE_RETRY_BASE_MS = 1000;
+/** The longest a Retry-After from the API is honored. */
+const COMPLETE_RETRY_MAX_MS = 8000;
+
+function retryableCompletion(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504);
+}
+
+function completeRetryDelay(err: unknown, attempt: number): number {
+  const retryAfter = err instanceof ApiError ? err.retryAfterSeconds : undefined;
+  const ms = retryAfter !== undefined ? retryAfter * 1000 : COMPLETE_RETRY_BASE_MS * 2 ** (attempt - 1);
+  return Math.min(ms, COMPLETE_RETRY_MAX_MS);
+}
+
+/** What a file that couldn't be completed fails with, the same as ilovelawyer-app's: the plain copy
+ * for a refusal (409 MULTIPART_INCOMPLETE and the like) or a server that stayed unavailable. A
+ * sign-in or permission error (401, 403) and no connection keep their own message, which says
+ * what to do. */
+function completionFailure(err: unknown): unknown {
+  if (!(err instanceof ApiError) || err.status === 0 || err.status === 401 || err.status === 403) return err;
+  return new Error(tr(UPLOAD_NOT_FINISHED), { cause: err });
 }
 
 /** Closes the grants of files that won't be confirmed and drops their parts. Best-effort. */

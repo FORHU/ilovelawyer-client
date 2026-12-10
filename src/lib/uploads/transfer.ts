@@ -40,7 +40,8 @@ export function putFileToS3(url: string, file: Blob, contentType: string, onProg
   return xhrPut(url, file, contentType, onProgress, signal).then(() => undefined);
 }
 
-/** The plain reason shown for a multipart file whose parts stored but which couldn't be completed. */
+/** The plain reason shown for a multipart file whose parts stored but which couldn't be completed:
+ * the API refused it (409 MULTIPART_INCOMPLETE and the like) or it ran out of complete attempts. */
 export const UPLOAD_NOT_FINISHED = msg("Upload couldn't be finished. Please try again or contact support.");
 
 /**
@@ -87,6 +88,22 @@ function xhrPut(url: string, body: Blob, contentType: string | undefined, onProg
       reject(new Error("Upload cancelled"));
     };
     xhr.send(body);
+  });
+}
+
+/** Waits `ms` before another attempt; rejects at once when `signal` aborts. */
+export function waitBeforeRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error("Upload cancelled"));
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Upload cancelled"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
