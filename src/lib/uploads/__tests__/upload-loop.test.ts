@@ -249,7 +249,7 @@ describe("uploadFilesInChunks", () => {
       putPartToS3.mockResolvedValue(null);
       apiFetch.mockImplementation(async (url: string) => {
         if (url.endsWith("/presign")) return multipart(2);
-        if (url.endsWith("/multipart/complete")) throw new Error("parts[0].etag is required");
+        if (url.endsWith("/multipart/complete")) throw new ApiError("Part 2 is missing from storage", 409);
         return undefined;
       });
       const settledFiles = vi.fn();
@@ -261,15 +261,31 @@ describe("uploadFilesInChunks", () => {
       expect(call("/confirm")).toBeUndefined();
     });
 
+    it.each([
+      ["a sign-in error", new ApiError("Please sign in again.", 401)],
+      ["a permission error", new ApiError("You can't upload to this case.", 403)],
+      ["a server error", new ApiError("Internal server error", 502)],
+      ["a network error", new Error("Failed to fetch")],
+    ])("keeps %s's own message even when a part had no ETag", async (_, error) => {
+      putPartToS3.mockResolvedValue(null);
+      apiFetch.mockImplementation(async (url: string) => {
+        if (url.endsWith("/presign")) return multipart(2);
+        if (url.endsWith("/multipart/complete")) throw error;
+        return undefined;
+      });
+      const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1" });
+      expect(result.failed[0]!.reason).toBe(error.message);
+    });
+
     it("keeps the API's own message when every part had its ETag", async () => {
       putPartToS3.mockImplementation(etagUnlessPart("none"));
       apiFetch.mockImplementation(async (url: string) => {
         if (url.endsWith("/presign")) return multipart(2);
-        if (url.endsWith("/multipart/complete")) throw new Error("You can't upload to this case.");
+        if (url.endsWith("/multipart/complete")) throw new ApiError("Part 2 is missing from storage", 409);
         return undefined;
       });
       const result = await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1" });
-      expect(result.failed[0]!.reason).toBe("You can't upload to this case.");
+      expect(result.failed[0]!.reason).toBe("Part 2 is missing from storage");
     });
 
     it("still retries a part whose PUT failed (5xx) up to 3 times, then completes", async () => {

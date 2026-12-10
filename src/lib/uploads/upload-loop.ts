@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/fetch";
+import { ApiError, apiFetch } from "@/lib/api/fetch";
 import { contentTypeOf } from "@/lib/cases/api";
 import type { CaseDocument } from "@/lib/types";
 import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY, UPLOAD_NOT_FINISHED } from "./transfer";
@@ -75,11 +75,16 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
       body: JSON.stringify({ key: item.key, uploadId: id, parts: sentParts }),
     });
   } catch (err) {
-    // The API couldn't fill a missing etag (ListParts found a part missing or the wrong size) and
-    // aborted the upload: say so plainly rather than with the API's wording.
-    if (signal?.aborted || sentParts.every((p) => p.etag)) throw err;
+    // The API refused to complete an upload it had to fill etags for (ListParts found a part
+    // missing or the wrong size): say so plainly rather than with the API's wording. Sign-in,
+    // permission, server and network errors keep their own message.
+    if (signal?.aborted || sentParts.every((p) => p.etag) || !refusedCompletion(err)) throw err;
     throw new Error(tr(UPLOAD_NOT_FINISHED), { cause: err });
   }
+}
+
+function refusedCompletion(err: unknown): boolean {
+  return err instanceof ApiError && [400, 409, 422].includes(err.status);
 }
 
 /** Closes the grants of files that won't be confirmed and drops their parts. Best-effort. */
