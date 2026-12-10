@@ -14,6 +14,7 @@ import { useRestoreSessionQuery } from "@/lib/auth/mutations";
 import { useSession } from "@/lib/auth/session";
 import { useChatSocket } from "@/lib/cases/chat-socket";
 import { useLawyerRequestSocket } from "@/lib/lawyer-requests/socket";
+import { useDocumentGraphSocket } from "@/lib/documents/graph";
 import { useSupportSocket } from "@/lib/support/socket";
 import { useAppSocket } from "@/lib/socket";
 import { useApp } from "@/lib/store";
@@ -66,6 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // own lawyer requests, and AI chat replies (the chat never polls for them).
   useAppSocket();
   useLawyerRequestSocket();
+  useDocumentGraphSocket();
   useSupportSocket();
   useChatSocket();
 

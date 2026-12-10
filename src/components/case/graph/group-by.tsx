@@ -1,0 +1,183 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, ChevronDown, ListFilter } from "lucide-react";
+import { useT } from "@/components/site/language-provider";
+import type { T } from "@/lib/i18n/translate";
+import { currentLocale } from "@/lib/i18n/translate";
+import { formatDay } from "@/lib/format";
+import { GROUP_MODES, type FileKind, type GroupMode, type GroupName } from "@/lib/documents/graph-groups";
+import { groupLabel } from "./labels";
+
+// "Group by" over the case graph: the menu, the choice kept in this browser, and each group's name.
+
+const STORAGE_KEY = "ilovelawyer.graph-group-by.v1";
+const EVENT = "ilovelawyer:graph-group-by";
+let unsaved: GroupMode | null = null;
+
+function isMode(value: unknown): value is GroupMode {
+  return typeof value === "string" && (GROUP_MODES as string[]).includes(value);
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function read(): GroupMode {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (isMode(stored)) return stored;
+  } catch {
+    // Storage blocked: the choice lasts for this page only.
+  }
+  return unsaved ?? "links";
+}
+
+/** The case graph's grouping, kept in this browser like the display settings. */
+export function useGroupMode(): [GroupMode, (mode: GroupMode) => void] {
+  const mode = useSyncExternalStore(subscribe, read, () => "links" as GroupMode);
+  const set = useCallback((next: GroupMode) => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      unsaved = next;
+    }
+    window.dispatchEvent(new Event(EVENT));
+  }, []);
+  return [mode, set];
+}
+
+export function groupModeLabel(t: T, mode: GroupMode): string {
+  switch (mode) {
+    case "links":
+      return t("Connections");
+    case "topic":
+      return t("Topic");
+    case "type":
+      return t("File type");
+    case "date":
+      return t("Upload date");
+    case "person":
+      return t("Person");
+  }
+}
+
+function fileKindLabel(t: T, file: FileKind): string {
+  switch (file) {
+    case "pdf":
+      return t("PDF");
+    case "word":
+      return t("Word document");
+    case "sheet":
+      return t("Spreadsheet");
+    case "image":
+      return t("Image");
+    case "email":
+      return t("Email");
+    case "audio":
+      return t("Audio");
+    case "video":
+      return t("Video");
+    case "text":
+      return t("Text");
+    case "other":
+      return t("File");
+  }
+}
+
+export function groupNameLabel(t: T, name: GroupName): string {
+  switch (name.kind) {
+    case "topic":
+      return groupLabel(t, name.label, name.index);
+    case "noTopic":
+      return t("Not in a group");
+    case "file":
+      return fileKindLabel(t, name.file);
+    case "date": {
+      const at = `${name.start}T00:00:00.000Z`;
+      if (name.unit === "day") return formatDay(at);
+      if (name.unit === "year") return name.start.slice(0, 4);
+      return new Date(at).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
+    }
+    case "person":
+      return name.name;
+    case "otherPeople":
+      return t("Other people");
+    case "noPerson":
+      return t("No person named");
+  }
+}
+
+/** A button showing the grouping, opening the list of groupings. */
+export function GroupByMenu({ mode, onChange }: { mode: GroupMode; onChange: (mode: GroupMode) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative w-fit">
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${t("Group by")}: ${groupModeLabel(t, mode)}`}
+        title={t("Group by")}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-11 items-center justify-between gap-2.5 rounded-full border border-line-input bg-surface pl-3.5 pr-3 text-sm font-semibold hover:border-gold sm:min-w-40"
+      >
+        <span className="flex items-center gap-2">
+          <ListFilter aria-hidden className="size-4" />
+          <span className="hidden sm:inline">{groupModeLabel(t, mode)}</span>
+        </span>
+        <ChevronDown aria-hidden className={`size-4 text-ink-2 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div role="menu" aria-label={t("Group by")} className="absolute left-0 top-full z-20 mt-2 min-w-56 rounded-2xl border border-line bg-surface p-1.5 text-sm shadow-lg">
+          {GROUP_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="menuitemradio"
+              aria-checked={m === mode}
+              onClick={() => {
+                onChange(m);
+                setOpen(false);
+                button.current?.focus();
+              }}
+              className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left hover:bg-subtle ${m === mode ? "bg-subtle font-semibold" : ""}`}
+            >
+              {groupModeLabel(t, m)}
+              {m === mode && <Check aria-hidden className="size-4 text-gold" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

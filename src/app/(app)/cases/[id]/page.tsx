@@ -7,6 +7,7 @@ import { CaseHeader } from "@/components/case/case-header";
 import { Consultation } from "@/components/case/consultation";
 import { LawyerTab } from "@/components/case/lawyer-tab";
 import { Documents } from "@/components/case/overview-docs";
+import { CaseGraph } from "@/components/case/graph/case-graph";
 import { Overview } from "@/components/case/overview/overview";
 import { QuestionsBanner } from "@/components/questions/questions-banner";
 import { EvidenceBanner } from "@/components/evidence/evidence-banner";
@@ -14,11 +15,12 @@ import { Tabs, type TabDef } from "@/components/case/tabs";
 import { ApiError } from "@/lib/api/fetch";
 import { firstName } from "@/lib/format";
 import { useCaseQuery } from "@/lib/cases/queries";
+import { isGraphDisabled, useCaseGraphQuery } from "@/lib/documents/graph";
 import { clientRequestStage, useLatestLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { lawyerTabStatus } from "@/lib/lawyer-requests/tab-status";
 import { useT } from "@/components/site/language-provider";
 
-const TAB_IDS = ["chat", "overview", "docs", "lawyer"];
+const TAB_IDS = ["chat", "overview", "docs", "graph", "lawyer"];
 
 /** The tab a link asks for (`?tab=lawyer`, from the Support Chat's Withdraw / End / Review), or the Interview. */
 const tabFromParam = (value: string | null) => (value && TAB_IDS.includes(value) ? value : "chat");
@@ -28,6 +30,8 @@ function Case() {
   const { id } = useParams<{ id: string }>();
   const { data: c, error, isPending } = useCaseQuery(id);
   const { data: latestRequest } = useLatestLawyerRequestQuery(id);
+  // The Graph tab shows unless the document graph is switched off for this deployment.
+  const graphOff = isGraphDisabled(useCaseGraphQuery(id).error);
   const t = useT();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
@@ -76,11 +80,12 @@ function Case() {
     );
   }
 
-  const active = tab === "lawyer" && !hasLawyerTab ? "chat" : tab;
+  const active = (tab === "lawyer" && !hasLawyerTab) || (tab === "graph" && graphOff) ? "chat" : tab;
   const tabs: TabDef[] = [
     { id: "chat", label: t("Interview") },
     { id: "overview", label: t("Overview") },
     { id: "docs", label: t("Documents"), count: c.documents.length },
+    ...(graphOff ? [] : [{ id: "graph", label: t("Graph") }]),
     ...(request ? [{ id: "lawyer", label: t("Lawyer"), status: lawyerTabStatus(request.status, firstName(request.lawyer?.name), request.workflow) }] : []),
   ];
 
@@ -105,6 +110,13 @@ function Case() {
         />
       )}
       {active === "docs" && <Documents c={c} focusDocumentId={focusDocumentId} onFocused={clearFocusDocument} onOpenOverview={() => setTab("overview")} />}
+      {active === "graph" && (
+        <CaseGraph
+          caseId={c.id}
+          documents={c.documents}
+          onUpload={() => setTab("docs")}
+        />
+      )}
       {active === "lawyer" && request && <LawyerTab c={c} request={request} />}
     </div>
   );

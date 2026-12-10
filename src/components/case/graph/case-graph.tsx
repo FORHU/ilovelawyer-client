@@ -1,0 +1,412 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useT } from "@/components/site/language-provider";
+import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph } from "@/lib/documents/graph";
+import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
+import { arrangeGroups, groupDocuments, type GroupMode } from "@/lib/documents/graph-groups";
+import { GRAPH_PROGRESS_POLL_MS, graphProgress, isGraphBuilding } from "@/lib/documents/graph-progress";
+import { GraphToolbar, INITIAL_TOOLBAR, useGraphSettings, type GraphZoom, type ToolbarState } from "./graph-toolbar";
+import { GraphBuilding, GraphBuildingBadge, GraphEmpty } from "./graph-status";
+import { useOpenDocument } from "../document-row";
+
+type DocumentOpener = Pick<ReturnType<typeof useOpenDocument>, "open" | "openingId" | "errorFor">;
+import { groupColor, useGraphTheme } from "./palette";
+import { NodeCard } from "./node-card";
+import { DocumentGlance, GLANCE_SIZE, type CardLook } from "./graph-glance";
+import { documentTypeLabel } from "./labels";
+import { formatDay } from "@/lib/format";
+import { GroupByMenu, groupNameLabel, useGroupMode } from "./group-by";
+import { GraphIntro } from "./graph-intro";
+
+// sigma needs WebGL and a window: never rendered on the server.
+export const GraphCanvas = dynamic(() => import("./graph-canvas"), {
+  ssr: false,
+  loading: () => <div className="size-full animate-pulse bg-subtle" />,
+});
+
+export function DepthControl({ depth, onChange }: { depth: number; onChange: (depth: number) => void }) {
+  const t = useT();
+  return (
+    <label className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface pl-3 pr-1 text-sm">
+      <span className="text-xs text-ink-2">{t("Steps away")}</span>
+      <select
+        className="h-7 rounded-full border border-line-input bg-surface px-2"
+        value={depth}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {[1, 2, 3].map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Cases whose graph has played its intro on this page: once is enough. */
+const introPlayed = new Set<string>();
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+const seenKey = (caseId: string) => `ilovelawyer.graph-seen.v1:${caseId}`;
+
+/** Documents uploaded since this browser last opened the case's graph (none on a first visit).
+ * Opening it now counts as seeing them, from the next visit on. */
+function useFreshDocuments(caseId: string, graph: DocumentGraph, track: boolean): ReadonlySet<string> {
+  const [since] = useState<string | null>(() => {
+    if (!track || typeof window === "undefined") return null;
+    try {
+      return window.localStorage.getItem(seenKey(caseId));
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!track) return;
+    try {
+      window.localStorage.setItem(seenKey(caseId), new Date().toISOString());
+    } catch {
+      // Storage blocked: nothing is marked new.
+    }
+  }, [caseId, track]);
+  return useMemo(() => (since ? new Set(graph.nodes.filter((n) => n.attributes.uploadedAt > since).map((n) => n.key)) : new Set<string>()), [graph, since]);
+}
+
+/** The canvas with its details card laid over it. */
+function GraphView({
+  caseId,
+  graph,
+  centerId,
+  opener,
+  onShowLocal,
+  overlay,
+  lead,
+  groupMode,
+  main = false,
+}: {
+  caseId: string;
+  graph: DocumentGraph;
+  centerId?: string;
+  /** "Group by" and its setter; without it the graph is always laid out by its links. */
+  groupMode?: [GroupMode, (mode: GroupMode) => void];
+  /** The case's whole graph (not a local one): plays the intro once and marks what's new. */
+  main?: boolean;
+  /** Laid over the canvas's top left, above the search. */
+  lead?: ReactNode;
+  opener: DocumentOpener;
+  onShowLocal: (documentId: string) => void;
+  /** Laid over the canvas, e.g. the "still building" badge. */
+  overlay?: ReactNode;
+}) {
+  const t = useT();
+  const theme = useGraphTheme();
+  // A local graph opens with its centre picked, so its links show at once.
+  const [selected, setSelected] = useState<string | null>(centerId ?? null);
+  const [toolbar, setToolbar] = useState<ToolbarState>(INITIAL_TOOLBAR);
+  const [settings, setSettings] = useGraphSettings();
+  const [rearrange, setRearrange] = useState(0);
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  // Picking a dot opens its side panel; closing the panel keeps the selection.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const close = useCallback(() => setPanelOpen(false), []);
+  // Picking a dot (on the canvas, in the search or from a card) brings it into view and opens its panel.
+  const pick = useCallback((key: string | null) => {
+    setSelected(key);
+    setPanelOpen(!!key);
+    if (key) setFocus({ id: key });
+  }, []);
+
+  const canvas = useMemo(
+    () =>
+      toCanvasGraph(graph, {
+        kinds: new Set(LINK_KINDS.filter((k) => !toolbar.hiddenKinds.has(k))),
+        hideOrphans: toolbar.hideOrphans,
+        entityTypes: toolbar.entityTypes,
+      }),
+    [graph, toolbar.hiddenKinds, toolbar.hideOrphans, toolbar.entityTypes],
+  );
+  const mode = groupMode?.[0] ?? "links";
+  const fresh = useFreshDocuments(caseId, graph, main);
+  const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
+  const endIntro = useCallback(() => {
+    introPlayed.add(caseId);
+    setIntro(false);
+  }, [caseId]);
+
+  // Grouped: the documents on the canvas sorted into groups, a block of cells each, and coloured by group.
+  const grouping = useMemo(() => {
+    if (mode === "links") return null;
+    const shown = new Set(canvas.nodes.filter((n) => n.kind === "document").map((n) => n.key));
+    const groups = groupDocuments(graph, mode)
+      .map((g) => ({ ...g, documentIds: g.documentIds.filter((id) => shown.has(id)) }))
+      .filter((g) => g.documentIds.length > 0);
+    const colorOf = new Map(groups.flatMap((g) => g.documentIds.map((id) => [id, g.color] as const)));
+    return {
+      groups,
+      colorOf,
+      arrangement: arrangeGroups(groups),
+      canvas: { ...canvas, nodes: canvas.nodes.map((n) => (n.kind === "document" ? { ...n, group: colorOf.get(n.key) ?? -1 } : n)) },
+    };
+  }, [canvas, graph, mode]);
+  const drawn = grouping?.canvas ?? canvas;
+  const groupLabels = useMemo(
+    () => grouping?.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), count: g.documentIds.length, color: g.color })) ?? [],
+    [grouping, t],
+  );
+  const attributesOf = useMemo(() => new Map(graph.nodes.map((n) => [n.key, n.attributes])), [graph]);
+  const colorOf = useMemo(() => new Map(drawn.nodes.map((n) => [n.key, n.group])), [drawn]);
+  const renderCard = useCallback(
+    (key: string, look: CardLook) => {
+      const attributes = attributesOf.get(key);
+      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={groupColor(colorOf.get(key) ?? -1)} look={look} /> : null;
+    },
+    [attributesOf, caseId, colorOf],
+  );
+  const renderFocus = useCallback(
+    (key: string) => {
+      const attributes = attributesOf.get(key);
+      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={groupColor(colorOf.get(key) ?? -1)} /> : null;
+    },
+    [attributesOf, caseId, colorOf],
+  );
+
+  const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
+
+  // A dot that left the graph (a removed document, a filtered-out name) closes its card.
+  const current = selected && canvas.nodes.some((n) => n.key === selected) ? selected : null;
+  const { documentCount, linkCount } = graph.attributes;
+  const showPanel = !!current && panelOpen;
+
+  // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
+  useEffect(() => {
+    if (!current || panelOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) pick(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [current, panelOpen, pick]);
+
+  // The selection pill under the bar while the panel is closed: what's picked.
+  const selection = (() => {
+    if (!current || panelOpen) return null;
+    const node = canvas.nodes.find((n) => n.key === current);
+    if (!node) return null;
+    const attributes = attributesOf.get(current);
+    const detail =
+      node.kind === "document" && attributes
+        ? [documentTypeLabel(t, attributes.mimeType, attributes.name), attributes.uploadedAt ? formatDay(attributes.uploadedAt) : null].filter(Boolean).join(" · ")
+        : t("{count} documents", { count: String(canvas.edges.filter((e) => e.source === current || e.target === current).length) });
+    return (
+      <div className="motion-rise flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-sm shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]">
+        <span className="min-w-0 truncate">
+          <span className="font-semibold">{node.label}</span>
+          {detail && <span className="text-ink-2"> · {detail}</span>}
+        </span>
+      </div>
+    );
+  })();
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-subtle">
+        <GraphCanvas
+          graph={drawn}
+          theme={theme}
+          selectedId={current}
+          centerId={centerId}
+          matches={matches}
+          focus={focus}
+          settings={settings}
+          rearrange={rearrange}
+          zoomRef={zoomActions}
+          onZoomChange={setZoomPercent}
+          arrangement={grouping?.arrangement ?? null}
+          groupLabels={groupLabels}
+          renderCard={renderCard}
+          renderFocus={renderFocus}
+          focusSize={GLANCE_SIZE}
+          freshIds={fresh}
+          intro={intro}
+          onSelect={pick}
+          label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
+          className="size-full"
+        />
+        <GraphToolbar
+          graph={graph}
+          state={toolbar}
+          onChange={setToolbar}
+          found={matches ? matches.size : null}
+          onFindFirst={() => {
+            const first = matches && canvas.nodes.find((n) => matches.has(n.key));
+            if (first) pick(first.key);
+          }}
+          settings={settings}
+          onSettingsChange={setSettings}
+          onRearrange={() => setRearrange((n) => n + 1)}
+          onPickGroup={pick}
+          lead={lead}
+          groupBy={groupMode ? <GroupByMenu mode={mode} onChange={groupMode[1]} /> : null}
+          zoom={{
+            percent: zoomPercent,
+            zoomIn: () => zoomActions.current?.zoomIn(),
+            zoomOut: () => zoomActions.current?.zoomOut(),
+            fit: () => zoomActions.current?.fit(),
+          }}
+          shifted={showPanel}
+          selection={selection}
+        />
+        <p aria-hidden className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-surface px-2 py-0.5 text-xs text-ink-2">
+          {t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
+        </p>
+        {overlay}
+        {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
+        {showPanel && current && (
+          <NodeCard
+            caseId={caseId}
+            graph={graph}
+            documentId={current}
+            onClose={close}
+            onOpenDocument={opener.open}
+            openingId={opener.openingId}
+            openError={opener.errorFor(current)}
+            onShowLocal={(id) => {
+              pick(null);
+              onShowLocal(id);
+            }}
+            onSelect={pick}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LocalGraph({
+  caseId,
+  documentId,
+  onBack,
+  opener,
+  onShowLocal,
+}: {
+  caseId: string;
+  documentId: string;
+  onBack: () => void;
+  opener: DocumentOpener;
+  onShowLocal: (documentId: string) => void;
+}) {
+  const t = useT();
+  const [depth, setDepth] = useState(1);
+  const groupMode = useState<GroupMode>("links");
+  const { data, error, isPending } = useLocalGraphQuery(caseId, documentId, depth);
+  const name = data?.nodes.find((n) => n.key === documentId)?.attributes.name;
+  // The way back and how far out the graph goes: the first controls in the graph's bar.
+  const lead = (
+    <>
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={t("Back to all documents")}
+        title={name ? t("Documents linked to {name}", { name }) : t("Back to all documents")}
+        className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 hover:bg-subtle hover:text-ink focus-visible:outline-2"
+      >
+        <ArrowLeft aria-hidden className="size-4" />
+        <span className="hidden lg:inline">{t("Back to all documents")}</span>
+      </button>
+      <label className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm hover:bg-subtle">
+        <span className="hidden text-xs text-ink-2 sm:inline">{t("Steps away")}</span>
+        <select
+          aria-label={t("Steps away")}
+          className="h-8 rounded-full border border-line-input bg-surface px-2"
+          value={depth}
+          onChange={(event) => setDepth(Number(event.target.value))}
+        >
+          {[1, 2, 3].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+
+  if (isPending || error || !data) {
+    return (
+      <div className="relative flex min-h-105 flex-1 flex-col border-t border-line bg-subtle">
+        <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">{lead}</div>
+        {isPending ? (
+          <div className="flex-1 motion-safe:animate-pulse" />
+        ) : (
+          <p role="alert" className="m-auto">
+            {t("Could not load the graph. Try again later.")}
+          </p>
+        )}
+      </div>
+    );
+  }
+  // Keyed by its centre: "Show local graph" from inside it starts afresh around the new document.
+  return <GraphView key={documentId} caseId={caseId} graph={data} centerId={documentId} opener={opener} onShowLocal={onShowLocal} lead={lead} groupMode={groupMode} />;
+}
+
+/** The Graph tab: every document in the case as a dot, linked to the documents it belongs with.
+ * `documents` are the case's own (the API's read status): with them the tab can say which step the
+ * graph is on while it is built. */
+export function CaseGraph({
+  caseId,
+  documents,
+  onUpload,
+}: {
+  caseId: string;
+  documents: readonly { id: string; name: string; status: string; uploadedAt: string }[];
+  /** Goes to the upload (the Documents tab), from the empty state. */
+  onUpload?: () => void;
+}) {
+  const t = useT();
+  const { data, error, isPending } = useCaseGraphQuery(caseId, true, (graph) =>
+    isGraphBuilding(graphProgress(documents, graph).stage) ? GRAPH_PROGRESS_POLL_MS : false,
+  );
+  const [localId, setLocalId] = useState<string | null>(null);
+  const groupMode = useGroupMode();
+  // "Open document" shows the file over the graph, in the same viewer as the Documents tab.
+  const opener = useOpenDocument(caseId, documents);
+  const progress = graphProgress(documents, data);
+  const building = isGraphBuilding(progress.stage);
+
+  if (localId) {
+    return (
+      <>
+        <LocalGraph caseId={caseId} documentId={localId} onBack={() => setLocalId(null)} opener={opener} onShowLocal={setLocalId} />
+        {opener.modal}
+      </>
+    );
+  }
+  if (progress.stage === "empty" && !data?.nodes.length) return <GraphEmpty onUpload={onUpload} />;
+  if (isPending) return <GraphBuilding progress={progress} />;
+  if (error || !data) return <p role="alert">{t("Could not load the graph. Try again later.")}</p>;
+  // Nothing to draw yet: the whole tab is the loading screen.
+  if (!data.nodes.length) return building ? <GraphBuilding progress={progress} /> : <GraphEmpty onUpload={onUpload} />;
+
+  return (
+    <>
+      <GraphView
+        caseId={caseId}
+        graph={data}
+        opener={opener}
+        onShowLocal={setLocalId}
+        groupMode={groupMode}
+        main
+        overlay={building ? <GraphBuildingBadge progress={progress} /> : null}
+      />
+      {opener.modal}
+    </>
+  );
+}

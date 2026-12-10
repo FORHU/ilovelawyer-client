@@ -1,0 +1,401 @@
+"use client";
+
+import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronRight, Maximize, Minus, Plus, RotateCcw, Search, Settings2, X } from "lucide-react";
+import { useT } from "@/components/site/language-provider";
+import type { DocumentGraph, EntityType, LinkKind } from "@/lib/documents/graph";
+import { entityTypesIn, kindsIn } from "@/lib/documents/graph-view";
+import {
+  DEFAULT_GRAPH_SETTINGS,
+  GRAPH_SETTING_RANGES,
+  GRAPH_SETTINGS_STORAGE_KEY,
+  parseGraphSettings,
+  type GraphDisplaySettings,
+} from "@/lib/documents/graph-settings";
+import { entityTypeLabel, groupLabel, linkKindLabel } from "./labels";
+import { groupColor } from "./palette";
+
+// Every control of the graph in one floating bar, top centre: a local graph's way back and depth, Group by, the search, zoom (out, the
+// level, in, fit) and the settings gear, which opens a panel of folding sections under the bar
+// (Filters, Groups, Display, Forces).
+
+/** What the viewer has chosen. Kinds are kept as the hidden ones, so a kind that appears later shows. */
+export interface ToolbarState {
+  hiddenKinds: ReadonlySet<LinkKind>;
+  hideOrphans: boolean;
+  entityTypes: ReadonlySet<EntityType>;
+  query: string;
+}
+
+export const INITIAL_TOOLBAR: ToolbarState = { hiddenKinds: new Set(), hideOrphans: false, entityTypes: new Set(), query: "" };
+
+function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
+  const next = new Set(set);
+  if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
+}
+
+// The settings live in localStorage; this store lets every graph on the page follow a change at once.
+const SETTINGS_EVENT = "ilovelawyer:graph-settings";
+let unsaved: string | null = null;
+
+function subscribeSettings(onChange: () => void) {
+  window.addEventListener(SETTINGS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SETTINGS_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function readSettings(): string | null {
+  try {
+    return window.localStorage.getItem(GRAPH_SETTINGS_STORAGE_KEY) ?? unsaved;
+  } catch {
+    return unsaved;
+  }
+}
+
+/** The display and force settings, kept in this browser like Obsidian's. */
+export function useGraphSettings(): [GraphDisplaySettings, (settings: GraphDisplaySettings) => void] {
+  // The server has no storage: it, and the first render, use the defaults.
+  const raw = useSyncExternalStore(subscribeSettings, readSettings, () => null);
+  const settings = useMemo(() => parseGraphSettings(raw), [raw]);
+  const update = useCallback((next: GraphDisplaySettings) => {
+    const value = JSON.stringify(next);
+    try {
+      window.localStorage.setItem(GRAPH_SETTINGS_STORAGE_KEY, value);
+    } catch {
+      // Storage blocked: kept for this page only.
+      unsaved = value;
+    }
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
+  }, []);
+  return [settings, update];
+}
+
+/** An Obsidian-style on/off switch. */
+function Toggle({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md text-left focus-visible:outline-2"
+    >
+      <span>{children}</span>
+      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-gold" : "bg-line-input"}`}>
+        <span className={`absolute top-0.5 size-4 rounded-full bg-surface shadow transition-[left] ${checked ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  );
+}
+
+function Slider({ name, value, setting, onChange }: { name: string; value: number; setting: keyof GraphDisplaySettings; onChange: (value: number) => void }) {
+  const range = GRAPH_SETTING_RANGES[setting];
+  return (
+    <label className="block py-1.5">
+      <span className="block text-ink-2">{name}</span>
+      <input
+        type="range"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="mt-1 h-6 w-full cursor-pointer accent-[var(--color-gold)]"
+      />
+    </label>
+  );
+}
+
+function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section className="border-t border-line first:border-t-0">
+      <h3>
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 w-full items-center gap-1.5 px-3 font-semibold hover:text-ink">
+          <ChevronRight aria-hidden className={`size-4 text-ink-2 transition-transform ${open ? "rotate-90" : ""}`} />
+          {title}
+        </button>
+      </h3>
+      {open && <div className="px-3 pb-3">{children}</div>}
+    </section>
+  );
+}
+
+type SectionName = "filters" | "groups" | "display" | "forces";
+
+/** What the zoom buttons do, and the zoom level they show. */
+export interface GraphZoom {
+  percent: number;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+}
+
+function Divider({ className = "" }: { className?: string }) {
+  return <span aria-hidden className={`mx-1 h-6 w-px shrink-0 bg-line ${className}`} />;
+}
+
+const ROUND = "grid size-11 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-subtle hover:text-ink focus-visible:outline-2";
+
+/** The bar of controls over the canvas, and the settings panel its gear opens. */
+export function GraphToolbar({
+  graph,
+  state,
+  onChange,
+  found,
+  onFindFirst,
+  settings,
+  onSettingsChange,
+  onRearrange,
+  onPickGroup,
+  lead,
+  groupBy,
+  zoom,
+  shifted = false,
+  selection,
+}: {
+  graph: DocumentGraph;
+  state: ToolbarState;
+  onChange: (state: ToolbarState) => void;
+  /** How many dots match the search; null when nothing is searched. */
+  found: number | null;
+  onFindFirst: () => void;
+  settings: GraphDisplaySettings;
+  onSettingsChange: (settings: GraphDisplaySettings) => void;
+  onRearrange: () => void;
+  /** Searching a group's first document from its row. */
+  onPickGroup: (documentId: string) => void;
+  /** First in the bar, e.g. a local graph's way back and its depth. */
+  lead?: ReactNode;
+  /** The "Group by" menu, first in the bar. */
+  groupBy?: ReactNode;
+  /** The zoom buttons' actions and level. */
+  zoom?: GraphZoom;
+  /** A panel is open on the right: the bar centres on the space left of it. */
+  shifted?: boolean;
+  /** The selected dot's pill, under the bar. */
+  selection?: ReactNode;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [sections, setSections] = useState<Set<SectionName>>(new Set(["filters"]));
+  const flip = (name: SectionName) => setSections((current) => toggled(current, name));
+  const kinds = kindsIn(graph);
+  const entityTypes = entityTypesIn(graph);
+  const { communities } = graph.attributes;
+  const filtering = state.hiddenKinds.size > 0 || state.hideOrphans || state.entityTypes.size > 0;
+  const set = (patch: Partial<GraphDisplaySettings>) => onSettingsChange({ ...settings, ...patch });
+
+  // One field in the bar, no border of its own: a search icon, the input, and a clear button once something is typed.
+  const search = (
+    <div className="relative flex h-11 w-36 min-w-0 shrink items-center rounded-full transition-colors focus-within:bg-subtle hover:bg-subtle sm:w-72">
+      <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-ink-2" />
+      <input
+        type="search"
+        value={state.query}
+        onChange={(event) => onChange({ ...state, query: event.target.value })}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onFindFirst();
+          } else if (event.key === "Escape" && state.query) {
+            event.preventDefault();
+            onChange({ ...state, query: "" });
+          }
+        }}
+        placeholder={t("Search documents and names")}
+        aria-label={t("Search documents and names")}
+        className="h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 pr-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none"
+      />
+      {state.query && (
+        <button
+          type="button"
+          onClick={() => onChange({ ...state, query: "" })}
+          aria-label={t("Clear search")}
+          title={t("Clear search")}
+          className="absolute right-2 grid size-7 place-items-center rounded-full text-ink-2 hover:bg-surface hover:text-ink"
+        >
+          <X aria-hidden className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+
+  const centre = shifted ? "left-1/2 md:left-[calc((100%-24rem)/2)]" : "left-1/2";
+  return (
+    <>
+      {/* The bar, top centre. */}
+      <div
+        role="toolbar"
+        aria-label={t("Graph controls")}
+        className={`absolute top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)] transition-[left] duration-500 ${centre}`}
+      >
+        {lead && (
+          <>
+            {lead}
+            <Divider />
+          </>
+        )}
+        {groupBy && (
+          <>
+            {groupBy}
+            <Divider />
+          </>
+        )}
+        {search}
+        {zoom && (
+          <>
+            <Divider className="hidden sm:block" />
+            <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden sm:grid`}>
+              <Minus aria-hidden className="size-4" />
+            </button>
+            <span aria-live="polite" className="hidden min-w-12 text-center text-xs tabular-nums text-ink-2 sm:block">
+              {zoom.percent}%
+            </span>
+            <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden sm:grid`}>
+              <Plus aria-hidden className="size-4" />
+            </button>
+            <button type="button" onClick={zoom.fit} aria-label={t("Fit to screen")} title={t("Fit to screen")} className={`${ROUND} hidden sm:grid`}>
+              <Maximize aria-hidden className="size-4" />
+            </button>
+          </>
+        )}
+        <Divider />
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? t("Close graph settings") : t("Open graph settings")}
+          title={open ? t("Close graph settings") : t("Open graph settings")}
+          className={`${ROUND} relative ${open ? "bg-subtle text-ink" : ""}`}
+        >
+          <Settings2 aria-hidden className="size-5" />
+          {filtering && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-gold" />}
+        </button>
+      </div>
+
+      {/* Under the bar: the selection's pill, then found counts, read out as they change. */}
+      {(selection || found != null) && (
+        <div
+          className={`absolute top-[4.75rem] z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
+        >
+          {selection}
+          {found != null && (
+            <span role="status" className="rounded-full bg-surface px-3 py-1 text-xs text-ink-2 shadow-sm">
+              {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
+            </span>
+          )}
+        </div>
+      )}
+
+      {open && (
+        <aside
+          aria-label={t("Graph settings")}
+          className="absolute right-3 top-[4.75rem] z-10 flex max-h-[calc(100%-5.5rem)] w-[min(18rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-sm shadow-lg"
+        >
+          <div className="flex items-center justify-end gap-1 border-b border-line px-1">
+            <button
+              type="button"
+              onClick={() => {
+                onSettingsChange(DEFAULT_GRAPH_SETTINGS);
+                onChange({ ...INITIAL_TOOLBAR, query: state.query });
+              }}
+              aria-label={t("Restore defaults")}
+              title={t("Restore defaults")}
+              className="grid size-10 place-items-center rounded-md text-ink-2 hover:text-ink"
+            >
+              <RotateCcw aria-hidden className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={t("Close graph settings")}
+              title={t("Close graph settings")}
+              className="grid size-10 place-items-center rounded-md text-ink-2 hover:text-ink"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </div>
+          <div className="overflow-y-auto">
+            <Section title={t("Filters")} open={sections.has("filters")} onToggle={() => flip("filters")}>
+              <Toggle checked={!state.hideOrphans} onChange={() => onChange({ ...state, hideOrphans: !state.hideOrphans })}>
+                {t("Documents with no links")}
+              </Toggle>
+              {kinds.length > 0 && (
+                <fieldset className="mt-2">
+                  <legend className="text-xs font-medium uppercase tracking-wide text-ink-2">{t("Links to show")}</legend>
+                  {kinds.map((kind) => (
+                    <Toggle key={kind} checked={!state.hiddenKinds.has(kind)} onChange={() => onChange({ ...state, hiddenKinds: toggled(state.hiddenKinds, kind) })}>
+                      {linkKindLabel(t, kind)}
+                    </Toggle>
+                  ))}
+                </fieldset>
+              )}
+              <fieldset className="mt-2">
+                <legend className="text-xs font-medium uppercase tracking-wide text-ink-2">{t("Names as dots")}</legend>
+                {entityTypes.length ? (
+                  entityTypes.map((type) => (
+                    <Toggle key={type} checked={state.entityTypes.has(type)} onChange={() => onChange({ ...state, entityTypes: toggled(state.entityTypes, type) })}>
+                      {entityTypeLabel(t, type)}
+                    </Toggle>
+                  ))
+                ) : (
+                  <p className="mt-1 text-ink-2">{t("No names found in these documents yet.")}</p>
+                )}
+                <p className="mt-1 text-xs text-ink-2">{t("Only names in two or more documents are drawn.")}</p>
+              </fieldset>
+            </Section>
+
+            <Section title={t("Groups")} open={sections.has("groups")} onToggle={() => flip("groups")}>
+              {communities.length ? (
+                <ul className="space-y-1">
+                  {communities.map((group, i) => {
+                    const first = graph.nodes.find((n) => n.attributes.community === group.id);
+                    return (
+                      <li key={group.id}>
+                        <button
+                          type="button"
+                          disabled={!first}
+                          onClick={() => first && onPickGroup(first.key)}
+                          className="flex min-h-10 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-subtle"
+                        >
+                          <span aria-hidden className="inline-block size-3 shrink-0 rounded-full" style={{ background: groupColor(i) }} />
+                          <span className="min-w-0 flex-1 truncate">{groupLabel(t, group.label, i)}</span>
+                          <span className="text-ink-2">{group.size}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-ink-2">{t("No groups yet.")}</p>
+              )}
+            </Section>
+
+            <Section title={t("Display")} open={sections.has("display")} onToggle={() => flip("display")}>
+              <Slider name={t("Node size")} setting="nodeSize" value={settings.nodeSize} onChange={(nodeSize) => set({ nodeSize })} />
+              <Slider name={t("Link thickness")} setting="linkThickness" value={settings.linkThickness} onChange={(linkThickness) => set({ linkThickness })} />
+              <button
+                type="button"
+                onClick={onRearrange}
+                className="mt-2 min-h-10 w-full rounded-md border border-line-input bg-surface font-medium hover:bg-subtle"
+              >
+                {t("Rearrange")}
+              </button>
+            </Section>
+
+            <Section title={t("Forces")} open={sections.has("forces")} onToggle={() => flip("forces")}>
+              <Slider name={t("Center force")} setting="centerForce" value={settings.centerForce} onChange={(centerForce) => set({ centerForce })} />
+              <Slider name={t("Repel force")} setting="repelForce" value={settings.repelForce} onChange={(repelForce) => set({ repelForce })} />
+              <Slider name={t("Link force")} setting="linkForce" value={settings.linkForce} onChange={(linkForce) => set({ linkForce })} />
+            </Section>
+          </div>
+        </aside>
+      )}
+    </>
+  );
+}

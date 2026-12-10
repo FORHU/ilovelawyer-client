@@ -22,7 +22,8 @@ import heldEvidence from "./held-evidence.json";
 import noteReview from "./note-review.json";
 import evidence from "./evidence.json";
 import support from "./support.json";
+import graph from "./graph.json";
 
-export const KO_FILES: Record<string, Record<string, string>> = { common, auth, shell, cases, case: casePage, wizard, documents, gmail, consent, payment, settings, tour, lawyers, story, onboarding, voice, questions, evidence, heldEvidence, timeline, noteReview, support };
+export const KO_FILES: Record<string, Record<string, string>> = { common, auth, shell, cases, case: casePage, wizard, documents, gmail, consent, payment, settings, tour, lawyers, story, onboarding, voice, questions, evidence, heldEvidence, timeline, noteReview, support, graph };
 
 export const KO: Record<string, string> = Object.assign({}, ...Object.values(KO_FILES));

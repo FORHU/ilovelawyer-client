@@ -235,11 +235,101 @@ html[data-keyboard="true"] .keyboard-hide {
     transform: translateY(0);
   }
 }
+/* The graph's side panel (case graph node card) sliding in from the right. */
+@keyframes graph-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
+  }
+}
+/* The case graph's intro and loading orb: a soft blob that breathes, file icons drawn into it, and
+   the intro lifting away as the graph grows in behind it. Off for anyone who asks for less motion. */
+@keyframes graph-orb-morph {
+  0%,
+  100% {
+    border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%;
+  }
+  50% {
+    border-radius: 53% 47% 46% 54% / 48% 54% 46% 52%;
+  }
+}
+@keyframes graph-fly-in {
+  0% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  18% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.15), calc(var(--dy) * 0.15)) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+}
+@keyframes graph-intro-out {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(8px);
+  }
+}
+@keyframes graph-canvas-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.graph-orb {
+  animation: graph-orb-morph 9s ease-in-out infinite;
+}
+.graph-fly {
+  animation: graph-fly-in 2.6s cubic-bezier(0.5, 0, 0.3, 1) infinite both;
+}
+.graph-intro-out {
+  animation: graph-intro-out 0.45s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+.graph-canvas-in {
+  animation: graph-canvas-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-orb,
+  .graph-fly,
+  .graph-intro-out,
+  .graph-canvas-in {
+    animation: none;
+  }
+  .graph-fly {
+    display: none;
+  }
+}
+/* The clicked document's card growing out of its dot on the case graph. */
+@keyframes graph-card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.graph-card-pop {
+  animation: graph-card-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-card-pop {
+    animation: none;
   }
 }
