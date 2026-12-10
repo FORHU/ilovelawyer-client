@@ -72,10 +72,12 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
   const completion = JSON.stringify({ key: item.key, uploadId: id, parts: sentParts });
   for (let attempt = 1; ; attempt += 1) {
     try {
-      await apiFetch(`${base(caseId)}/multipart/complete`, { method: "POST", body: completion });
+      await apiFetch(`${base(caseId)}/multipart/complete`, { method: "POST", body: completion, signal });
       return;
     } catch (err) {
-      if (signal?.aborted) throw err;
+      // Cancelled, or the session ended (a failed token refresh, whatever its status): the error
+      // already says so, and another try can't succeed.
+      if (signal?.aborted || !useSession.getState().user) throw err;
       // A transient failure (503 MULTIPART_RETRYABLE, a gateway error, or no response): the API
       // keeps the upload open, so complete it again on the same grant. No part is sent again and
       // nothing is released in between; complete is safe to replay (ilovelawyer-api#845).
@@ -83,6 +85,7 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
         await waitBeforeRetry(completeRetryDelay(err, attempt), signal);
         continue;
       }
+      console.error("Completing a multipart upload failed", { key: item.key, uploadId: id, attempts: attempt, missingEtags: sentParts.some((p) => !p.etag), err });
       throw completionFailure(err);
     }
   }

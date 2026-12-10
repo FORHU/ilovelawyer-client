@@ -234,6 +234,12 @@ describe("uploadFilesInChunks", () => {
     const multipart = (n: number) => ({ items: [{ key: "k1", multipart: { uploadId: "up-1", partSize: 100 * MB, parts: Array.from({ length: n }, (_, i) => ({ partNumber: i + 1, url: `p${i + 1}` })) } }] });
     const etagUnlessPart = (hidden: string) => async (url: string) => (url === hidden ? null : `"etag-${url}"`);
 
+    beforeEach(() => {
+      useSession.setState({ user: { id: "owner", role: "USER", username: "fixture", email: "fixture@example.invalid", name: "Fixture" } });
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      onTestFinished(() => { useSession.getState().clear(); vi.restoreAllMocks(); });
+    });
+
     it("isn't sent again, and goes to complete without an etag so the API reads it from ListParts", async () => {
       putPartToS3.mockImplementation(etagUnlessPart("p2"));
       apiFetch.mockImplementation(async (url: string) => (url.endsWith("/presign") ? multipart(3) : url.endsWith("/confirm") ? [{ id: "d1" }] : undefined));
@@ -325,6 +331,12 @@ describe("uploadFilesInChunks", () => {
     const completes = () => apiFetch.mock.calls.filter(([url]) => (url as string).endsWith("/multipart/complete"));
     const upload = () => uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1" });
 
+    beforeEach(() => {
+      useSession.setState({ user: { id: "owner", role: "USER", username: "fixture", email: "fixture@example.invalid", name: "Fixture" } });
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      onTestFinished(() => { useSession.getState().clear(); vi.restoreAllMocks(); });
+    });
+
     it("retries complete after a 503 on the same grant, without sending a part again or releasing it", async () => {
       serve([retryable()]);
       const result = await upload();
@@ -379,6 +391,27 @@ describe("uploadFilesInChunks", () => {
       const result = await upload();
       expect(result.added).toHaveLength(1);
       expect(retryDelays).toEqual([3000, 8000]);
+    });
+
+    it("doesn't retry once the session has ended, and keeps the sign-in message", async () => {
+      const ended = new ApiError("Your session has ended. Sign in again.", 503);
+      serve([ended]);
+      const original = apiFetch.getMockImplementation()!;
+      apiFetch.mockImplementation(async (url: string, init: unknown) => {
+        if (url.endsWith("/multipart/complete")) useSession.getState().clear();
+        return original(url, init);
+      });
+      const result = await upload();
+      expect(result.failed[0]!.reason).toBe(ended.message);
+      expect(completes()).toHaveLength(1);
+      expect(retryDelays).toEqual([]);
+    });
+
+    it("passes the upload's cancel signal to complete", async () => {
+      serve([]);
+      const controller = new AbortController();
+      await uploadFilesInChunks({ files: [sizedFile("hearing.mp4", 150 * MB)], caseId: "c1", signal: controller.signal });
+      expect(completes()[0]![1]).toMatchObject({ signal: controller.signal });
     });
 
     it("keeps a sign-in error's own message and doesn't retry it", async () => {

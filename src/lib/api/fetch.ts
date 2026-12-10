@@ -100,7 +100,8 @@ async function throwIfNotOk(res: Response): Promise<void> {
   throw new ApiError(message, res.status, body.code, body, retryAfterSeconds(res.headers.get("Retry-After")));
 }
 
-/** Retry-After as seconds; an HTTP date or anything unparseable is ignored. */
+/** Retry-After as seconds; an HTTP date or anything unparseable is ignored. The API is another
+ * origin, so the browser only shows the header when the API's CORS config exposes Retry-After. */
 function retryAfterSeconds(value: string | null): number | undefined {
   if (!value || !/^\s*\d+\s*$/.test(value)) return undefined;
   return Number(value);
