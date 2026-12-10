@@ -11,6 +11,8 @@ export class ApiError extends Error {
     public status: number,
     public code?: string,
     public body?: Record<string, unknown>,
+    /** The response's Retry-After, in seconds, when the API sent one the browser can read. */
+    public retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -95,7 +97,14 @@ async function throwIfNotOk(res: Response): Promise<void> {
   if (res.ok) return;
   const body = (await res.json().catch(() => ({}))) as { message?: string; code?: string } & Record<string, unknown>;
   const message = res.status >= 500 ? tr("Something went wrong on our side. Try again in a moment.") : (body.message ?? tr("Request failed"));
-  throw new ApiError(message, res.status, body.code, body);
+  throw new ApiError(message, res.status, body.code, body, retryAfterSeconds(res.headers.get("Retry-After")));
+}
+
+/** Retry-After as seconds; an HTTP date or anything unparseable is ignored. The API is another
+ * origin, so the browser only shows the header when the API's CORS config exposes Retry-After. */
+function retryAfterSeconds(value: string | null): number | undefined {
+  if (!value || !/^\s*\d+\s*$/.test(value)) return undefined;
+  return Number(value);
 }
 
 /** The filename from a Content-Disposition header, preferring the exact UTF-8 `filename*`. */

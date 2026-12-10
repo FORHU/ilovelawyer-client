@@ -2,6 +2,8 @@
 // ilovelawyer-app's lib/cases/upload-batch.ts. XMLHttpRequest rather than fetch, since only it
 // reports upload progress, which a large file needs to not look stuck.
 
+import { msg } from "@/lib/i18n/msg";
+
 /** Files per presign/confirm request (ilovelawyer-api DOCUMENT_UPLOAD_BATCH_MAX): only how a
  * selection is chunked, not a limit. */
 export const UPLOAD_BATCH_SIZE = 50;
@@ -38,12 +40,20 @@ export function putFileToS3(url: string, file: Blob, contentType: string, onProg
   return xhrPut(url, file, contentType, onProgress, signal).then(() => undefined);
 }
 
-/** One part of a multipart upload. Resolves with its ETag, which completing the upload needs; S3
- * only sends it when the bucket's CORS config exposes ETag. */
-export async function putPartToS3(url: string, part: Blob, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<string> {
-  const etag = await xhrPut(url, part, undefined, onProgress, signal);
-  if (!etag) throw new Error("Storage didn't return the uploaded part's ETag (the bucket's CORS config must expose ETag)");
-  return etag;
+/** The plain reason shown for a multipart file whose parts stored but which couldn't be completed:
+ * the API refused it (409 MULTIPART_INCOMPLETE and the like) or it ran out of complete attempts. */
+export const UPLOAD_NOT_FINISHED = msg("Upload couldn't be finished. Please try again or contact support.");
+
+/**
+ * One part of a multipart upload. Resolves with its ETag, or null when the part stored (2xx) but the
+ * browser can't read the header, which happens when the bucket's CORS config doesn't expose ETag
+ * (ilovelawyer-api#845). The caller then sends that part to complete without an etag and the API
+ * fills it in from S3 ListParts; sending it again would only re-upload the bytes and get the same
+ * unreadable header back. Rejects only when the PUT itself failed (a network error or a non-2xx),
+ * which is worth retrying.
+ */
+export async function putPartToS3(url: string, part: Blob, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<string | null> {
+  return (await xhrPut(url, part, undefined, onProgress, signal)) || null;
 }
 
 function xhrPut(url: string, body: Blob, contentType: string | undefined, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<string | null> {
@@ -78,6 +88,22 @@ function xhrPut(url: string, body: Blob, contentType: string | undefined, onProg
       reject(new Error("Upload cancelled"));
     };
     xhr.send(body);
+  });
+}
+
+/** Waits `ms` before another attempt; rejects at once when `signal` aborts. */
+export function waitBeforeRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error("Upload cancelled"));
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Upload cancelled"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
