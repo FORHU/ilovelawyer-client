@@ -14,6 +14,7 @@ import { ambiguousConsent, matchesSelection, scopedWording, staleConsent } from 
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { toast } from "@/lib/toast";
+import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
 import { ConsultationPicker } from "./consultation-picker";
 
 type Intent = { kind: "create"; body: CreateRequestInput & { idempotencyKey: string } }
@@ -55,6 +56,7 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
     available?.summaryVersion && typeof available.requestSummary === "string" &&
     Array.isArray(available.caseAreas) && Array.isArray(available.documents) &&
     profile.data?.id === lawyer.id && !!profile.data.registrationNumber;
+  useExcludedDocumentsToast(t, caseId, available && excludedToNotify(available.excludedDocuments ?? [], fileIds), onClose);
   const missing = fileIds.some((id) => !available?.documents?.some((file) => file.id === id));
   const input: ScopeInput | undefined = wording && ready && !missing ? {
     lawyerId: lawyer.id, summaryVersion: available.summaryVersion, sharedDocumentIds: fileIds,

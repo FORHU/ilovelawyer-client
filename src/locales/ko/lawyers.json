@@ -397,5 +397,11 @@
   "{firm} · Registration {number}": "{firm} · 등록번호 {number}",
   "Solo practice": "개인 사무소",
   "Preview {name}": "{name} 미리보기",
-  "Preview": "미리보기"
+  "Preview": "미리보기",
+  "Some of your uploaded documents cannot be read and will not be sent to the lawyer.": "올리신 서류 중 일부를 읽을 수 없어 변호사에게 전달되지 않습니다.",
+  "Some of your uploaded documents are still being read and may not be sent to the lawyer.": "올리신 서류 중 일부를 아직 읽는 중이라 변호사에게 전달되지 않을 수 있습니다.",
+  "Please upload a supported file format or replace the affected documents if you want the lawyer to review them.": "변호사가 검토하기를 원하시면 지원되는 파일 형식으로 올리거나 해당 서류를 교체해 주세요.",
+  "Still being read. It may not be sent.": "아직 읽는 중입니다. 전달되지 않을 수 있습니다.",
+  "We couldn't process this file. Try again or upload it again from Documents.": "이 파일을 처리하지 못했습니다. 서류 탭에서 다시 시도하거나 파일을 다시 올려 주세요.",
+  "Go to Documents": "서류로 이동"
 }

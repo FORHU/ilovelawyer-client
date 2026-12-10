@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { caseKeys } from "@/lib/cases/queries";
+import type { ExcludedDocument } from "./excluded-documents";
 import {
   clientRequestStage,
   clientRequestStatusLabel,
@@ -231,6 +232,9 @@ export interface ConsultationPreview {
   summary: string;
   summaryVersion: string;
   documents: { id: string; name: string }[];
+  /** Files that won't reach the lawyer (lib/lawyer-requests/excluded-documents.ts). Missing on an
+   * API that doesn't send it yet: no notice then. */
+  excludedDocuments?: ExcludedDocument[];
 }
 
 export type ConsultationSelection = {
@@ -252,6 +256,31 @@ export function useConsultationPreview(caseId: string, enabled: boolean) {
     enabled: enabled && !!userId,
     staleTime: 0,
     gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export const excludedDocumentsKey = (site: string, userId: string | undefined, caseId: string) =>
+  ["excluded-documents", site, userId, caseId] as const;
+
+export function getExcludedDocuments(caseId: string) {
+  return apiFetch<{ excludedDocuments?: ExcludedDocument[] }>(`/api/client/cases/${encodeURIComponent(caseId)}/excluded-documents`);
+}
+
+/** The files that won't reach the lawyer (lib/lawyer-requests/excluded-documents.ts), for PH's
+ * request form: it has no file choice and sends every file, so it has no preview to read them from.
+ * UK and KR read them from the consultation preview. */
+export function useExcludedDocumentsQuery(caseId: string, enabled: boolean) {
+  const userId = useUserId();
+  const site = useSite().code;
+  return useQuery({
+    queryKey: excludedDocumentsKey(site, userId, caseId),
+    queryFn: () => getExcludedDocuments(caseId),
+    enabled: enabled && !!userId,
+    staleTime: 0,
+    gcTime: 0,
+    // Only a notice: an API without the endpoint yet (404) just means none is shown.
+    retry: false,
     refetchOnWindowFocus: false,
   });
 }
