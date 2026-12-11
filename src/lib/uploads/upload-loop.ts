@@ -47,13 +47,14 @@ async function send(caseId: string, item: Presigned, file: File, contentType: st
     for (let attempt = 0; attempt < PART_ATTEMPTS && !signal?.aborted; attempt += 1) {
       try {
         const etag = await putPartToS3(part.url, blob, (fraction) => {
-          sent[i] = fraction * blob.size;
+          // A retried part keeps the bytes it had reached until the retry passes them, so the
+          // progress reported never goes backwards.
+          sent[i] = Math.max(sent[i] ?? 0, fraction * blob.size);
           report();
         }, signal);
         return { partNumber: part.partNumber, etag };
       } catch (err) {
         lastError = err;
-        sent[i] = 0;
       }
     }
     throw lastError ?? new Error("Upload cancelled");
