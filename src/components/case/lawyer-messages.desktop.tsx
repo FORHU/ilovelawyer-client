@@ -10,7 +10,7 @@ import { MESSAGE_MAX_LENGTH, useLawyerMessages } from "./use-lawyer-messages";
 import { useT } from "@/components/site/language-provider";
 export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimId, beforeHire = false }: LawyerMessagesProps) {
   const t = useT();
-  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, endRef, send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence } = useLawyerMessages({ requestId, claimId });
+  const { thread, messages, post, draft, setDraft, documentId, setDocumentId, error, listRef, send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence } = useLawyerMessages({ requestId, claimId });
   const documents = evidenceSharing ? files.map((file) => ({ id: file.documentId, name: file.filename })) : c.documents;
   const selected = documents.find((document) => document.id === documentId);
 
@@ -28,7 +28,7 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
             : t("They can already see your case and documents. Ask them anything here.")}
       </p>
 
-      <div className="max-h-[420px] overflow-y-auto">
+      <div ref={listRef} className="max-h-[420px] overflow-y-auto">
         {thread.isLoading ? (
           <p className="text-[13px] text-muted">{t("Loading messages…")}</p>
         ) : thread.isError ? (
@@ -42,7 +42,6 @@ export function LawyerMessagesDesktop({ c, requestId, lawyerName, closed, claimI
             ))}
           </ul>
         )}
-        <div ref={endRef} />
       </div>
 
       {closed ? (

@@ -28,7 +28,7 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
     setConfirmingEvidence(false);
   }
   const [error, setError] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const messages = thread.data?.data ?? [];
   const unread = thread.data?.unread ?? 0;
@@ -37,8 +37,11 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
     if (markReadWhen && unread > 0 && !marking) markRead();
   }, [markReadWhen, unread, marking, markRead]);
 
+  // Keeps the latest message in view by scrolling the list itself. scrollIntoView would also scroll
+  // the Lawyer tab around it, jumping the page past the status and actions above the thread.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
   function send(e?: { preventDefault: () => void }, confirmed = false) {
@@ -78,7 +81,7 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
   }
 
   return {
-    thread, messages, unread, post, draft, setDraft, documentId, setDocumentId, error, endRef,
+    thread, messages, unread, post, draft, setDraft, documentId, setDocumentId, error, listRef,
     send, evidenceSharing, eligible, files, confirmingEvidence, setConfirmingEvidence,
   };
 }
