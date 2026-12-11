@@ -226,6 +226,34 @@ describe("uploadFilesInChunks", () => {
     expect(call("/confirm")).toBeUndefined();
   });
 
+  it("never reports less progress when a part is retried", async () => {
+    const file = sizedFile("hearing.mp4", 200 * MB);
+    let failedOnce = false;
+    putPartToS3.mockImplementation(async (url: string, _blob: Blob, onProgress?: (f: number) => void) => {
+      if (url === "p1" && !failedOnce) {
+        failedOnce = true;
+        onProgress?.(0.9);
+        throw new Error("Network error uploading to storage");
+      }
+      onProgress?.(0.2);
+      onProgress?.(1);
+      return `"etag-${url}"`;
+    });
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith("/presign")) {
+        return { items: [{ key: "k1", multipart: { uploadId: "up-1", partSize: 100 * MB, parts: [{ partNumber: 1, url: "p1" }, { partNumber: 2, url: "p2" }] } }] };
+      }
+      if (url.endsWith("/confirm")) return [{ id: "d1" }];
+      return undefined;
+    });
+    const seen: number[] = [];
+    const result = await uploadFilesInChunks({ caseId: "c1", files: [file], onFileProgress: (_f, fraction) => seen.push(fraction) });
+    expect(result.added).toHaveLength(1);
+    expect(seen.length).toBeGreaterThan(2);
+    seen.forEach((fraction, i) => expect(fraction).toBeGreaterThanOrEqual(seen[i - 1] ?? 0));
+    expect(seen.at(-1)).toBe(1);
+  });
+
   it("fails the chunk the API refuses, with its message", async () => {
     apiFetch.mockRejectedValue(new Error("You can't upload to this case."));
     const result = await uploadFilesInChunks({ files: [sizedFile("a.pdf", 1)], caseId: "c1" });
