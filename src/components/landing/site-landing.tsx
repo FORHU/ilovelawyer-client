@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConsultationChecklist } from "./consultation-checklist";
+import { SocialLinks } from "./social-links";
 import { SUPPORT_EMAIL } from "@/lib/marketing/copy";
 import type { SiteLandingCopy } from "@/lib/marketing/site-landing";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
@@ -57,6 +58,7 @@ export function SiteLanding({ copy }: { copy: SiteLandingCopy }) {
           <div className="flex max-w-[460px] flex-col gap-2 text-(--muted)">
             <span>{copy.disclaimer}</span>
             <span className="text-[13px]">{copy.legalNote}</span>
+            <SocialLinks className="-ms-2.5" />
           </div>
           <nav aria-label={copy.legal.label} className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/terms">{copy.legal.terms}</Link>

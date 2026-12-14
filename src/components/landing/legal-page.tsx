@@ -11,6 +11,7 @@ import { LanguageButton, LanguageSegmented } from "@/components/site/language-to
 import { DISCLAIMER, legalSectionId, type LegalSection } from "@/lib/marketing/copy";
 import { landingContentFor } from "@/lib/marketing/content";
 import { CopyText } from "./copy-text";
+import { SocialLinks } from "./social-links";
 import { useLanguage, useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 
@@ -150,6 +151,7 @@ export function LegalPage({ title, updated, sections, showBack = false }: { titl
             <Link href="/privacy">{t("Privacy")}</Link>
             <Link href="/refunds">{t("Refunds")}</Link>
           </nav>
+          <SocialLinks className="-mx-2.5" />
         </div>
       </footer>
     </div>
