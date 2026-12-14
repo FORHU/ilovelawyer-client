@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import Link from "next/link";
 import { portraitPlacement } from "@/lib/marketing/hero-geometry";
 import { CopyText } from "./copy-text";
+import { SocialLinks } from "./social-links";
 import { useLandingContent } from "./landing-content";
 import { gsap, ScrollTrigger, useGSAP } from "./use-gsap-setup";
 import { useReducedMotion } from "./use-reduced-motion";
@@ -277,7 +278,10 @@ export function LandingFooterView({
               <CopyText text={text.legalNote} />
             </p>
           )}
-          <span className="self-end text-[14px]">© ilovelawyer</span>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <SocialLinks className="-ms-2.5" />
+            <span className="text-[14px]">© ilovelawyer</span>
+          </div>
         </div>
       </div>
     </footer>
