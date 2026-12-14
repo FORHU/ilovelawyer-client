@@ -9,6 +9,7 @@ import {
   isStillPreparing,
   progressOf,
   remainingOf,
+  suggestedReplies,
   threadOf,
   type QuestionsState,
 } from "../questions";
@@ -21,6 +22,15 @@ const state = (over: Partial<QuestionsState> = {}): QuestionsState => ({
   current: null,
   history: [],
   ...over,
+});
+
+describe("suggestedReplies", () => {
+  it("shows only the current assistant turn's suggestions", () => {
+    const turn = { id: "a", role: "assistant" as const, text: "When was pay due?", suggestions: ["Where could I check the pay date?"] };
+    expect(suggestedReplies(state({ messages: [turn] }))).toEqual(turn.suggestions);
+    expect(suggestedReplies(state({ messages: [turn, { id: "u", role: "user", text: "Please pause." }] }))).toEqual([]);
+    expect(suggestedReplies(state({ messages: [turn, { id: "b", role: "assistant", text: "We can pause." }] }))).toEqual([]);
+  });
 });
 
 describe("progressOf", () => {
