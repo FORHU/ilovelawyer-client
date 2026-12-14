@@ -48,8 +48,16 @@ import { rich } from "@/lib/i18n/rich";
 type Tab = "signin" | "signup" | "recover";
 
 const OTP_LENGTH = 6;
-// Matches the API's EMAIL_VERIFICATION_RESEND_COOLDOWN_MS; a resend inside it is ignored there.
-const RESEND_COOLDOWN_SECONDS = 30;
+// Matches the API's EMAIL_VERIFICATION_RESEND_COOLDOWN_MS, which equals the code's 3-minute expiry:
+// a new code can be asked for once the last one has expired. A resend inside it is ignored there.
+const RESEND_COOLDOWN_SECONDS = 3 * 60;
+
+/** A countdown in seconds as m:ss ("2:59"). */
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "signin", label: msg("Sign In") },
@@ -502,7 +510,7 @@ export function UnifiedAuth() {
               disabled={resendCooldown > 0 || sendOtpMutation.isPending}
               className={textButtonClass}
             >
-              {resendCooldown > 0 ? t("Resend in {seconds}s", { seconds: resendCooldown }) : t("Resend Code")}
+              {resendCooldown > 0 ? t("Resend in {time}", { time: formatCountdown(resendCooldown) }) : t("Resend Code")}
             </button>
             <button type="button" onClick={leaveOtp} className={textButtonClass}>
               {otpSource === "signup" ? t("Use a different email") : t("Back to sign in")}
