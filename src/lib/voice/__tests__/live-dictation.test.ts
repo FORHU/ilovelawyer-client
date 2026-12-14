@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAILED, appendSpoken, clock, levelOf, liveTranscript, refusalMessage } from "../live-dictation";
+import { FAILED, appendSpoken, clock, levelOf, liveTranscript, spokenLanguage, refusalMessage } from "../live-dictation";
 import { PcmDownsampler } from "../pcm";
 
 describe("PcmDownsampler", () => {
@@ -33,6 +33,13 @@ describe("PcmDownsampler", () => {
 });
 
 describe("live dictation text", () => {
+  it("recognises Filipino device locales on the Philippine site", () => {
+    expect(spokenLanguage("PH", "en", "fil-PH")).toBe("tl");
+    expect(spokenLanguage("PH", "en", "tl")).toBe("tl");
+    expect(spokenLanguage("PH", "en", "en-PH")).toBe("en");
+    expect(spokenLanguage("KR", "ko", "fil")).toBe("ko");
+  });
+
   it("shows the finished stretches, then the one still being spoken", () => {
     expect(liveTranscript(["I was fired."], "My employer")).toBe("I was fired. My employer");
     expect(liveTranscript([], "  ")).toBe("");

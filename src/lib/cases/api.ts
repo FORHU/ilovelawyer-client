@@ -134,7 +134,7 @@ export function refreshIntake(caseId: string) {
  * a credit. The response is the file itself (nothing is stored), its labels in `lang`; the filename
  * comes from Content-Disposition. An empty intake is 409 INTAKE_EMPTY, one still being prepared 409
  * INTAKE_RUNNING. */
-export function exportCaseSummary(caseId: string, lang: "en" | "ko", format: "pdf" | "zip" = "pdf") {
+export function exportCaseSummary(caseId: string, lang: "en" | "ko" | "tl" | "story", format: "pdf" | "zip" = "pdf") {
   return apiFetchBlob(`/api/client/cases/${caseId}/export?format=${format}&lang=${lang}`);
 }
 

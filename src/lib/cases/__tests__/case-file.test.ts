@@ -19,6 +19,14 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("preserves the incident town on a matching region correction and honours clearing it", () => {
+    const place = { where: "Cardiff", ukJurisdiction: "England and Wales" as const };
+    const rows = (value: string) => caseFileOf({ history: [], current: null, correctedDetails: { place: value } }, fields(), place);
+    expect(rows("England and Wales")[0]?.value).toBe("Cardiff, England and Wales");
+    expect(rows("Edinburgh")[0]?.value).toBe("Edinburgh");
+    expect(rows("")).toHaveLength(0);
+  });
+
   it("shows a reported offer before any follow-up and prefers the later correction", () => {
     const offer = "They offered £200. I haven't received anything.";
     const draft = fields({ currentStatus: [{ id: "offer", text: offer, sources: [] }] });

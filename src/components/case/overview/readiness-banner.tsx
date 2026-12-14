@@ -31,7 +31,7 @@ export function ReadinessBanner({
   const fromApi = !!intake.completeness && intake.completeness.criteria.length > 0;
   const criteria = fromApi ? intake.completeness!.criteria : caseBasics(c, intake, site.regionQuestion);
   // Updating the overview is the AI's job, so a site whose AI isn't open has no Update.
-  const aiOpen = site.intakeChat === "open";
+  const aiOpen = site.additionalAi;
   const met = criteria.filter((cr) => cr.met).length;
   const left = criteria.length - met;
   // KR has no daily limit on updates (#291), so there's no count to show or run out of.

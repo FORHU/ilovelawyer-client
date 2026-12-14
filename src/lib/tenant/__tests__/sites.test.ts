@@ -3,6 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SITES } from "../sites";
 
+it("opens English and Filipino story intake on PH while preserving the site's service boundaries", () => {
+  expect(SITES.PH).toMatchObject({ intakeChat: "open", storyIntake: "open", regionQuestion: false, additionalAi: false, clientRequests: "coming-soon" });
+});
+
 // KR clients pay the hired lawyer directly, and ilovelawyer takes no fee (ilovelawyer-api#695, #694;
 // client #161, #162).
 describe("paying the lawyer directly", () => {

@@ -36,7 +36,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
   const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
-  const aiOpen = useSite().intakeChat === "open";
+  const aiOpen = useSite().additionalAi;
 
   // The panel always shows a document: the picked one, or else the first in the list.
   const selected = picked ?? visible[0] ?? null;

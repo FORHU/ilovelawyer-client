@@ -47,7 +47,8 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
     features: [
       { title: "Your case, in order", body: "Keep the people involved, the dates and your own notes together, one case for each problem." },
       { title: "Your documents, kept safe", body: "Add contracts, letters and photos to your case, and find them again when you need them." },
-      { title: "AI help and lawyers", body: "AI help with your case, and approved lawyers in the Philippines.", soon: true },
+      { title: "Philippine lawyers", body: "Lawyer requests will open on this site later.", soon: true },
+      { title: "Tell your story", body: "Use English or Filipino to prepare your case brief. You can add details or correct them in chat." },
     ],
     soon: "Coming soon",
     disclaimer: "ilovelawyer is not a law firm and does not give legal advice.",

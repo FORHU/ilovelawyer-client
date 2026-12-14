@@ -9,7 +9,7 @@ export const PRIVACY_PH: PrivacyNotice = {
   sections: [
     {
       title: "Using the Philippine workspace",
-      blocks: ["This interim notice covers the Philippine client site. You can create an account, organise a case, upload documents and contact support. Lawyer requests and the intake chat are closed on this site."],
+      blocks: ["This interim notice covers the Philippine client site. You can create an account, organise a case, upload documents and contact support. With your AI processing consent, intake can organise your account and relevant document text into a case brief. You can correct it in chat. Lawyer requests are closed on this site."],
     },
     {
       title: "What you share",

@@ -75,18 +75,19 @@ export function caseFileOf(questions: Pick<QuestionsState, "history" | "current"
   for (const { detail, label } of DETAILS) {
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
     const corrected = questions?.correctedDetails?.[detail];
+    const regionOnly = detail === "place" && ukRegion && !!corrected && corrected === casePlace?.ukJurisdiction && !casePlace.outsideUk;
     const said = corrected === undefined
       ? asked.filter((h) => !h.skipped).map((h) => {
         if (h.value !== undefined) return h.value?.trim();
         if (detail === "place" || (detail === "otherSide" && fields?.opponents !== undefined)) return null;
         return h.answer?.trim();
       }).filter(Boolean)
-      : corrected ? [corrected] : [];
+      : corrected && !regionOnly ? [corrected] : [];
     if (said.length) {
       rows.push({ detail, label, value: withSeparators(said.join(" · "), "en"), state: "filled" });
       continue;
     }
-    if (detail === "place" && corrected === undefined) {
+    if (detail === "place" && (corrected === undefined || regionOnly)) {
       const region = ukRegion ? casePlace?.ukJurisdiction : null;
       const storyTown = fields?.incidentTown;
       const town = casePlace?.where?.trim() || (region && storyTown?.ukJurisdiction !== region ? null : storyTown?.text);
