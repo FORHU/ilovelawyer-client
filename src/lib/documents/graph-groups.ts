@@ -1,7 +1,7 @@
 import type { DocumentGraph } from "./graph";
 
 // "Group by" for the case graph: the documents sorted into groups (by topic, file type, upload date or
-// the person they mention), each group a circle of documents, the circles in one row. Neighbours sit
+// the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
@@ -196,20 +196,60 @@ export function discPoints(n: number): { points: Point[]; radius: number } {
   return { points, radius: Math.max(...points.map((p) => Math.hypot(p.x, p.y))) + SPACING / 2 };
 }
 
-/** Each group as a circle of documents, the first (most important) in the middle; the circles in
- * one row, left to right, in the groups' order (earliest first by date). */
+/** Each group as a circle of documents, the first (most important) in the middle. The circles sit
+ * around one big ring, like a clock face: the first group at the top, the rest clockwise in the
+ * groups' order (earliest first by date). Each gets a share of the ring as wide as it needs, so a big
+ * group never crowds its neighbours, and the ring is as small as fits them all. */
 export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[]): Arrangement {
   const gap = SPACING * 2.5;
   const discs = groups.map((g) => ({ group: g, ...discPoints(g.documentIds.length) }));
   const positions = new Map<string, Point>();
-  const boxes: GroupBox[] = [];
-  const total = discs.reduce((sum, d) => sum + d.radius * 2, 0) + gap * Math.max(0, discs.length - 1);
-  let left = -total / 2;
-  for (const disc of discs) {
-    const cx = left + disc.radius;
-    boxes.push({ key: disc.group.key, x: cx, y: 0, width: disc.radius * 2, height: disc.radius * 2 });
-    disc.group.documentIds.forEach((id, i) => positions.set(id, { x: cx + disc.points[i].x, y: disc.points[i].y }));
-    left += disc.radius * 2 + gap;
+  if (!discs.length) return { positions, boxes: [] };
+
+  const centres = new Map<number, Point>();
+  if (discs.length === 1) {
+    centres.set(0, { x: 0, y: 0 });
+  } else {
+    // A circle grown by half the gap fits in the wedge of half-angle asin((r + gap / 2) / R) seen from
+    // the ring's centre; wedges that don't overlap keep the circles a gap apart.
+    const reach = discs.map((d) => d.radius + gap / 2);
+    const widths = (ring: number) => reach.map((r) => 2 * Math.asin(Math.min(1, r / ring)));
+    const total = (ring: number) => widths(ring).reduce((sum, w) => sum + w, 0);
+    let low = Math.max(...reach), high = Math.max(low, reach.reduce((sum, r) => sum + r, 0));
+    if (total(low) > 2 * Math.PI) {
+      for (let i = 0; i < 60; i++) {
+        const mid = (low + high) / 2;
+        if (total(mid) > 2 * Math.PI) low = mid;
+        else high = mid;
+      }
+      low = high;
+    }
+    const ring = low;
+    const shares = widths(ring);
+    const slack = (2 * Math.PI - shares.reduce((sum, w) => sum + w, 0)) / discs.length;
+    // y grows upwards: the top is π/2, and clockwise is a falling angle.
+    let angle = Math.PI / 2 + (shares[0] + slack) / 2;
+    discs.forEach((_, i) => {
+      const mid = angle - (shares[i] + slack) / 2;
+      centres.set(i, { x: ring * Math.cos(mid), y: ring * Math.sin(mid) });
+      angle -= shares[i] + slack;
+    });
   }
+
+  // The cluster's bounding box, centred on the origin.
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [i, c] of centres) {
+    minX = Math.min(minX, c.x - discs[i].radius);
+    maxX = Math.max(maxX, c.x + discs[i].radius);
+    minY = Math.min(minY, c.y - discs[i].radius);
+    maxY = Math.max(maxY, c.y + discs[i].radius);
+  }
+  const dx = (minX + maxX) / 2, dy = (minY + maxY) / 2;
+  const boxes: GroupBox[] = discs.map((disc, i) => {
+    const c = centres.get(i)!;
+    const cx = c.x - dx, cy = c.y - dy;
+    disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
+    return { key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 };
+  });
   return { positions, boxes };
 }

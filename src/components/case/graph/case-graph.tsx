@@ -13,7 +13,8 @@ import { GraphBuilding, GraphBuildingBadge, GraphEmpty } from "./graph-status";
 import { useOpenDocument } from "../document-row";
 
 type DocumentOpener = Pick<ReturnType<typeof useOpenDocument>, "open" | "openingId" | "errorFor">;
-import { groupColor, useGraphTheme } from "./palette";
+import { useGraphTheme, useGroupPalette } from "./palette";
+import { colorAt } from "@/lib/documents/graph-colors";
 import { NodeCard } from "./node-card";
 import { DocumentGlance, GLANCE_SIZE, type CardLook } from "./graph-glance";
 import { documentTypeLabel } from "./labels";
@@ -106,6 +107,7 @@ function GraphView({
 }) {
   const t = useT();
   const theme = useGraphTheme();
+  const palette = useGroupPalette();
   // A local graph opens with its centre picked, so its links show at once.
   const [selected, setSelected] = useState<string | null>(centerId ?? null);
   const [toolbar, setToolbar] = useState<ToolbarState>(INITIAL_TOOLBAR);
@@ -115,12 +117,19 @@ function GraphView({
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
-  // Picking a dot (on the canvas, in the search or from a card) brings it into view and opens its panel.
-  const pick = useCallback((key: string | null) => {
+  // Clicking a dot or card on the canvas picks it and opens its panel; the camera stays where it is.
+  const select = useCallback((key: string | null) => {
     setSelected(key);
     setPanelOpen(!!key);
-    if (key) setFocus({ id: key });
   }, []);
+  // Picking one from elsewhere (the search, a group, the panel's lists) also pans to it, at the same zoom.
+  const pick = useCallback(
+    (key: string | null) => {
+      select(key);
+      if (key) setFocus({ id: key });
+    },
+    [select],
+  );
 
   const canvas = useMemo(
     () =>
@@ -166,16 +175,16 @@ function GraphView({
   const renderCard = useCallback(
     (key: string, look: CardLook) => {
       const attributes = attributesOf.get(key);
-      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={groupColor(colorOf.get(key) ?? -1)} look={look} /> : null;
+      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} look={look} /> : null;
     },
-    [attributesOf, caseId, colorOf],
+    [attributesOf, caseId, colorOf, palette],
   );
   const renderFocus = useCallback(
     (key: string) => {
       const attributes = attributesOf.get(key);
-      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={groupColor(colorOf.get(key) ?? -1)} /> : null;
+      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} /> : null;
     },
-    [attributesOf, caseId, colorOf],
+    [attributesOf, caseId, colorOf, palette],
   );
 
   const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
@@ -236,7 +245,7 @@ function GraphView({
           focusSize={GLANCE_SIZE}
           freshIds={fresh}
           intro={intro}
-          onSelect={pick}
+          onSelect={select}
           label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
           className="size-full"
         />
@@ -263,6 +272,7 @@ function GraphView({
           }}
           shifted={showPanel}
           selection={selection}
+          colorGroups={grouping ? groupLabels : undefined}
         />
         <p aria-hidden className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-surface px-2 py-0.5 text-xs text-ink-2">
           {t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}

@@ -1,15 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GRAPH_COLORS_STORAGE_KEY, paletteOf, parseGraphColors, type GraphColors } from "@/lib/documents/graph-colors";
+import { useStoredSetting } from "./stored-setting";
 
 // Colours for the canvas. WebGL can't read CSS variables, so the theme's are read once and again
 // whenever <html data-theme> changes.
 
-/** One colour per group, picked to stay apart from each other on both a light and a dark page. */
-const GROUP_COLORS = ["#4e79a7", "#e8853b", "#59a14f", "#d65a5c", "#5fa8a3", "#a173a0", "#c9a227", "#9c755f", "#d37295", "#7f8fa6"];
+/** The group colours chosen in the graph settings (a template or the viewer's own), kept in this browser. */
+export function useGraphColors(): [GraphColors, (colors: GraphColors) => void] {
+  return useStoredSetting(GRAPH_COLORS_STORAGE_KEY, parseGraphColors);
+}
 
-export function groupColor(index: number): string {
-  return index < 0 ? "" : GROUP_COLORS[index % GROUP_COLORS.length];
+/** The ten group colours in use; read a group's with colorAt. */
+export function useGroupPalette(): readonly string[] {
+  const [colors] = useGraphColors();
+  return paletteOf(colors);
 }
 
 export interface GraphTheme {

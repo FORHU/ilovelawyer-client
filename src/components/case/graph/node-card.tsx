@@ -10,7 +10,8 @@ import type { DocumentGraph, EntityType } from "@/lib/documents/graph";
 import { ENTITY_KEY_PREFIX, entitiesOf, isEntityKey } from "@/lib/documents/graph-view";
 import { ConnectionList } from "./connection-list";
 import { documentTypeLabel, entityTypeLabel, groupLabel } from "./labels";
-import { groupColor } from "./palette";
+import { useGroupPalette } from "./palette";
+import { colorAt } from "@/lib/documents/graph-colors";
 
 // The panel a dot opens: docked to the right of the canvas like Obsidian's side panes, so the graph
 // stays in view. A document shows what it is, its group, its connections and the names found in it;
@@ -67,6 +68,7 @@ function groupIndexOf(graph: DocumentGraph, documentId: string): number {
 
 function NodeHeader({ graph, documentId }: { graph: DocumentGraph; documentId: string }) {
   const t = useT();
+  const palette = useGroupPalette();
   const node = graph.nodes.find((n) => n.key === documentId);
   if (!node) return null;
   const a = node.attributes;
@@ -82,7 +84,7 @@ function NodeHeader({ graph, documentId }: { graph: DocumentGraph; documentId: s
       <span
         aria-hidden
         className="grid size-10 shrink-0 place-items-center rounded-lg text-surface"
-        style={{ background: group ? groupColor(groupIndex) : "var(--color-muted)" }}
+        style={{ background: group ? colorAt(palette, groupIndex) : "var(--color-muted)" }}
       >
         <FileIcon mimeType={a.mimeType} name={a.name} />
       </span>
@@ -93,7 +95,7 @@ function NodeHeader({ graph, documentId }: { graph: DocumentGraph; documentId: s
         <p className="mt-0.5 text-xs text-ink-2">{facts.join(" · ")}</p>
         {group && (
           <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-xs">
-            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: groupColor(groupIndex) }} />
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colorAt(palette, groupIndex) }} />
             <span className="truncate">{t("Group: {name}", { name: groupLabel(t, group.label, groupIndex) })}</span>
           </p>
         )}
@@ -104,6 +106,7 @@ function NodeHeader({ graph, documentId }: { graph: DocumentGraph; documentId: s
 
 function NodeDetails({ caseId, graph, documentId, onOpenDocument, onShowLocal, onSelect, openingId, openError }: NodeCardProps) {
   const t = useT();
+  const palette = useGroupPalette();
   const node = graph.nodes.find((n) => n.key === documentId);
   if (!node) return null;
   const a = node.attributes;
@@ -112,7 +115,7 @@ function NodeDetails({ caseId, graph, documentId, onOpenDocument, onShowLocal, o
   const inGraph = new Set(graph.nodes.map((n) => n.key));
   const colorOf = (id: string) => {
     const index = groupIndexOf(graph, id);
-    return index >= 0 ? groupColor(index) : undefined;
+    return index >= 0 ? colorAt(palette, index) : undefined;
   };
 
   return (
@@ -197,6 +200,7 @@ function EntityHeader({ graph, nodeKey }: { graph: DocumentGraph; nodeKey: strin
 /** A name dot's card: the documents that mention it. */
 function EntityDetails({ graph, nodeKey, onSelect }: { graph: DocumentGraph; nodeKey: string; onSelect: (key: string) => void }) {
   const t = useT();
+  const palette = useGroupPalette();
   const entity = entitiesOf(graph).get(nodeKey.slice(ENTITY_KEY_PREFIX.length));
   if (!entity) return null;
   const nodes = new Map(graph.nodes.map((n) => [n.key, n.attributes]));
@@ -215,7 +219,7 @@ function EntityDetails({ graph, nodeKey, onSelect }: { graph: DocumentGraph; nod
                 className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left hover:border-line-input hover:underline"
                 title={a?.name}
               >
-                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: index >= 0 ? groupColor(index) : "var(--color-muted)" }} />
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: index >= 0 ? colorAt(palette, index) : "var(--color-muted)" }} />
                 <span className="truncate font-medium">{a?.name}</span>
               </button>
             </li>

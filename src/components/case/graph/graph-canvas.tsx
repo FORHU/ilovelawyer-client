@@ -12,15 +12,16 @@ import { SPACING, type Arrangement } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
 import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
 import type { GraphZoom } from "./graph-toolbar";
-import { groupColor, type GraphTheme } from "./palette";
+import { useGroupPalette, type GraphTheme } from "./palette";
+import { colorAt } from "@/lib/documents/graph-colors";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
 // while the others follow. The selected dot keeps its neighbourhood lit and the rest dimmed until
 // it is let go; hovering another dot previews that dot's neighbourhood while the pointer is on it.
 //
-// Grouped ("Group by" other than Connections), the dots move into a circle per group, the circles in
-// one row with each group's name above it. Only the dots show: no names, and no links until a dot is
+// Grouped ("Group by" other than Connections), the dots move into a circle per group, the circles
+// set around one big ring, each with its name above it. Only the dots show: no names, and no links until a dot is
 // hovered or clicked, when its links and linked dots light up. Zoomed in far enough, each document's
 // card (with its name and details) replaces its dot: cards are HTML laid over the WebGL, sized to the
 // spacing, so they never overlap. Loaded through next/dynamic with ssr off (see case-graph.tsx): sigma needs a browser.
@@ -48,6 +49,9 @@ interface NodeAttrs {
   size: number;
   label: string;
   color: string;
+  /** The document's group colour's place; -1 for none. */
+  group: number;
+  kind: string;
   fixed?: boolean;
   [key: string]: unknown;
 }
@@ -69,6 +73,10 @@ const MAX_CARDS = 120;
 const ARRANGE_MS = 650;
 /** Past this many dots they stay still: the drift would cost more than it gives. */
 const MAX_MOVING = 400;
+/** How long one spark (a dot swelling and its ring spreading) lasts, in seconds. */
+const SPARK_S = 2.2;
+/** How many dots in one group may spark at the same time. */
+const SPARKS_PER_GROUP = 3;
 /** How far the pointer pushes dots, in pixels. */
 const POINTER_REACH = 80;
 /** A name pill's size in pixels: its height, and the room its padding, border, dot and gaps take. */
@@ -94,17 +102,21 @@ function textMeasurer(): (text: string, weight: number) => number {
   };
 }
 
-/** Zoom limits: 800% (ratio 0.125) in to 20% (ratio 5) out, 100% being the whole graph in view. */
-const MIN_RATIO = 0.125;
+/** Zoom limits: 1000% (ratio 0.1) in to 20% (ratio 5) out, 100% being the whole graph in view. */
+const MIN_RATIO = 0.1;
 const MAX_RATIO = 5;
-/** Clicking a dot zooms in to 200% (closer stays closer), where its pop-up has room. */
-const FOCUS_RATIO = 0.5;
 /** Room between the clicked dot and its card, in pixels; and the bar's height, which the card stays under. */
 const FOCUS_CARD_GAP = 12;
 const TOP_BAR_ROOM = 76;
 
 /** What sigma paints a dot the 2D layer draws instead: nothing, though it still answers hover and click. */
 const CLEAR = "rgba(0,0,0,0)";
+
+/** A card's float: 4.5 to 6 seconds a bob, started at its own point, from its key. */
+function floatStyle(key: string) {
+  const seed = seedOf(key);
+  return { animationDuration: `${4.5 + (seed % 7) * 0.25}s`, animationDelay: `-${(seed % 60) / 10}s` };
+}
 
 /** A stable small number per key, so each dot drifts on its own rhythm. */
 function seedOf(key: string): number {
@@ -122,15 +134,20 @@ function startPosition(index: number, count: number, previous: ViewportPoint | u
   return { x: radius * Math.cos(angle) + ((index * 7) % 5) * 0.1, y: radius * Math.sin(angle) + ((index * 3) % 5) * 0.1 };
 }
 
-function buildGraph(data: CanvasGraph, previous: Map<string, ViewportPoint>): UndirectedGraph<NodeAttrs, EdgeAttrs> {
+/** A dot's colour: its group's, or "" for a name dot (the reducer gives those the theme's ink). */
+function dotColor(kind: string, group: number, palette: readonly string[]): string {
+  return kind === "entity" ? "" : colorAt(palette, group);
+}
+
+function buildGraph(data: CanvasGraph, previous: Map<string, ViewportPoint>, palette: readonly string[]): UndirectedGraph<NodeAttrs, EdgeAttrs> {
   const graph = new UndirectedGraph<NodeAttrs, EdgeAttrs>();
   data.nodes.forEach((node, i) => {
     graph.addNode(node.key, {
       ...startPosition(i, data.nodes.length, previous.get(node.key)),
       size: node.size,
       label: node.label,
-      // Name dots take the theme's ink in the reducer; documents their group's colour.
-      color: node.kind === "entity" ? "" : groupColor(node.group),
+      color: dotColor(node.kind, node.group, palette),
+      group: node.group,
       kind: node.kind,
     });
   });
@@ -262,6 +279,8 @@ export default function GraphCanvas({
   className?: string;
 }) {
   const t = useT();
+  const palette = useGroupPalette();
+  const paletteRef = useRef(palette);
   const container = useRef<HTMLDivElement>(null);
   const cardLayer = useRef<HTMLDivElement>(null);
   const ambientCanvas = useRef<HTMLCanvasElement>(null);
@@ -325,7 +344,7 @@ export default function GraphCanvas({
     const element = container.current;
     if (!element) return;
     const saved = positions.current;
-    const graph = buildGraph(data, saved);
+    const graph = buildGraph(data, saved, paletteRef.current);
     graphRef.current = graph;
     const reduced = prefersReducedMotion();
     const baseSettings = { ...inferSettings(graph), barnesHutOptimize: graph.order > 300 };
@@ -556,6 +575,10 @@ export default function GraphCanvas({
     const motes = new Map<string, { ox: number; oy: number; vx: number; vy: number; phase: number }>();
     const moving = !reduced && graph.order <= MAX_MOVING;
     let ambientFrame = 0;
+    // Sparks: now and then a dot in each group swells and sends out a ring, up to three at once and
+    // out of step, never the same dot twice running, so every group looks alive. Keyed by the group's colour.
+    const sparks = new Map<string, { key: string; start: number }[]>();
+    const nextSpark = new Map<string, number>();
     const drawAmbient = (now: number) => {
       ambientFrame = 0;
       const canvas = ambientCanvas.current;
@@ -614,6 +637,46 @@ export default function GraphCanvas({
           list.push({ key, p, r: sigma.scaleSize(display.size), color: look.color, z: look.z });
         });
         list.sort((a, b) => a.z - b.z);
+        // Each group's next spark, once its last has faded and its pause is over.
+        if (moving) {
+          const members = new Map<string, string[]>();
+          for (const { key } of list) {
+            if (graph.getNodeAttribute(key, "kind") !== "document") continue;
+            const group = graph.getNodeAttribute(key, "color") || "";
+            const keys = members.get(group);
+            if (keys) keys.push(key);
+            else members.set(group, [key]);
+          }
+          for (const [group, keys] of members) {
+            const all = sparks.get(group) ?? [];
+            const live = all.filter((s) => time - s.start < SPARK_S);
+            if (live.length !== all.length) sparks.set(group, live);
+            const next = nextSpark.get(group);
+            if (next === undefined) {
+              // Groups start out of step with each other.
+              nextSpark.set(group, time + Math.random() * 2);
+              continue;
+            }
+            if (time < next || live.length >= SPARKS_PER_GROUP) continue;
+            // A dot not sparking now, and not the one that sparked last, where the group has room for that.
+            const last = all[all.length - 1]?.key;
+            const busy = new Set(live.map((s) => s.key));
+            let free = keys.filter((k) => !busy.has(k) && k !== last);
+            if (!free.length) free = keys.filter((k) => !busy.has(k));
+            if (!free.length) continue;
+            const key = free[Math.floor(Math.random() * free.length)];
+            sparks.set(group, [...live, { key, start: time }]);
+            // The next one starts partway through this one, so up to three overlap without pulsing together.
+            nextSpark.set(group, time + 0.5 + Math.random() * 1.2);
+          }
+        }
+        const sparkOf = new Map<string, number>();
+        for (const group of sparks.values()) {
+          for (const { key, start } of group) {
+            const t = (time - start) / SPARK_S;
+            if (t >= 0 && t < 1) sparkOf.set(key, t);
+          }
+        }
         const cx = W / 2;
         const cy = H / 2;
         for (const { key, p, r, color } of list) {
@@ -637,13 +700,33 @@ export default function GraphCanvas({
 
           // New since the last visit: the dot breathes.
           const breathe = moving && fresh?.has(key) ? 1 + 0.18 * Math.sin(time * 3 + seed) : 1;
-          const radius = r * swell * breathe;
+          // A spark: the dot swells a little and eases back, with a faint glow behind it.
+          const sparkT = sparkOf.get(key);
+          const rise = sparkT === undefined ? 0 : Math.sin(Math.PI * sparkT) ** 2;
+          const radius = r * swell * breathe * (1 + 0.3 * rise);
+          if (sparkT !== undefined) {
+            ctx.globalAlpha = 0.14 * rise * (dimmedNode(key) ? 0.3 : 1);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.globalAlpha = 1;
           ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, Math.PI * 2);
           ctx.fill();
           drawnAt.set(key, { x, y, r: radius });
+          if (sparkT !== undefined) {
+            // One thin ring in the dot's own colour, spreading out and fading, slowing as it goes.
+            const k = 1 - (1 - sparkT) ** 2;
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = (1 - k) * (dimmedNode(key) ? 0.12 : 0.45);
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.arc(x, y, radius + 2 + k * 14, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         if (moving) again = true;
       }
@@ -840,6 +923,18 @@ export default function GraphCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape]);
 
+  // New group colours repaint the dots where they are.
+  useEffect(() => {
+    if (paletteRef.current === palette) return;
+    paletteRef.current = palette;
+    const graph = graphRef.current;
+    if (!graph) return;
+    graph.updateEachNodeAttributes((_, attrs) => ({ ...attrs, color: dotColor(attrs.kind, attrs.group, palette) }));
+    lastPoint.current = "";
+    sigmaRef.current?.refresh({ skipIndexation: true });
+    ambientRef.current?.();
+  }, [palette]);
+
   // New fresh documents start their rings.
   useEffect(() => {
     ambientRef.current?.();
@@ -876,15 +971,13 @@ export default function GraphCanvas({
     else runLayoutRef.current?.(true);
   }, [rearrange]);
 
-  // Moves the camera to a searched-for or picked dot.
+  // Pans the camera to a searched-for or picked dot; the zoom stays as the viewer left it.
   useEffect(() => {
     const sigma = sigmaRef.current;
     if (!sigma || !focus) return;
     const target = sigma.getNodeDisplayData(focus.id);
     if (!target) return;
-    // Zoomed in on it, where its pop-up has room; already closer, the zoom stays.
-    const ratio = Math.min(sigma.getCamera().getState().ratio, FOCUS_RATIO);
-    void sigma.getCamera().animate({ x: target.x, y: target.y, ratio }, { duration: prefersReducedMotion() ? 0 : 450 });
+    void sigma.getCamera().animate({ x: target.x, y: target.y }, { duration: prefersReducedMotion() ? 0 : 450 });
   }, [focus]);
 
   // The cards sit over sigma's own layer, so they hand it the wheel (zoom) and a press (pan) as if
@@ -1021,7 +1114,10 @@ export default function GraphCanvas({
                 zIndex: focused ? 3 : selected ? 2 : linked ? 1 : 0,
               }}
             >
-              {renderCard?.(key, cardLook)}
+              {/* Each card bobs gently on its own rhythm, so the zoomed-in case feels afloat. */}
+              <div className="graph-float size-full" style={floatStyle(key)}>
+                {renderCard?.(key, cardLook)}
+              </div>
             </button>
           );
         })}
@@ -1033,9 +1129,11 @@ export default function GraphCanvas({
             style={{ width: focusSize.width, height: focusSize.height }}
           >
             <div key={overlay.focus.key} className="graph-card-pop size-full" style={{ transformOrigin: overlay.focus.below ? "50% 0" : "50% 100%" }}>
-              {renderFocus
-                ? renderFocus(overlay.focus.key)
-                : renderCard?.(overlay.focus.key, { selected: true, focused: true, linked: false, dimmed: false })}
+              <div className="graph-float size-full" style={floatStyle(overlay.focus.key)}>
+                {renderFocus
+                  ? renderFocus(overlay.focus.key)
+                  : renderCard?.(overlay.focus.key, { selected: true, focused: true, linked: false, dimmed: false })}
+              </div>
             </div>
           </div>
         )}
@@ -1052,7 +1150,7 @@ export default function GraphCanvas({
               aria-label={compact ? t("Zoom to {name}", { name: group.label }) : undefined}
               className="pointer-events-auto absolute left-0 top-0 z-[4] flex max-w-64 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-sm will-change-transform hover:border-gold"
             >
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: groupColor(group.color) || theme.muted }} />
+              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colorAt(palette, group.color) || theme.muted }} />
               {!compact && <span className="truncate">{group.label}</span>}
               <span className="font-normal text-ink-2">{group.count}</span>
             </button>

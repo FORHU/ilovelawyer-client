@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronRight, Maximize, Minus, Plus, RotateCcw, Search, Settings2, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronRight, Maximize, Minus, Plus, RotateCcw, Search, Settings2, X } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import type { DocumentGraph, EntityType, LinkKind } from "@/lib/documents/graph";
 import { entityTypesIn, kindsIn } from "@/lib/documents/graph-view";
@@ -12,12 +12,23 @@ import {
   parseGraphSettings,
   type GraphDisplaySettings,
 } from "@/lib/documents/graph-settings";
+import {
+  COLOR_SLOTS,
+  COLOR_TEMPLATES,
+  DEFAULT_GRAPH_COLORS,
+  READY_TEMPLATES,
+  colorAt,
+  paletteOf,
+  withSlotColor,
+  type ColorTemplate,
+} from "@/lib/documents/graph-colors";
 import { entityTypeLabel, groupLabel, linkKindLabel } from "./labels";
-import { groupColor } from "./palette";
+import { useGraphColors } from "./palette";
+import { useStoredSetting } from "./stored-setting";
 
 // Every control of the graph in one floating bar, top centre: a local graph's way back and depth, Group by, the search, zoom (out, the
 // level, in, fit) and the settings gear, which opens a panel of folding sections under the bar
-// (Filters, Groups, Display, Forces).
+// (Filters, Groups, Colors, Display, Forces).
 
 /** What the viewer has chosen. Kinds are kept as the hidden ones, so a kind that appears later shows. */
 export interface ToolbarState {
@@ -36,43 +47,9 @@ function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
   return next;
 }
 
-// The settings live in localStorage; this store lets every graph on the page follow a change at once.
-const SETTINGS_EVENT = "ilovelawyer:graph-settings";
-let unsaved: string | null = null;
-
-function subscribeSettings(onChange: () => void) {
-  window.addEventListener(SETTINGS_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(SETTINGS_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function readSettings(): string | null {
-  try {
-    return window.localStorage.getItem(GRAPH_SETTINGS_STORAGE_KEY) ?? unsaved;
-  } catch {
-    return unsaved;
-  }
-}
-
 /** The display and force settings, kept in this browser like Obsidian's. */
 export function useGraphSettings(): [GraphDisplaySettings, (settings: GraphDisplaySettings) => void] {
-  // The server has no storage: it, and the first render, use the defaults.
-  const raw = useSyncExternalStore(subscribeSettings, readSettings, () => null);
-  const settings = useMemo(() => parseGraphSettings(raw), [raw]);
-  const update = useCallback((next: GraphDisplaySettings) => {
-    const value = JSON.stringify(next);
-    try {
-      window.localStorage.setItem(GRAPH_SETTINGS_STORAGE_KEY, value);
-    } catch {
-      // Storage blocked: kept for this page only.
-      unsaved = value;
-    }
-    window.dispatchEvent(new Event(SETTINGS_EVENT));
-  }, []);
-  return [settings, update];
+  return useStoredSetting(GRAPH_SETTINGS_STORAGE_KEY, parseGraphSettings);
 }
 
 /** An Obsidian-style on/off switch. */
@@ -125,7 +102,47 @@ function Section({ title, open, onToggle, children }: { title: string; open: boo
   );
 }
 
-type SectionName = "filters" | "groups" | "display" | "forces";
+type SectionName = "filters" | "groups" | "colors" | "display" | "forces";
+
+const TEMPLATES: ColorTemplate[] = [...READY_TEMPLATES, "custom"];
+
+function templateName(t: ReturnType<typeof useT>, template: ColorTemplate): string {
+  switch (template) {
+    case "classic":
+      return t("Classic");
+    case "vivid":
+      return t("Vivid");
+    case "soft":
+      return t("Soft");
+    case "earth":
+      return t("Earth");
+    case "ocean":
+      return t("Ocean");
+    case "colorblind":
+      return t("Color-blind safe");
+    case "custom":
+      return t("Custom");
+  }
+}
+
+/** A round swatch that opens the browser's colour picker. */
+function ColorSwatch({ color, label, onChange }: { color: string; label: string; onChange: (color: string) => void }) {
+  return (
+    <span
+      className="relative size-7 shrink-0 rounded-full border border-line-input shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-gold"
+      style={{ background: color }}
+    >
+      <input
+        type="color"
+        value={color}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+        title={label}
+        className="absolute inset-0 size-full cursor-pointer rounded-full opacity-0"
+      />
+    </span>
+  );
+}
 
 /** What the zoom buttons do, and the zoom level they show. */
 export interface GraphZoom {
@@ -157,6 +174,7 @@ export function GraphToolbar({
   zoom,
   shifted = false,
   selection,
+  colorGroups,
 }: {
   graph: DocumentGraph;
   state: ToolbarState;
@@ -179,6 +197,8 @@ export function GraphToolbar({
   shifted?: boolean;
   /** The selected dot's pill, under the bar. */
   selection?: ReactNode;
+  /** The groups drawn now, by name and colour place; the graph's own groups when not given. */
+  colorGroups?: { label: string; color: number }[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -189,6 +209,16 @@ export function GraphToolbar({
   const { communities } = graph.attributes;
   const filtering = state.hiddenKinds.size > 0 || state.hideOrphans || state.entityTypes.size > 0;
   const set = (patch: Partial<GraphDisplaySettings>) => onSettingsChange({ ...settings, ...patch });
+  const [colors, setColors] = useGraphColors();
+  const palette = paletteOf(colors);
+  // Each colour place in use, with the names of the groups drawn in it.
+  const slots = new Map<number, string[]>();
+  for (const group of colorGroups ?? communities.map((c, i) => ({ label: groupLabel(t, c.label, i), color: i }))) {
+    if (group.color < 0) continue;
+    const slot = group.color % COLOR_SLOTS;
+    slots.set(slot, [...(slots.get(slot) ?? []), group.label]);
+  }
+  const usedSlots = [...slots.keys()].sort((a, b) => a - b);
 
   // One field in the bar, no border of its own: a search icon, the input, and a clear button once something is typed.
   const search = (
@@ -302,6 +332,7 @@ export function GraphToolbar({
               type="button"
               onClick={() => {
                 onSettingsChange(DEFAULT_GRAPH_SETTINGS);
+                setColors(DEFAULT_GRAPH_COLORS);
                 onChange({ ...INITIAL_TOOLBAR, query: state.query });
               }}
               aria-label={t("Restore defaults")}
@@ -363,7 +394,7 @@ export function GraphToolbar({
                           onClick={() => first && onPickGroup(first.key)}
                           className="flex min-h-10 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-subtle"
                         >
-                          <span aria-hidden className="inline-block size-3 shrink-0 rounded-full" style={{ background: groupColor(i) }} />
+                          <span aria-hidden className="inline-block size-3 shrink-0 rounded-full" style={{ background: colorAt(palette, i) }} />
                           <span className="min-w-0 flex-1 truncate">{groupLabel(t, group.label, i)}</span>
                           <span className="text-ink-2">{group.size}</span>
                         </button>
@@ -374,6 +405,69 @@ export function GraphToolbar({
               ) : (
                 <p className="text-ink-2">{t("No groups yet.")}</p>
               )}
+            </Section>
+
+            <Section title={t("Colors")} open={sections.has("colors")} onToggle={() => flip("colors")}>
+              <div role="radiogroup" aria-label={t("Color template")} className="space-y-1">
+                {TEMPLATES.map((template) => {
+                  const on = colors.template === template;
+                  const swatches = template === "custom" ? colors.custom : COLOR_TEMPLATES[template];
+                  return (
+                    <button
+                      key={template}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setColors({ ...colors, template })}
+                      className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2 text-left focus-visible:outline-2 ${
+                        on ? "border-gold bg-subtle" : "border-transparent hover:bg-subtle"
+                      }`}
+                    >
+                      <span aria-hidden className="flex shrink-0 -space-x-1">
+                        {swatches.slice(0, 6).map((color, i) => (
+                          <span key={i} className="size-3.5 rounded-full ring-2 ring-surface" style={{ background: color }} />
+                        ))}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{templateName(t, template)}</span>
+                      {on && <Check aria-hidden className="size-4 shrink-0 text-gold" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <fieldset className="mt-3">
+                <legend className="text-xs font-medium uppercase tracking-wide text-ink-2">{t("Group colors")}</legend>
+                {usedSlots.length ? (
+                  <ul className="mt-1 space-y-1">
+                    {usedSlots.map((slot) => {
+                      const names = (slots.get(slot) ?? []).join(", ");
+                      return (
+                        <li key={slot} className="flex min-h-10 items-center gap-2.5 px-1">
+                          <ColorSwatch
+                            color={palette[slot]}
+                            label={t("Color for {name}", { name: names })}
+                            onChange={(color) => setColors(withSlotColor(colors, slot, color))}
+                          />
+                          <span className="min-w-0 flex-1 truncate" title={names}>
+                            {names}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="mt-2 grid grid-cols-5 gap-2">
+                    {palette.map((color, slot) => (
+                      <ColorSwatch
+                        key={slot}
+                        color={color}
+                        label={t("Color {number}", { number: String(slot + 1) })}
+                        onChange={(next) => setColors(withSlotColor(colors, slot, next))}
+                      />
+                    ))}
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-ink-2">{t("Changing a color saves your own set as Custom.")}</p>
+              </fieldset>
             </Section>
 
             <Section title={t("Display")} open={sections.has("display")} onToggle={() => flip("display")}>

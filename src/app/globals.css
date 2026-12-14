@@ -328,8 +328,23 @@ html[data-keyboard="true"] .keyboard-hide {
 .graph-card-pop {
   animation: graph-card-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+/* Preview cards on the graph float: a slow bob with a slight sway. Transform only, so it stays on the GPU. */
+@keyframes graph-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.4deg);
+  }
+}
+.graph-float {
+  animation: graph-float 5s ease-in-out infinite;
+  will-change: transform;
+}
 @media (prefers-reduced-motion: reduce) {
-  .graph-card-pop {
+  .graph-card-pop,
+  .graph-float {
     animation: none;
   }
 }
