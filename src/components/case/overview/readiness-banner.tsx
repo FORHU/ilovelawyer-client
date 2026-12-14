@@ -28,8 +28,9 @@ export function ReadinessBanner({
 }) {
   // An empty list from the API is as good as none: there is nothing to count.
   const site = useSite();
-  const fromApi = !!intake.completeness && intake.completeness.criteria.length > 0;
-  const criteria = fromApi ? intake.completeness!.criteria : caseBasics(c, intake, site.regionQuestion);
+  const fromApi = !intake.basics?.length && !!intake.completeness?.criteria.length;
+  const lawyerReady = intake.completeness?.ready === true;
+  const criteria = fromApi ? intake.completeness!.criteria : intake.basics ?? caseBasics(c, intake, site.regionQuestion);
   // Updating the overview is the AI's job, so a site whose AI isn't open has no Update.
   const aiOpen = site.additionalAi;
   const met = criteria.filter((cr) => cr.met).length;
@@ -47,7 +48,7 @@ export function ReadinessBanner({
       <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-[10px] font-semibold uppercase tracking-[1px] text-ink-2">
-            {!fromApi ? t("Your case so far") : left === 0 ? t("Ready for a lawyer") : t("Lawyer readiness")}
+            {lawyerReady ? t("Ready for a lawyer") : fromApi ? t("Lawyer readiness") : t("Your case so far")}
           </span>
           <span className="font-display text-[22px] tracking-[-0.02em]">
             {fromApi ? t("{met} of {total} things a lawyer needs", { met, total: criteria.length }) : t("{met} of {total} basics covered", { met, total: criteria.length })}
@@ -111,7 +112,7 @@ export function ReadinessBanner({
               ? t("The basics are covered.")
               : t("{left} of the basics still to cover. Add them in the case details.", { left })
             : left === 0
-              ? fromApi
+              ? lawyerReady
                 ? t("You have what a lawyer needs to get started.")
                 : t("The basics are covered. Keep going in the interview to add the detail.")
               : fromApi
