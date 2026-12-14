@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUp, Loader2, Mic, Square, WifiOff, X } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -190,6 +190,14 @@ function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }
   useEffect(() => {
     if (!mobile && currentId) box.current?.focus({ preventScroll: true });
   }, [currentId, mobile]);
+  // The box grows with the message, up to 200px (as the Interview tab's does), then scrolls. Also
+  // re-measured when recording ends, since the box comes back new then.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [q.text, listening]);
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -219,19 +227,34 @@ function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }
           ))}
         </QuickReplies>
       )}
-      <ComposerPill>
-        {listening ? (
-          <>
-            <ComposerButton onClick={q.recorder.cancel} aria-label={t("Cancel recording")}>
-              <X size={20} aria-hidden="true" />
-            </ComposerButton>
-            <Waveform levels={q.recorder.levels} bars={28} className="h-11 min-w-0 flex-1 overflow-hidden" />
-            <ComposerButton tone="send" onClick={q.recorder.stop} disabled={q.recorder.phase !== "recording"} aria-label={t("Stop recording")}>
-              <Square size={16} className="fill-current" aria-hidden="true" />
-            </ComposerButton>
-          </>
-        ) : (
-          <>
+      {listening ? (
+        <ComposerPill>
+          <ComposerButton onClick={q.recorder.cancel} aria-label={t("Cancel recording")}>
+            <X size={20} aria-hidden="true" />
+          </ComposerButton>
+          <Waveform levels={q.recorder.levels} bars={28} className="h-11 min-w-0 flex-1 overflow-hidden" />
+          <ComposerButton tone="send" onClick={q.recorder.stop} disabled={q.recorder.phase !== "recording"} aria-label={t("Stop recording")}>
+            <Square size={16} className="fill-current" aria-hidden="true" />
+          </ComposerButton>
+        </ComposerPill>
+      ) : (
+        // A card: the message across its full width, growing as it's written, and the voice and
+        // send buttons on a row of their own beneath it.
+        <div className="flex flex-col rounded-[22px] border border-line-input bg-surface p-1.5 transition-colors focus-within:border-ink-2">
+          <textarea
+            ref={box}
+            id="question-answer"
+            rows={1}
+            value={q.text}
+            onChange={(e) => q.setText(e.target.value)}
+            onKeyDown={onKey}
+            maxLength={q.state?.messages ? 8000 : 1500}
+            placeholder={q.state?.messages ? t("Message") : t("Type your answer")}
+            aria-label={q.state?.messages ? t("Message") : t("Type your answer")}
+            enterKeyHint="send"
+            className="block min-h-11 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-base leading-6 text-ink outline-none placeholder:text-muted"
+          />
+          <div className="flex items-center justify-end gap-1.5">
             <ComposerButton
               onClick={q.recorder.start}
               disabled={q.saving || !q.online}
@@ -240,25 +263,12 @@ function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }
             >
               <Mic size={20} aria-hidden="true" />
             </ComposerButton>
-            <textarea
-              ref={box}
-              id="question-answer"
-              rows={1}
-              value={q.text}
-              onChange={(e) => q.setText(e.target.value)}
-              onKeyDown={onKey}
-              maxLength={q.state?.messages ? 8000 : 1500}
-              placeholder={q.state?.messages ? t("Message") : t("Type your answer")}
-              aria-label={q.state?.messages ? t("Message") : t("Type your answer")}
-              enterKeyHint="send"
-              className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-ink outline-none placeholder:text-muted"
-            />
             <ComposerButton tone="send" onClick={q.sendText} disabled={!q.text.trim() || q.saving || !q.online} aria-label={t("Send")}>
               <ArrowUp size={20} aria-hidden="true" />
             </ComposerButton>
-          </>
-        )}
-      </ComposerPill>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
         {/* Suggestions are mentioned only when there are some to tap. */}
         {listening ? (
