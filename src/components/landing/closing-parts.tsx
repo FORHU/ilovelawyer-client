@@ -273,11 +273,6 @@ export function LandingFooterView({
           </div>
         </div>
         <div className="flex flex-col gap-5 border-t border-(--band-ink)/12 pt-6">
-          {text.legalNote && (
-            <p className="m-0 max-w-[900px] text-pretty text-[13px] leading-[1.6] text-(--band-ink)/60">
-              <CopyText text={text.legalNote} />
-            </p>
-          )}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <SocialLinks className="-ms-2.5" />
             <span className="text-[14px]">© ilovelawyer</span>

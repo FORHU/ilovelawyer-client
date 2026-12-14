@@ -39,10 +39,9 @@ export type IntakeChatProps = {
 export type IntakeController = ReturnType<typeof useIntakeController>;
 export type IntakeViewProps = IntakeChatProps & { controller: IntakeController };
 
-export const REGIONS: { value: CaseRegion; label: string }[] = [
-  ...UK_JURISDICTIONS.map((j) => ({ value: j, label: j })),
-  { value: "OUTSIDE_UK", label: msg("Outside the UK") },
-];
+// The UK's three parts only: "Outside the UK" isn't offered (no lawyers outside the UK; the API
+// refuses it).
+export const REGIONS: { value: CaseRegion; label: string }[] = UK_JURISDICTIONS.map((j) => ({ value: j, label: j }));
 
 /** Translation keys: shown, and sent as the first message, through t() in the client's language. */
 export const STARTERS = [msg("I lost my job"), msg("A problem with my landlord"), msg("Someone owes me money")];

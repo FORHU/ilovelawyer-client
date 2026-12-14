@@ -103,7 +103,7 @@ export const COMPANY = {
 /** The customer contact for every site. */
 export const SUPPORT_EMAIL = "ilovelawyer@forhu.ai";
 
-/** The English footer line saying who runs the site, for the UK and Philippine pages. */
+/** Who runs the site, in English: the UK Privacy Policy's "Who we are". (No site's footer shows it.) */
 export const OPERATOR_NOTE = `ilovelawyer is operated by ${COMPANY.name}, a Delaware corporation (File No. ${COMPANY.fileNo}). Representative: ${COMPANY.representative}. ${COMPANY.address}. Contact: ${SUPPORT_EMAIL}.`;
 
 /** A block is a paragraph, or a list of items. */

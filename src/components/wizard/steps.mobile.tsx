@@ -23,10 +23,9 @@ import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
 // The phone's version of the four steps. Same questions and same store as the desktop steps, laid
 // out for a thumb: one column, no cards inside cards, pickers in sheets, and full-width choices.
 
-const REGIONS: { value: CaseRegion; label: string }[] = [
-  ...UK_JURISDICTIONS.map((j) => ({ value: j, label: j })),
-  { value: "OUTSIDE_UK", label: "Outside the UK" },
-];
+// The UK's three parts only: "Outside the UK" isn't offered (no lawyers outside the UK; the API
+// refuses it).
+const REGIONS: { value: CaseRegion; label: string }[] = UK_JURISDICTIONS.map((j) => ({ value: j, label: j }));
 
 /** A step: its question, a line of help, then the fields. No card around it. */
 function MobileStep({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
@@ -149,7 +148,7 @@ function RegionFieldMobile({ value, onChange, error }: { value: CaseRegion | "";
     <div id="field-region" tabIndex={-1} className="flex flex-col gap-2 outline-none" role="radiogroup" aria-label="Which part of the UK?">
       <WizardLabel>Which part of the UK? *</WizardLabel>
       <div className="grid grid-cols-2 gap-2">
-        {REGIONS.map((r) => (
+        {REGIONS.map((r, i) => (
           <button
             key={r.value}
             type="button"
@@ -159,7 +158,8 @@ function RegionFieldMobile({ value, onChange, error }: { value: CaseRegion | "";
             data-no-tap
             className={cn(
               "min-h-12 rounded-card border-[1.5px] px-3 text-[15px] font-medium transition-colors active:bg-chip",
-              r.value === "OUTSIDE_UK" && "col-span-2",
+              // Two columns: the odd one out, the last, takes the full row.
+              i === REGIONS.length - 1 && "col-span-2",
               value === r.value ? "border-gold bg-surface text-ink" : "border-line bg-surface text-ink-2",
             )}
           >

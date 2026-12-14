@@ -32,9 +32,12 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
 
   const [title, setTitle] = useState(c.title);
   const [areas, setAreas] = useState<string[]>(c.areas.map((a) => a.code));
-  // Starts unset when nobody has said where the case is: saving then leaves it unset, rather than
-  // quietly writing "outside the UK" (#973).
+  // Starts unset when nobody has said where the case is: saving then leaves it unset (#973). An older
+  // case marked outside the UK also starts unset, and must pick one of the three before it's saved:
+  // "outside the UK" isn't offered any more.
   const [region, setRegion] = useState<CaseRegion | "">(caseRegion(c));
+  const markedOutsideUk = !c.ukJurisdiction && !!c.outsideUk;
+  const [regionErr, setRegionErr] = useState(false);
   // Which part of the UK is asked on the UK site only.
   const { regionQuestion, clientRequests, placeExample } = useSite();
   const t = useT();
@@ -50,10 +53,12 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
   const [error, setError] = useState("");
 
   const save = () => {
-    if (!title.trim() || areas.length === 0 || ownAmountError(budget)) {
+    const regionMissing = regionQuestion && markedOutsideUk && !region;
+    if (!title.trim() || areas.length === 0 || ownAmountError(budget) || regionMissing) {
       setTitleErr(!title.trim());
       setAreasErr(areas.length === 0);
       setBudgetErr(!!ownAmountError(budget));
+      setRegionErr(regionMissing);
       return;
     }
     setError("");
@@ -113,9 +118,17 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
       {regionQuestion && (
         <RegionField
           value={region}
-          onChange={setRegion}
+          onChange={(r) => {
+            setRegion(r);
+            setRegionErr(false);
+          }}
+          error={regionErr}
           disabled={locked}
-          hint="A case can't move outside the UK while a lawyer request is open."
+          hint={
+            markedOutsideUk
+              ? "This case was marked outside the UK, which we no longer offer. Pick the part of the UK it's in."
+              : "The law is different in each, so this decides the rules we use and, later, the right lawyer."
+          }
         />
       )}
       <div className="flex flex-col gap-2">

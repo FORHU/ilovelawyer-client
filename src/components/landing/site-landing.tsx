@@ -57,7 +57,6 @@ export function SiteLanding({ copy }: { copy: SiteLandingCopy }) {
         <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 text-[14px] md:flex-row md:items-center md:justify-between">
           <div className="flex max-w-[460px] flex-col gap-2 text-(--muted)">
             <span>{copy.disclaimer}</span>
-            <span className="text-[13px]">{copy.legalNote}</span>
             <SocialLinks className="-ms-2.5" />
           </div>
           <nav aria-label={copy.legal.label} className="flex flex-wrap gap-x-5 gap-y-2">
