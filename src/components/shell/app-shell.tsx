@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
         {!mobile && <DesktopHeader />}
         {user?.role === "USER" && <PrivacyNoticeBanner key={user.id} userId={user.id} />}
-        {site.code === "PH" && user?.role === "USER" && <PhAiModelNotice key={user.id} userId={user.id} />}
+        {site.code === "PH" && user?.role === "USER" && <PhAiModelNotice key={`ph-ai-notice-${user.id}`} userId={user.id} />}
         {children}
       </div>
       {mobile ? <MobileBottom /> : null}
