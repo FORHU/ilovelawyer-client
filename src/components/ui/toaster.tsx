@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -21,15 +21,31 @@ function ToastCard({ toast }: { toast: Toast }) {
   const dismiss = useToasts((s) => s.dismiss);
   const t = useT();
   const tone = TONES[toast.tone ?? "success"];
+  // The clock stops while the pointer is over the toast or focus is in it, so it doesn't close
+  // while someone is reading it or tabbing to its link, and picks up where it left off after.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const remaining = useRef(toast.durationMs ?? TOAST_MS);
+  const paused = hovered || focused;
   useEffect(() => {
     // null: it stays until the person dismisses it.
-    if (toast.durationMs === null) return;
-    const id = setTimeout(() => dismiss(toast.id), toast.durationMs ?? TOAST_MS);
-    return () => clearTimeout(id);
-  }, [toast.id, toast.durationMs, dismiss]);
+    if (toast.durationMs === null || paused) return;
+    const started = Date.now();
+    const id = setTimeout(() => dismiss(toast.id), remaining.current);
+    return () => {
+      clearTimeout(id);
+      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+    };
+  }, [toast.id, toast.durationMs, paused, dismiss]);
 
   return (
     <div
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
       role={toast.tone === "error" ? "alert" : "status"}
       className={cn("pointer-events-auto flex w-full max-w-[400px] items-start gap-3 rounded-card border bg-surface p-4 shadow-[0_10px_30px_rgb(0_0_0/0.12)]", tone.border)}
       style={{ animation: "fade-in .15s ease" }}
