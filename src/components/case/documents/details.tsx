@@ -11,6 +11,7 @@ import { useFolderPath, useMoveToFolder } from "@/lib/cases/folders";
 import { MoveToFolderModal } from "./folder-dialogs";
 import type { CaseDocument, MissingEvidenceItem } from "@/lib/types";
 import { documentMeta, failureMessage, useDocumentStatus } from "../document-row";
+import { ConnectedDocuments } from "../graph/connected-documents";
 
 export function DocumentDetails({
   caseId,
@@ -104,6 +105,7 @@ export function DocumentDetails({
           <p className="mt-2 text-sm text-ink-2">{t("Nothing in your overview comes from this file yet.")}</p>
         )}
       </div>
+      {doc.status === "READY" && <ConnectedDocuments caseId={caseId} documentId={doc.id} documentName={doc.name} />}
       <p className="text-xs text-ink-2">
         {t(
           "Only you can see this file. A lawyer sees it once you confirm them — before that, they only see an anonymised summary.",

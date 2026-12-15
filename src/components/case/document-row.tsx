@@ -116,7 +116,7 @@ export function KindBadge({ name, size = "md" }: { name: string; size?: "md" | "
 /** Opens a document over the page (a short-lived link from the API, shown in DocumentPreviewModal).
  * One at a time: while a link is being fetched, a second click does nothing, and it says which
  * document is opening or failed. Render `modal` once in the view that uses it. */
-export function useOpenDocument(caseId: string, documents: Pick<CaseDocument, "id" | "name">[]) {
+export function useOpenDocument(caseId: string, documents: readonly Pick<CaseDocument, "id" | "name">[]) {
   const link = useDocumentUrlMutation(caseId);
   const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
   const [opened, setOpened] = useState<{ name: string; url: string } | null>(null);
