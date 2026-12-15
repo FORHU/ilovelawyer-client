@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // (and lose what was typed, the open modals or the scroll position).
   return (
     <FirstCaseProvider>
-    <div className={mobile ? "flex h-dvh min-h-0 flex-col overflow-hidden" : "flex h-dvh min-h-0 overflow-hidden"}>
+    <div data-pull-scope className={mobile ? "flex h-dvh min-h-0 flex-col overflow-hidden" : "flex h-dvh min-h-0 overflow-hidden"}>
       <LandingWatcher />
       {mobile ? <MobileTop name={user?.name || ""} /> : <DesktopSide />}
       <div ref={setContent} className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">

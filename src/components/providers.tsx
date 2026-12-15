@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/fetch";
 import { SiteProvider } from "@/components/site/site-provider";
 import { LanguageProvider } from "@/components/site/language-provider";
 import { useSiteTheme } from "@/lib/theme";
+import { PagePullToRefresh } from "@/components/shell/pull-to-refresh";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -51,7 +52,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <LegalRouteTracker />
       </Suspense>
       <SiteProvider>
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          {children}
+          {/* Pull down to refresh on every page outside the signed-in shell (sign in, sign up, recover…). */}
+          <PagePullToRefresh />
+        </LanguageProvider>
       </SiteProvider>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
