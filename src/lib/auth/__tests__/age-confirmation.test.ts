@@ -22,18 +22,18 @@ import { translate } from "@/lib/i18n/translate";
 const fetch = vi.mocked(apiFetch);
 const bodyOf = (call: number) => JSON.parse(String(fetch.mock.calls[call][1]?.body));
 
-// "I am 18 or older" at sign-up (ilovelawyer-api#771): asked on KR only, and sent to the API only
-// when ticked.
+// "I am 18 or older" at sign-up (ilovelawyer-api#771): asked on every site (KR first, then UK and
+// PH), and sent to the API only when ticked.
 describe("18+ confirmation at sign-up", () => {
   beforeEach(() => {
     fetch.mockReset();
     fetch.mockResolvedValue({} as never);
   });
 
-  it("is asked on the KR site only", () => {
+  it("is asked on every site", () => {
     expect(SITES.KR.asksAgeConfirmation).toBe(true);
-    expect(SITES.UK.asksAgeConfirmation).toBe(false);
-    expect(SITES.PH.asksAgeConfirmation).toBe(false);
+    expect(SITES.UK.asksAgeConfirmation).toBe(true);
+    expect(SITES.PH.asksAgeConfirmation).toBe(true);
   });
 
   it("sends confirmedAdult with a password sign-up only when ticked", async () => {

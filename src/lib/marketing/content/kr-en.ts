@@ -4,12 +4,11 @@
 // comes apart from the Korean page's shape or brings back quote and matching language.
 //
 // The wording keeps the 20 Nov review's limits (#160): no "quote" or matching language, no promise
-// the product can't back up, the generative-AI notice, and the operator named in the footer. The
+// the product can't back up, and the generative-AI notice. The
 // revenue card (trust.cards[2]) and the lawyer-fee card (fees.cards[1]) are only true once the
 // platform fee and intro fee are off for Korea (KAN-31, KAN-32).
 
-import { sellerRegistrationLine } from "../kr-seller";
-import { COMPANY, SUPPORT_EMAIL } from "../copy";
+import { SUPPORT_EMAIL } from "../copy";
 import { KR_PROBLEMS_EN } from "./kr-problems-en";
 import { KR_START_PROBLEM } from "./kr-problems";
 import type { LandingContent } from "./types";
@@ -341,7 +340,5 @@ export const KR_EN_CONTENT: LandingContent = {
     privacy: "Privacy Policy",
     refunds: "Refunds Policy",
     supportEmail: SUPPORT_EMAIL,
-    // Korea's operator line includes the registration pair once the documents are confirmed.
-    legalNote: `ilovelawyer is operated by ${COMPANY.name}, a Delaware corporation (File No. ${COMPANY.fileNo}). Representative: ${COMPANY.representative}. ${COMPANY.address}.${sellerRegistrationLine("en")} Contact: ${SUPPORT_EMAIL}. ilovelawyer is not a law firm and does not give legal advice. The lawyers on the platform are independent lawyers registered with the Korean Bar Association.`,
   },
 };

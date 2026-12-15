@@ -352,7 +352,7 @@ export function IntakeChatDesktop({ creating, error, onCreate, onEditDetails, ha
                   <Row label={t("Type of issue")}>{areaNames || t("Not set")}</Row>
                   {regionQuestion && (
                     <Row label={t("Part of the UK")}>
-                      {draft.region ? (draft.region === "OUTSIDE_UK" ? t("Outside the UK") : draft.region) : t("Not set")}
+                      {draft.region || t("Not set")}
                     </Row>
                   )}
                   {draft.where && <Row label={t("Town or city")}>{draft.where}</Row>}
