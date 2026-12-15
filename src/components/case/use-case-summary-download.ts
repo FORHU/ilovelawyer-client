@@ -10,12 +10,12 @@ import {
   caseSummaryFilename,
   emptySummaryProblem,
   preparingSummaryProblem,
+  refreshSummaryProblem,
   summaryAvailability,
   summaryProblemOf,
   type SummaryProblem,
 } from "@/lib/cases/case-summary";
 import { saveBlob } from "@/lib/download";
-import { formatDay } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { Case, CaseIntake } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
@@ -62,16 +62,13 @@ export function useCaseSummaryDownload(c: Case, { inline = false, format = "pdf"
     const intake = queryClient.getQueryData<CaseIntake>(caseKeys.intake(userId, c.id));
     const availability = summaryAvailability(intake);
     if (availability === "empty") return report(emptySummaryProblem(t));
+    if (availability === "stale" || availability === "failed") return report(refreshSummaryProblem(availability, t));
     if (availability === "preparing") return report(preparingSummaryProblem(t));
 
     mutation.mutate(undefined, {
       onSuccess: ({ blob, filename }) => {
         saveBlob(blob, filename ?? (format === "zip" ? caseBundleFilename(c.title) : caseSummaryFilename(c.title)));
-        const asOf = intake?.status === "STALE" && intake.generatedAt ? formatDay(intake.generatedAt) : null;
-        const title = format === "zip" ? t("Case files downloaded") : t("Case summary downloaded");
-        toast.success(title, {
-          description: asOf ? t("From your overview as of {date}. Anything added since isn't in it.", { date: asOf }) : undefined,
-        });
+        toast.success(format === "zip" ? t("Case files downloaded") : t("Case summary downloaded"));
       },
       onError: (err) => report(summaryProblemOf(err, t)),
     });

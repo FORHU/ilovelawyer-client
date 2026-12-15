@@ -16,16 +16,11 @@ import { useSite } from "@/components/site/site-provider";
 import type { StoryFact } from "@/lib/cases/api";
 import { useStory, type StoryController, type StoryProps } from "./use-story";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { directoryHref } from "@/components/lawyers/case-route";
 import { StoryFilePicker, StoryUploadStatus } from "./story-files";
 import { StoryLines } from "./story-lines";
-import { useQuestionsQuery } from "@/lib/cases/questions";
-
-function StoryReply({ caseId }: { caseId: string }) {
-  const last = useQuestionsQuery(caseId).data?.messages?.at(-1);
-  return last?.role === "assistant" ? <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p> : null;
-}
-
 /** The story-first way into a new case: "What would you like help with?", by voice or typing, then
  * "Here's your story so far" once the AI has read it. Phone and desktop share the screens; only
  * where the buttons sit differs (a bar at the bottom on a phone, under the text on a desktop). */
@@ -643,13 +638,13 @@ function ScreenBody({ s }: { s: StoryController }) {
       ) : (
         <p className="whitespace-pre-wrap text-[15.5px] leading-[1.55] text-ink">{s.intake?.summary || s.text.trim()}</p>
       )}
-      {s.caseId && <StoryReply caseId={s.caseId} />}
     </>
   );
 }
 
 function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) {
   const canRequest = useSite().clientRequests === "open";
+  const router = useRouter();
   const t = useT();
   const mobile = useDevice() === "mobile";
   const name = screenName(s);
@@ -698,10 +693,10 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   const caseId = s.caseId!;
   return (
     <>
-      <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
+      <Link href={`/cases/${encodeURIComponent(caseId)}?tab=conversation`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
       {s.reading === "unread" && <Link href={`/cases/${encodeURIComponent(caseId)}/evidence`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Add your proof")}</Link>}
       <Button variant="soft" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
-      {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}
+      {canRequest && <ActionMenu label={t("More actions")} items={[{ label: t("Request a lawyer"), onSelect: () => router.push(directoryHref(caseId)) }]} />}
       {(s.reading === "understood" || s.reading === "unread") && <Button variant="quiet" size="sm" className={wide} onClick={s.openFix}>{t("Something’s not right")}</Button>}
     </>
   );

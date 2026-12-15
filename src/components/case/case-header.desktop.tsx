@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { ProgressBar, type ProgressTone } from "@/components/ui/progress-bar";
-import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { usePayment } from "@/lib/payment-store";
@@ -75,7 +74,6 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
             </span>
           )}
         </button>}
-        <GetLawyerAction caseId={c.id} />
         <ActionMenu
           label={t("More actions")}
           tourId="case-menu"

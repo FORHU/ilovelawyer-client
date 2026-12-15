@@ -2,10 +2,9 @@
 
 import { ErrorBox } from "@/components/ui/banner";
 import { CaseDetails } from "@/components/case/overview/case-details";
-import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
+import { OverviewStatus } from "@/components/case/overview/readiness-banner";
 import { DownloadSummaryButton } from "./download-summary";
-import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
-import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
+import { buildSections, ChosenLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
 import { CaseTimeline } from "./case-timeline";
 import { useOverview } from "./use-overview";
@@ -37,7 +36,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-14 pt-7 md:px-10">
         <h2 className="sr-only">{t("Overview")}</h2>
 
-        <ReadinessBanner c={c} intake={intake} updatePending={updatePending} onUpdate={onUpdate} onContinue={onOpenChat} />
+        <OverviewStatus intake={intake} updatePending={updatePending} onUpdate={onUpdate} />
         {updateError && <ErrorBox message={updateError} />}
 
         {aiOpen ? (
@@ -64,8 +63,6 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
               {doubleCheck}
               {deadlines}
               <CaseDetails c={c} defaultOpen={!intake.generatedAt && intake.status !== "RUNNING"} />
-              <GetLawyerCard caseId={c.id} />
-              <InviteOwnLawyerCard caseId={c.id} />
             </aside>
           </div>
         ) : (

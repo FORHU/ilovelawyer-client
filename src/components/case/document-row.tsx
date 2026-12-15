@@ -119,15 +119,15 @@ export function KindBadge({ name, size = "md" }: { name: string; size?: "md" | "
 export function useOpenDocument(caseId: string, documents: Pick<CaseDocument, "id" | "name">[]) {
   const link = useDocumentUrlMutation(caseId);
   const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
-  const [opened, setOpened] = useState<{ name: string; url: string } | null>(null);
-  const open = (id: string) => {
+  const [opened, setOpened] = useState<{ name: string; url: string; page?: number } | null>(null);
+  const open = (id: string, page?: number) => {
     if (link.isPending) return;
     setFailure(null);
     link.mutate(id, {
       onSuccess: ({ url }) => {
         // The API's link is a path on this app (app/files/[token]); the viewer needs it absolute to fetch it.
         const name = documents.find((d) => d.id === id)?.name ?? tr("Document");
-        setOpened({ name, url: new URL(url, window.location.origin).href });
+        setOpened({ name, page, url: new URL(url, window.location.origin).href });
       },
       onError: (err) =>
         setFailure({ id, message: err instanceof ApiError && err.code === "DOCUMENT_ORIGINAL_UNAVAILABLE" ? tr("The original file is unavailable.") : err.message }),
@@ -138,7 +138,7 @@ export function useOpenDocument(caseId: string, documents: Pick<CaseDocument, "i
     openingId: link.isPending ? (link.variables ?? null) : null,
     failure,
     errorFor: (id: string) => (failure?.id === id ? failure.message : undefined),
-    modal: opened ? <DocumentPreviewModal name={opened.name} url={opened.url} onClose={() => setOpened(null)} /> : null,
+    modal: opened ? <DocumentPreviewModal name={opened.name} url={opened.url} page={opened.page} onClose={() => setOpened(null)} /> : null,
   };
 }
 

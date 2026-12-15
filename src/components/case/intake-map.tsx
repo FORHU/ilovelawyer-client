@@ -5,17 +5,34 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, FileText, MessageSquare, Network } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useSession } from "@/lib/auth/session";
-import { conversationKeys, getIntakeMap } from "@/lib/cases/conversations";
+import { useOpenDocument } from "./document-row";
+import type { CaseDocument } from "@/lib/types";
+import { Modal } from "@/components/ui/modal";
+import { conversationKeys, getIntakeMap, getIntakeSource, type IntakeMap } from "@/lib/cases/conversations";
 
-export function CaseIntakeMap({ caseId, openMessage, openDocument }: {
-  caseId: string; openMessage: (messageId: string) => void; openDocument: (documentId: string) => void;
+export function CaseIntakeMap({ caseId, documents }: {
+  caseId: string; documents: Pick<CaseDocument, "id" | "name">[];
 }) {
   const t = useT();
   const userId = useSession((s) => s.user?.id);
   const map = useQuery({ queryKey: conversationKeys.map(userId, caseId), queryFn: () => getIntakeMap(caseId), enabled: !!userId, staleTime: 0 });
   const [selected, setSelected] = useState("");
   const [filter, setFilter] = useState("");
-  const nodes = map.data?.nodes ?? [];
+  const [selection, setOpened] = useState<IntakeMap["sources"][number] | null>(null);
+  const opened = selection && map.data?.sources.find((s) =>
+    s.nodeId === selection.nodeId && s.messageId === selection.messageId && s.documentId === selection.documentId
+    && s.page === selection.page && s.quote === selection.quote);
+  const opener = useOpenDocument(caseId, documents);
+  function openDocument(id: string, page?: number) {
+    setOpened(null);
+    opener.open(id, page);
+  }
+  const filed = useQuery({
+    queryKey: ["intake-source", userId, caseId, opened?.messageId],
+    queryFn: () => getIntakeSource(caseId, opened!.messageId!),
+    enabled: !!userId && !!opened?.messageId,
+  });
+  const nodes = map.isSuccess ? map.data.nodes : [];
   const matches = nodes.filter((node) => `${node.label} ${node.kind}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
   const active = matches.find((node) => node.id === selected) ?? matches[0];
   const related = map.data?.edges.filter((edge) => edge.from === active?.id || edge.to === active?.id) ?? [];
@@ -57,8 +74,8 @@ export function CaseIntakeMap({ caseId, openMessage, openDocument }: {
               <ol className="mt-2 space-y-3">{sources.map((source, i) => <li key={i} className="text-sm">
                 {source.quote && <blockquote className="mb-1 whitespace-pre-wrap break-words border-l-2 border-gold pl-2 text-ink-2">{source.quote}</blockquote>}
                 <div className="flex flex-wrap items-center gap-x-4">
-                  {source.messageId && <button type="button" onClick={() => openMessage(source.messageId!)} className="flex min-h-10 items-center gap-1 underline"><MessageSquare size={14} />{t("Open message")}</button>}
-                  {source.documentId && <button type="button" onClick={() => openDocument(source.documentId!)} className="flex min-h-10 items-center gap-1 underline"><FileText size={14} />{t("Open document")}</button>}
+                  {source.messageId && <button type="button" onClick={() => setOpened(source)} className="flex min-h-10 items-center gap-1 underline"><MessageSquare size={14} />{t("Open message")}</button>}
+                  {source.documentId && <button type="button" onClick={() => source.quote ? setOpened(source) : openDocument(source.documentId!)} className="flex min-h-10 items-center gap-1 underline"><FileText size={14} />{source.quote ? t("Open passage") : t("Open document")}</button>}
                   {source.page != null && <span className="text-muted">{t("Page {page}", { page: source.page })}</span>}
                 </div>
               </li>)}</ol>
@@ -66,6 +83,21 @@ export function CaseIntakeMap({ caseId, openMessage, openDocument }: {
           </div>}
         </div>}
       </div>
+      <Modal open={!!opened} onClose={() => setOpened(null)} title={t("Where this came from")}>
+        {opened?.messageId && (filed.isFetching || filed.isPending ? <p role="status">{t("Loading…")}</p>
+          : filed.isError ? <p role="alert">{filed.error.message} <button type="button" className="underline" onClick={() => void filed.refetch()}>{t("Try again")}</button></p>
+          : <>
+            <p className="whitespace-pre-wrap break-words">{filed.data.text}</p>
+            {filed.data.documentIds.map((id) => <button key={id} type="button" className="min-h-10 text-left underline" onClick={() => openDocument(id)}>{byId.get(id)?.label ?? t("Open document")}</button>)}
+          </>)}
+        {opened?.documentId && <>
+          <p>{byId.get(opened.documentId)?.label} {opened.page != null && t("Page {page}", { page: opened.page })}</p>
+          <blockquote className="whitespace-pre-wrap break-words border-l-2 border-gold pl-3">{opened.quote}</blockquote>
+          <button type="button" className="min-h-10 text-left underline" onClick={() => openDocument(opened.documentId!, opened.page)}>{t("Open document")}</button>
+        </>}
+      </Modal>
+      {opener.failure && <p role="alert" className="mt-2 text-sm text-error">{opener.failure.message}</p>}
+      {opener.modal}
     </section>
   );
 }

@@ -3,10 +3,9 @@
 import { ErrorBox } from "@/components/ui/banner";
 import { ScreenScroller } from "@/components/shell/pull-to-refresh";
 import { CaseDetails } from "@/components/case/overview/case-details";
-import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
+import { OverviewStatus } from "@/components/case/overview/readiness-banner";
 import { DownloadSummaryButton } from "./download-summary";
-import { InviteOwnLawyerCard } from "./invite-own-lawyer-card";
-import { buildSections, ChosenLawyerCard, GetLawyerCard, NothingYet } from "./overview-sections";
+import { buildSections, ChosenLawyerCard, NothingYet } from "./overview-sections";
 import type { OverviewProps } from "./overview";
 import { CaseTimeline } from "./case-timeline";
 import { useOverview } from "./use-overview";
@@ -43,7 +42,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
       <div className="flex w-full flex-col gap-4 px-4 pb-[max(32px,env(safe-area-inset-bottom))] pt-4">
         <h2 className="sr-only">{t("Overview")}</h2>
 
-        <ReadinessBanner c={c} intake={intake} updatePending={updatePending} onUpdate={onUpdate} onContinue={onOpenChat} />
+        <OverviewStatus intake={intake} updatePending={updatePending} onUpdate={onUpdate} />
         {updateError && <ErrorBox message={updateError} />}
 
         {aiOpen ? (
@@ -62,8 +61,6 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
             {questions}
             {empties.length > 0 && <NothingYet sections={empties} />}
             <CaseDetails c={c} defaultOpen={!intake.generatedAt && intake.status !== "RUNNING"} />
-            <GetLawyerCard caseId={c.id} />
-            <InviteOwnLawyerCard caseId={c.id} />
             <DownloadSummaryButton c={c} size="lg" />
             <p className="text-[12.5px] leading-[1.5] text-ink-2">
               {t("This is what we've gathered from you so far, to help a lawyer get up to speed quickly. It isn't legal advice.")}

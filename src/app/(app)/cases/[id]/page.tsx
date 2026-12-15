@@ -4,15 +4,14 @@ import { StoryUploadStatus } from "@/components/story/story-files";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaseHeader } from "@/components/case/case-header";
-import { Consultation } from "@/components/case/consultation";
 import { AccountConversation } from "@/components/cases/account-conversation";
 import { CaseIntakeMap } from "@/components/case/intake-map";
 import { LawyerTab } from "@/components/case/lawyer-tab";
 import { Documents } from "@/components/case/overview-docs";
 import { Overview } from "@/components/case/overview/overview";
-import { QuestionsBanner } from "@/components/questions/questions-banner";
 import { EvidenceBanner } from "@/components/evidence/evidence-banner";
 import { Tabs, type TabDef } from "@/components/case/tabs";
+import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
 import { firstName } from "@/lib/format";
 import { useCaseQuery } from "@/lib/cases/queries";
@@ -20,7 +19,7 @@ import { clientRequestStage, useLatestLawyerRequestQuery } from "@/lib/lawyer-re
 import { lawyerTabStatus } from "@/lib/lawyer-requests/tab-status";
 import { useT } from "@/components/site/language-provider";
 
-const TAB_IDS = ["conversation", "chat", "overview", "docs", "map", "lawyer"];
+const TAB_IDS = ["conversation", "overview", "docs", "map", "lawyer"];
 
 function tabFromParam(value: string | null) {
   if (value === "graph") return "map";
@@ -29,6 +28,7 @@ function tabFromParam(value: string | null) {
 
 function Case() {
   const router = useRouter();
+  const userId = useSession((s) => s.user?.id);
   const { id } = useParams<{ id: string }>();
   const { data: c, error, isPending } = useCaseQuery(id);
   const { data: latestRequest, isSuccess: requestsLoaded } = useLatestLawyerRequestQuery(id);
@@ -51,7 +51,6 @@ function Case() {
   }, [tab]);
   /** A document link from Overview (#45): switches to Documents and scrolls to that file. */
   const [focusDocumentId, setFocusDocumentId] = useState<string | null>(null);
-  const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
   const clearFocusDocument = useCallback(() => setFocusDocumentId(null), []);
 
   // Withdrawn is the client's own deliberate action, so it drops straight back to the ordinary
@@ -84,7 +83,6 @@ function Case() {
   const active = tab === "lawyer" && !hasLawyerTab ? "conversation" : tab;
   const tabs: TabDef[] = [
     { id: "conversation", label: t("Chat") },
-    ...(active === "chat" ? [{ id: "chat", label: t("Interview") }] : []),
     { id: "overview", label: t("Overview") },
     { id: "docs", label: t("Documents"), count: c.documents.length },
     { id: "map", label: t("Case map") },
@@ -95,19 +93,10 @@ function Case() {
     <div className="flex min-h-0 flex-1 flex-col">
       <CaseHeader c={c} />
       <StoryUploadStatus caseId={c.id} pendingOnly />
-      <QuestionsBanner caseId={c.id} />
       <EvidenceBanner caseId={c.id} />
       <Tabs tabs={tabs} active={active} onChange={setTab} />
-      {active === "conversation" && <>
-        <div className="keyboard-hide mx-auto flex w-full max-w-3xl justify-end px-4 md:px-6">
-          <button type="button" className="min-h-9 text-xs text-ink-2 underline" onClick={() => setTab("chat")}>{t("Open interview")}</button>
-        </div>
-        <AccountConversation key={id} caseId={id} focusMessage={focusMessageId} />
-      </>}
-      {active === "chat" && <Consultation c={c} />}
-      {active === "map" && <CaseIntakeMap key={id} caseId={id}
-        openMessage={(messageId) => { setFocusMessageId(messageId); setTab("conversation"); }}
-        openDocument={(documentId) => { setFocusDocumentId(documentId); setTab("docs"); }} />}
+      {active === "conversation" && <AccountConversation key={`${userId}-${id}`} caseId={id} />}
+      {active === "map" && <CaseIntakeMap key={`${userId}-${id}`} caseId={id} documents={c.documents} />}
       {active === "overview" && (
         <Overview
           c={c}

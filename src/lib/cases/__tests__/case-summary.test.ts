@@ -43,12 +43,12 @@ const AT = "2026-11-18T09:00:00.000Z";
 describe("summaryAvailability", () => {
   it.each([
     ["READY", AT, "ready"],
-    ["STALE", AT, "ready"],
-    ["FAILED", AT, "ready"],
+    ["STALE", AT, "stale"],
+    ["FAILED", AT, "failed"],
     ["RUNNING", AT, "preparing"],
     ["RUNNING", null, "preparing"],
     ["EMPTY", null, "empty"],
-    ["FAILED", null, "empty"],
+    ["FAILED", null, "failed"],
     ["READY", null, "empty"],
   ] as const)("%s with generatedAt %s is %s", (status, generatedAt, expected) => {
     expect(summaryAvailability(intake(status, generatedAt))).toBe(expected);

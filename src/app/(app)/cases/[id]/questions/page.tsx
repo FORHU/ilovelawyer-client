@@ -1,10 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { QuestionsScreen } from "@/components/questions/questions-screen";
-
-/** The Questions step after a client's story: the details their case still needs. */
-export default function QuestionsPage() {
-  const { id } = useParams<{ id: string }>();
-  return <QuestionsScreen caseId={id} />;
+export default async function QuestionsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  redirect(`/cases/${encodeURIComponent(id)}?tab=conversation`);
 }

@@ -44,7 +44,7 @@ function Fallback({ name, url, failed }: { name: string; url: string; failed: bo
  * its own player; .docx, .xlsx
  * and .txt are drawn here (the file is a same-origin /files/<token> link, so it never goes to a
  * third-party viewer). Fills its parent's height. */
-export function DocumentPreview({ name, url }: { name: string; url: string }) {
+export function DocumentPreview({ name, url, page }: { name: string; url: string; page?: number }) {
   const kind = previewKind(name);
   // PDFs are fetched too: an <iframe> pointed straight at the link shows a blank page when it fails
   // (an expired link is an empty 404/410), with no way to tell, so the bytes are checked first.
@@ -111,7 +111,7 @@ export function DocumentPreview({ name, url }: { name: string; url: string }) {
   if (kind === "pdf") {
     if (loading) return <Loading />;
     // FitH: the page starts scaled to the frame width and only needs vertical scroll.
-    return <iframe src={`${pdfSrc}#view=FitH`} title={name} className="h-full w-full border-0" />;
+    return <iframe src={`${pdfSrc}#${page && page > 0 ? `page=${page}&` : ""}view=FitH`} title={name} className="h-full w-full border-0" />;
   }
 
   if (kind === "image") {

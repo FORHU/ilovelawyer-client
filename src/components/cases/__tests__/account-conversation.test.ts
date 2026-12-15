@@ -19,15 +19,15 @@ vi.mock("@/lib/cases/conversations", async (original) => ({
 }));
 const thread: Conversation = { id: "saved", caseId: null, title: null, messages: [], documents: [], updatedAt: "2026-12-15" };
 
-function screen(initial?: Conversation) {
+function screen(initial?: Conversation, caseId?: string) {
   const onFirstSent = vi.fn();
   let result!: ReturnType<typeof useAccountConversation>;
   function Screen() {
-    result = useAccountConversation({ id: initial?.id, onFirstSent });
+    result = useAccountConversation({ id: initial?.id, caseId, onFirstSent });
     return null;
   }
   const cache = new QueryClient();
-  if (initial) cache.setQueryData(conversationKeys.detail("owner", initial.id), initial);
+  if (initial) cache.setQueryData(caseId ? conversationKeys.forCase("owner", caseId) : conversationKeys.detail("owner", initial.id), initial);
   renderToString(createElement(QueryClientProvider, { client: cache }, createElement(Screen)));
   return { result, cache, onFirstSent };
 }
@@ -42,7 +42,7 @@ it("lets hello start an account conversation and saves a direct resume link", as
   const { result, onFirstSent, cache } = screen();
   expect(await result.send(" hi ", [])).toBe(true);
   expect(openConversation).toHaveBeenCalledOnce();
-  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ id: expect.any(String), text: "hi", documentIds: [] }));
+  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ id: expect.any(String), text: "hi", documentIds: [] }), undefined);
   expect(onFirstSent).toHaveBeenCalledExactlyOnceWith("saved");
   expect(cache.getQueryData(conversationKeys.detail("owner", "saved"))).toEqual(thread);
   expect(attach).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ it("resumes a confirmed attachment on another device and retries without another
   expect(await result.send("", [], undefined, ["doc"])).toBe(false);
   expect(await result.send("", [], undefined, ["doc"])).toBe(true);
   expect(vi.mocked(sendTurn).mock.calls[1]).toEqual(vi.mocked(sendTurn).mock.calls[0]);
-  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ documentIds: ["doc"], text: undefined }));
+  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ documentIds: ["doc"], text: undefined }), undefined);
 });
 
 it("retries the exact same turn after a lost response and carries a chosen lawyer onto the new case", async () => {
@@ -75,6 +75,30 @@ it("retries the exact same turn after a lost response and carries a chosen lawye
   expect(await result.send("My wages are overdue.", files)).toBe(true);
   expect(vi.mocked(sendTurn).mock.calls[1]).toEqual(vi.mocked(sendTurn).mock.calls[0]);
   expect(openConversation).not.toHaveBeenCalled();
-  expect(cache.getQueryData(conversationKeys.forCase("owner", "new-case"))).toEqual(linked);
+  expect(cache.getQueryData(conversationKeys.forCase("owner", "new-case"))).toBeUndefined();
   expect(attach).toHaveBeenCalledExactlyOnceWith("new-case", "owner");
+});
+
+it("retries the complete original send when only part was filed to the case", async () => {
+  const filed = { ...thread, caseId: "case" };
+  const { result, cache } = screen(filed, "case");
+  let reply!: Conversation["messages"][number];
+  vi.mocked(sendTurn).mockImplementationOnce(async (_, turn) => {
+    reply = { id: "reply", role: "assistant", replyToId: turn.id, replyNeedsRetry: true, text: "Retry", suggestions: [], documentIds: [] };
+    return { ...filed, messages: [{ id: turn.id, role: "user", text: "Filed sentence.", suggestions: [], documentIds: [] }], accountMessages: [reply] };
+  });
+  await result.send("Filed sentence. Keep the second sentence private.", [], undefined, ["original-doc"]);
+  const payload = result.retryPayload(reply, true);
+  expect(payload).toEqual(vi.mocked(sendTurn).mock.calls[0][1]);
+  await result.retry(payload!);
+  expect(vi.mocked(sendTurn).mock.calls[1]).toEqual(vi.mocked(sendTurn).mock.calls[0]);
+  expect(cache.getQueryData(conversationKeys.forCase("owner", "case"))).not.toHaveProperty("accountMessages");
+});
+
+it("recovers the original full filed turn on reopen but never retries a private answer from a filing excerpt", () => {
+  const user = { id: "u", role: "user" as const, text: "Document only", documentIds: ["old-doc"], suggestions: [] };
+  const assistant = { ...user, id: "a", role: "assistant" as const, replyToId: "u", replyNeedsRetry: true };
+  const { result } = screen({ ...thread, caseId: "case", messages: [user, assistant] }, "case");
+  expect(result.retryPayload(assistant, false)).toMatchObject({ id: "u", text: user.text, documentIds: ["old-doc"] });
+  expect(result.retryPayload(assistant, true)).toBeUndefined();
 });

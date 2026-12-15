@@ -28,6 +28,7 @@ export interface DraftForm {
 
 /** The chat as it was left: the conversation, and what was in the composer. */
 export interface DraftChat extends IntakeSnapshot {
+  conversationId?: string;
   text: string;
 }
 

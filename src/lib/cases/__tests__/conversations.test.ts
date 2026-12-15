@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api/fetch";
 import { putDocumentBytes } from "../api";
 import {
-  conversationHref, fileTurn, getConversation, getIntakeMap, listConversations, openConversation,
+  conversationHref, fileTurn, getConversation, getIntakeMap, getIntakeSource, listConversations, openConversation,
   saveMessageDraft, sendTurn, uploadConversationFile, type Attachment,
 } from "../conversations";
 
@@ -13,10 +13,10 @@ const put = vi.mocked(putDocumentBytes);
 beforeEach(() => vi.resetAllMocks());
 
 describe("account conversations", () => {
-  it("resumes unfiled conversations by id and filed ones through the canonical case conversation", async () => {
+  it("resumes the original account history even after some material is filed to a case", async () => {
     const summary = { id: "thread", caseId: null, title: "Question", updatedAt: "2026-12-15" };
     expect(conversationHref(summary)).toBe("/cases/new?conversation=thread");
-    expect(conversationHref({ ...summary, caseId: "case" })).toBe("/cases/case?tab=conversation");
+    expect(conversationHref({ ...summary, caseId: "case" })).toBe("/cases/new?conversation=thread");
     await listConversations();
     await getConversation(summary.id);
     await openConversation("client-id", "case");
@@ -37,6 +37,22 @@ describe("account conversations", () => {
       ["/api/client/conversations/thread/filings", { method: "POST", body: JSON.stringify({ turnId: "turn", destination: "existing", caseId: "another-case" }) }],
       ["/api/client/conversations/thread/messages/assistant%2Fmessage/draft", { method: "PATCH", body: JSON.stringify({ draft: "My revision" }) }],
       ["/api/client/cases/case/intake-map"],
+    ]);
+  });
+
+  it("requests only the open case's view when resuming, sending, filing, editing or opening its source", async () => {
+    const view = "case/one";
+    await getConversation("thread", view);
+    await sendTurn("thread", { id: "turn", text: "What dates should I include?" }, view);
+    await fileTurn("thread", { turnId: "turn", destination: "existing", caseId: "other" }, view);
+    await saveMessageDraft("thread", "message", "My wording", view);
+    await getIntakeSource(view, "old/message");
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      "/api/client/conversations/thread?viewCaseId=case%2Fone",
+      "/api/client/conversations/thread/turns?viewCaseId=case%2Fone",
+      "/api/client/conversations/thread/filings?viewCaseId=case%2Fone",
+      "/api/client/conversations/thread/messages/message/draft?viewCaseId=case%2Fone",
+      "/api/client/cases/case%2Fone/intake-sources/old%2Fmessage",
     ]);
   });
 

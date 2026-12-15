@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FileText } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { Button } from "@/components/ui/button";
@@ -50,9 +50,9 @@ function ReplyDraft({ draft, disabled, onSave }: { draft: string; disabled: bool
   );
 }
 
-export function ThreadMessage({ message, documents, caseId, disabled, onFile, onSaveDraft }: {
+export function ThreadMessage({ message, documents, caseId, disabled, retryReply, onFile, onSaveDraft }: {
   message: ConversationMessage; documents: Map<string, ConversationDocument>; caseId: string | null;
-  disabled: boolean; onFile: (choice: Filing) => void; onSaveDraft: (draft: string) => Promise<boolean>;
+  retryReply?: ReactNode; disabled: boolean; onFile: (choice: Filing) => void; onSaveDraft: (draft: string) => Promise<boolean>;
 }) {
   const t = useT();
   const user = message.role === "user";
@@ -68,6 +68,7 @@ export function ThreadMessage({ message, documents, caseId, disabled, onFile, on
           <span className="ml-auto text-xs text-muted">{doc.ragStatus === "READY" ? t("Ready") : doc.ragStatus === "FAILED" ? t("Couldn’t read file") : t("Processing")}</span>
         </div>;
       })}
+      {retryReply && <div className="mt-2">{retryReply}</div>}
       {message.draft != null && <ReplyDraft draft={message.draft} disabled={disabled} onSave={onSaveDraft} />}
       {message.filingPending && <FilingChoices turnId={message.id} caseId={caseId} disabled={disabled} onFile={onFile} />}
     </article>

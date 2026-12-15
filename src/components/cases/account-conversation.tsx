@@ -7,7 +7,7 @@ import { useT } from "@/components/site/language-provider";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { checkFiles, offeredExtensions, useLimitsQuery } from "@/lib/cases/limits";
-import type { Attachment } from "@/lib/cases/conversations";
+import type { Attachment, ConversationMessage } from "@/lib/cases/conversations";
 import { useFileDrop } from "@/lib/use-file-drop";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
@@ -20,7 +20,6 @@ import { useAccountConversation } from "./use-account-conversation";
 type Props = {
   id?: string;
   caseId?: string;
-  focusMessage?: string | null;
   initialText?: string;
   initialFiles?: File[];
   onFirstSent?: (id: string) => void;
@@ -28,9 +27,9 @@ type Props = {
   onManual?: (text: string, files: File[]) => boolean;
 };
 
-export function AccountConversation({ id, caseId, focusMessage, initialText = "", initialFiles, onFirstSent, onCompose, onManual }: Props) {
+export function AccountConversation({ id, caseId, initialText = "", initialFiles, onFirstSent, onCompose, onManual }: Props) {
   const t = useT();
-  const { query, state, busy, error, setError, send, file, saveDraft, ensure } = useAccountConversation({ id, caseId, onFirstSent });
+  const { query, state, accountMessages, sentDocuments, busy, error, setError, send, retry, retryPayload, file, saveDraft, ensure } = useAccountConversation({ id, caseId, onFirstSent });
   const { data: limits } = useLimitsQuery();
   const [text, setText] = useState(initialText);
   const [files, setFiles] = useState<Attachment[]>(() => (initialFiles ?? []).map((file) => ({ file })));
@@ -39,7 +38,6 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
   const [showSuggestions, setShowSuggestions] = useState(true);
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const lastFocus = useRef<string | null>(null);
   const recorder = useLiveDictation({ onText: (words) => { setText((value) => appendSpoken(value, words)); box.current?.focus(); } });
   const recording = recorder.phase !== "idle";
   const unavailable = !!(id || caseId) && !state;
@@ -49,7 +47,7 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
   const usedIds = new Set([...(messages?.flatMap((m) => m.documentIds) ?? []), ...files.map((f) => f.document?.id)]);
   const unsent = state?.documents.filter((doc) => !usedIds.has(doc.id) && (!doc.caseId || doc.caseId === state.caseId)) ?? [];
   const savedIds = unsent.filter((doc) => selectedIds.includes(doc.id)).map((doc) => doc.id);
-  const last = messages?.at(-1);
+  const last = accountMessages.at(-1) ?? messages?.at(-1);
   const suggestions = last?.role === "assistant" ? last.suggestions : [];
 
   useEffect(() => {
@@ -59,17 +57,8 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
   useEffect(() => {
     const pane = log.current;
     if (!pane) return;
-    if (focusMessage && lastFocus.current !== focusMessage) {
-      const source = pane.querySelector<HTMLElement>(`#${CSS.escape(`conversation-message-${focusMessage}`)}`);
-      if (source) {
-        lastFocus.current = focusMessage;
-        source.scrollIntoView({ block: "center" });
-        source.focus({ preventScroll: true });
-      }
-    } else {
-      pane.scrollTop = pane.scrollHeight;
-    }
-  }, [messages?.length, focusMessage]);
+    pane.scrollTop = pane.scrollHeight;
+  }, [messages?.length, accountMessages.length]);
 
   function addFiles(picked: File[]) {
     const result = checkFiles(picked, limits);
@@ -94,6 +83,15 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
     }
   }
 
+  function renderMessage(message: ConversationMessage, accountOnly = false) {
+    const turn = retryPayload(message, accountOnly);
+    const retryReply = !message.replyNeedsRetry ? undefined : turn
+      ? <Button variant="soft" size="sm" disabled={disabled} onClick={() => void retry(turn)}>{t("Retry reply")}</Button>
+      : caseId && state && <Link className="text-sm underline" href={`/cases/new?conversation=${encodeURIComponent(state.id)}`}>{t("Open account conversation to retry")}</Link>;
+    return <ThreadMessage key={message.id} message={message} documents={accountOnly ? new Map([...sentDocuments, ...documents]) : documents} caseId={state?.caseId ?? null} disabled={disabled}
+      retryReply={retryReply} onFile={(choice) => void file(choice)} onSaveDraft={(value) => saveDraft(message.id, value)} />;
+  }
+
   return (
     <section {...dragProps} className={cn("mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 md:px-6", dragging && "rounded-card outline-2 outline-gold")}>
       {!caseId && <header className="keyboard-hide shrink-0 space-y-2 pb-2 pt-2">
@@ -109,14 +107,18 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
       <div ref={log} role="log" aria-label={t("Conversation with ilovelawyer AI")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4">
         {unavailable ? <div className="py-8 text-center text-sm text-muted">
           {query.error ? <p role="alert">{query.error.message} <button type="button" className="underline" onClick={() => void query.refetch()}>{t("Try again")}</button></p> : t("Loading…")}
-        </div> : !messages?.length ? (
+        </div> : !messages?.length && !accountMessages.length ? (
           <div className="flex min-h-full flex-col items-start justify-center px-2 py-5 md:px-6">
             <h1 className="font-display text-3xl font-normal tracking-tight text-ink md:text-4xl">{caseId ? t("Continue your conversation") : t("How can we help?")}</h1>
             <p className="mt-3 max-w-prose text-base leading-relaxed text-ink-2">{t("Ask a question, tell us what happened, or share a document.")}</p>
           </div>
         ) : <div className="flex flex-col gap-3">
-          {messages.map((m) => <ThreadMessage key={m.id} message={m} documents={documents} caseId={state?.caseId ?? null} disabled={disabled}
-            onFile={(choice) => void file(choice)} onSaveDraft={(value) => saveDraft(m.id, value)} />)}
+          {messages?.map((m) => renderMessage(m))}
+          {!!accountMessages.length && <section aria-label={t("Only in your account conversation")} className="space-y-3 border-t border-line pt-3">
+            <h2 className="text-xs font-semibold text-ink-2">{t("Only in your account conversation")}</h2>
+            {accountMessages.map((m) => renderMessage(m, true))}
+            {state && <Link className="block text-sm underline" href={`/cases/new?conversation=${encodeURIComponent(state.id)}`}>{t("Open account conversation")}</Link>}
+          </section>}
           {showSuggestions && !!suggestions.length && <div className="flex flex-wrap gap-2 px-3">
             {suggestions.map((suggestion, i) => <button type="button" key={i} disabled={disabled || recording} className="rounded-full border border-line px-3 py-2 text-left text-sm hover:bg-subtle"
               onClick={() => { setText((typed) => appendSpoken(typed, suggestion)); setShowSuggestions(false); box.current?.focus(); }}>{suggestion}</button>)}
