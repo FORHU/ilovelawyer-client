@@ -24,7 +24,8 @@ export function caseBasics(
     : intake.people.some(isOpponent) || c.others.some((p) => isOpponent(intake.people.find((known) => known.name === p.name && known.kind) ?? p));
   return [
     { key: "problem", label: msg("The problem"), met: c.areas.length > 0 || !!intake.summary },
-    // Answered once the client has said where, outside the UK included; not while nobody has (#973).
+    // Answered once the client has picked one of the UK's three parts; not while nobody has (#973), nor
+    // on an older case marked outside the UK, which is asked to pick one.
     // A site that doesn't ask about the UK's parts takes the town or city.
     regionQuestion
       ? { key: "where", label: msg("Where in the UK"), met: caseRegion(c) !== "" }

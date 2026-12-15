@@ -257,7 +257,7 @@ export function IntakeChatMobile({ creating, error, onCreate, onEditDetails, has
 
               <dl className="rounded-input border border-line bg-surface px-4">
                 <Row label={t("Type of issue")}>{c.areaNames || t("Not set")}</Row>
-                {c.regionQuestion && <Row label={t("Part of the UK")}>{draft.region ? (draft.region === "OUTSIDE_UK" ? t("Outside the UK") : draft.region) : t("Not set")}</Row>}
+                {c.regionQuestion && <Row label={t("Part of the UK")}>{draft.region || t("Not set")}</Row>}
                 {draft.where && <Row label={t("Town or city")}>{draft.where}</Row>}
                 <Row label={t("Your side")}>{draft.side ? sideLabel(draft.side) : t("Not set")}</Row>
                 <Row label={t("What happened")}>{draft.happened || t("Not set")}</Row>
@@ -280,14 +280,15 @@ export function IntakeChatMobile({ creating, error, onCreate, onEditDetails, has
       <ChatBar>
         {showChoices && step === "region" && (
           <div role="group" aria-label={t("Which part of the UK?")} className="grid grid-cols-2 gap-2">
-            {REGIONS.map((r) => (
+            {REGIONS.map((r, i) => (
               <button
                 key={r.value}
                 type="button"
                 onClick={() => chat.chooseRegion(r.value, t(r.label))}
                 className={cn(
                   "min-h-12 rounded-card border border-line-input bg-surface px-3 text-[14px] font-medium text-ink active:bg-chip",
-                  r.value === "OUTSIDE_UK" && "col-span-2",
+                  // Two columns: the odd one out, the last, takes the full row.
+                  i === REGIONS.length - 1 && "col-span-2",
                 )}
               >
                 {t(r.label)}

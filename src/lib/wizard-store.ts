@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { EMPTY_BUDGET_DRAFT, ownAmountError, type BudgetDraft } from "./cases/budget";
 import { removeDraft, saveOpenDraft } from "./cases/drafts";
-import type { CaseRegion, OtherParty, PartyRole, Side } from "./types";
+import { pickableRegion, type CaseRegion, type OtherParty, type PartyRole, type Side } from "./types";
 
 /** Details, People, Budget, Documents. */
 export const WIZARD_STEPS = 4;
@@ -30,7 +30,7 @@ interface WizardState {
   /** "Set my own amount" was chosen but what's typed isn't an amount. */
   budgetErr: boolean;
   title: string;
-  /** Which part of the UK, or outside it. Needed to find the right lawyer later. */
+  /** Which part of the UK. Needed to find the right lawyer later. */
   region: CaseRegion | "";
   where: string;
   /** Case area codes, one or more. */
@@ -149,10 +149,12 @@ export const useWizard = create<WizardState>()(
       name: WIZARD_STORAGE_KEY,
       storage: createJSONStorage(() => sessionStorage),
       // 2: a case can have several areas (`areas`), where version 1 kept one (`area`).
-      version: 2,
+      // 3: "Outside the UK" is no longer a region, so a draft left on it picks again.
+      version: 3,
       migrate: (persisted, version) => {
         const { area, ...draft } = persisted as PersistedDraft & { area?: string };
-        return version < 2 && area ? { ...draft, areas: [area] } : draft;
+        const withAreas = version < 2 && area ? { ...draft, areas: [area] } : draft;
+        return { ...withAreas, region: pickableRegion(withAreas.region) };
       },
       // Hydrated by the new-case page once it is on the client, so server markup stays stable.
       skipHydration: true,

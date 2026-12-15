@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorBox } from "@/components/ui/banner";
-import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { ScreenScroller } from "@/components/shell/pull-to-refresh";
 import { CaseDetails } from "@/components/case/overview/case-details";
 import { ReadinessBanner } from "@/components/case/overview/readiness-banner";
 import { DownloadSummaryButton } from "./download-summary";
@@ -39,7 +39,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
 
   const empties = editableTimeline ? allEmpties.filter(section => section.title !== "Timeline") : allEmpties;
   return (
-    <PullToRefresh>
+    <ScreenScroller>
       <div className="flex w-full flex-col gap-4 px-4 pb-[max(32px,env(safe-area-inset-bottom))] pt-4">
         <h2 className="sr-only">{t("Overview")}</h2>
 
@@ -77,6 +77,6 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
           </>
         )}
       </div>
-    </PullToRefresh>
+    </ScreenScroller>
   );
 }

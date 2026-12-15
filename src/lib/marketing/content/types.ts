@@ -233,7 +233,5 @@ export interface LandingContent {
     privacy: string;
     refunds: string;
     supportEmail: string;
-    /** Who runs the site, where the law wants it on the page. Placeholders show as chips. */
-    legalNote?: string;
   };
 }

@@ -11,11 +11,10 @@ export interface NewCase {
   title: string;
   /** Case area codes, one or more. */
   areas: string[];
-  /** null: outside the UK, or not known yet (see outsideUk). */
+  /** null: not known yet. */
   ukJurisdiction: UkJurisdiction | null;
-  /** With ukJurisdiction null: true is outside the UK, false not known yet. Always send it with a
-   * null ukJurisdiction: left out, the API reads null as outside the UK, for older apps. */
-  outsideUk?: boolean;
+  /** Only false: "outside the UK" isn't offered any more, and the API refuses true. */
+  outsideUk?: false;
   where: string;
   side: "CLAIMANT" | "RESPONDENT" | null;
   others: Omit<OtherParty, "id">[];

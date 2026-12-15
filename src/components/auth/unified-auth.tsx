@@ -18,6 +18,7 @@ import { GoogleButton, GoogleDivider } from "@/components/auth/google-button";
 import { PasswordRequirements } from "@/components/auth/password-requirements";
 import { TermsReviewDialog } from "@/components/auth/terms-review-dialog";
 import { AgeConfirmationCheckbox, AgeConfirmationDialog } from "@/components/auth/age-confirmation";
+import { CheckboxWithLinks } from "@/components/ui/checkbox";
 import { normalizeEmail } from "@/lib/auth/api";
 import {
   AGE_CONFIRMATION_REQUIRED,
@@ -48,8 +49,16 @@ import { rich } from "@/lib/i18n/rich";
 type Tab = "signin" | "signup" | "recover";
 
 const OTP_LENGTH = 6;
-// Matches the API's EMAIL_VERIFICATION_RESEND_COOLDOWN_MS; a resend inside it is ignored there.
-const RESEND_COOLDOWN_SECONDS = 30;
+// Matches the API's EMAIL_VERIFICATION_RESEND_COOLDOWN_MS, which equals the code's 3-minute expiry:
+// a new code can be asked for once the last one has expired. A resend inside it is ignored there.
+const RESEND_COOLDOWN_SECONDS = 3 * 60;
+
+/** A countdown in seconds as m:ss ("2:59"). */
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "signin", label: msg("Sign In") },
@@ -104,7 +113,7 @@ export function UnifiedAuth() {
   const [agreed, setAgreed] = useState(false);
   const [hasReadTerms, setHasReadTerms] = useState(false);
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
-  // "I am 18 or older", on a site with asksAgeConfirmation only (KR).
+  // "I am 18 or older", on a site with asksAgeConfirmation (every site).
   const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   // Recover
@@ -502,7 +511,7 @@ export function UnifiedAuth() {
               disabled={resendCooldown > 0 || sendOtpMutation.isPending}
               className={textButtonClass}
             >
-              {resendCooldown > 0 ? t("Resend in {seconds}s", { seconds: resendCooldown }) : t("Resend Code")}
+              {resendCooldown > 0 ? t("Resend in {time}", { time: formatCountdown(resendCooldown) }) : t("Resend Code")}
             </button>
             <button type="button" onClick={leaveOtp} className={textButtonClass}>
               {otpSource === "signup" ? t("Use a different email") : t("Back to sign in")}
@@ -703,34 +712,28 @@ export function UnifiedAuth() {
                 )}
               </div>
 
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={agreed}
-                  aria-label={t("Agree to the Terms of Service")}
-                  title={hasReadTerms ? t("Agree to the Terms of Service") : t("Please read the Terms of Service before agreeing.")}
-                  onClick={() => (hasReadTerms ? setAgreed(!agreed) : setTermsDialogOpen(true))}
-                  className={`relative mt-1 size-5 shrink-0 cursor-pointer rounded-sm border-2 border-ink/40 bg-surface p-0 transition-colors hover:border-gold ${
-                    !hasReadTerms ? "opacity-50" : ""
-                  }`}
-                >
-                  {agreed && <span className="absolute inset-0.5 rounded-[1px] bg-ink" />}
-                </button>
-                <p className="text-base leading-6.5 text-muted">
-                  {rich(t("I agree to the {terms}."), {
-                    terms: (
-                      <button
-                        type="button"
-                        onClick={() => setTermsDialogOpen(true)}
-                        className="cursor-pointer border-0 bg-transparent p-0 text-base font-semibold text-ink underline-offset-2 transition-colors hover:text-gold hover:underline"
-                      >
-                        {t("Terms of Service")}
-                      </button>
-                    ),
-                  })}
-                </p>
-              </div>
+              <CheckboxWithLinks
+                checked={agreed}
+                label={t("Agree to the Terms of Service")}
+                title={hasReadTerms ? t("Agree to the Terms of Service") : t("Please read the Terms of Service before agreeing.")}
+                dimmed={!hasReadTerms}
+                onClick={() => (hasReadTerms ? setAgreed(!agreed) : setTermsDialogOpen(true))}
+              >
+                {rich(t("I agree to the {terms}."), {
+                  terms: (
+                    // A link inside the sentence: the phones' 44px button rule would make its line
+                    // 44px tall and push the label off the box's line (data-no-tap).
+                    <button
+                      type="button"
+                      onClick={() => setTermsDialogOpen(true)}
+                      data-no-tap
+                      className="cursor-pointer border-0 bg-transparent p-0 text-base font-semibold text-ink underline-offset-2 transition-colors hover:text-gold hover:underline"
+                    >
+                      {t("Terms of Service")}
+                    </button>
+                  ),
+                })}
+              </CheckboxWithLinks>
 
               {site.asksAgeConfirmation && <AgeConfirmationCheckbox checked={ageConfirmed} onChange={setAgeConfirmed} />}
 
