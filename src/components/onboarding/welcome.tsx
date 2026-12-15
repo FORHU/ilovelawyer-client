@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Camera, Mic, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { buttonClass } from "@/components/ui/button";
+import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { useRestoreSessionQuery } from "@/lib/auth/mutations";
 import { useSession } from "@/lib/auth/session";
@@ -24,6 +25,11 @@ const STEPS = [
  * signed in has nothing to start: they go to their cases. */
 export function Welcome() {
   const t = useT();
+  const site = useSite();
+  const steps = site.clientRequests === "open" ? STEPS : [
+    ...STEPS.slice(0, 2),
+    { icon: ShieldCheck, title: msg("Prepare your brief"), body: msg("Download the facts you want to discuss with a lawyer") },
+  ];
   const router = useRouter();
   useRestoreSessionQuery();
   const status = useSession((s) => s.status);
@@ -33,12 +39,12 @@ export function Welcome() {
 
   return (
     <OnboardingFrame>
-      <OnboardingHeading eyebrow={t("Legal help, made simple")} title={t("Tell us what happened. We’ll do the paperwork.")}>
+      <OnboardingHeading eyebrow={t("Legal help, made simple")} title={t("Tell us about your situation. We’ll help prepare your brief.")}>
         {t("No forms and no legal words. Talk or type, and show us any proof you have.")}
       </OnboardingHeading>
 
       <ol className="flex flex-col gap-4" aria-label={t("How it works")}>
-        {STEPS.map(({ icon: Icon, title, body }) => (
+        {steps.map(({ icon: Icon, title, body }) => (
           <li key={title} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3.5">
             <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-gold-soft text-gold">
               <Icon size={19} />

@@ -26,7 +26,7 @@ function StoryReply({ caseId }: { caseId: string }) {
   return last?.role === "assistant" ? <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p> : null;
 }
 
-/** The story-first way into a new case: "What happened? Just tell us.", by voice or typing, then
+/** The story-first way into a new case: "What would you like help with?", by voice or typing, then
  * "Here's your story so far" once the AI has read it. Phone and desktop share the screens; only
  * where the buttons sit differs (a bar at the bottom on a phone, under the text on a desktop). */
 export function StoryIntake(props: StoryProps) {
@@ -441,7 +441,7 @@ function ChooseScreen({ s }: { s: StoryController }) {
   };
   return (
     <>
-      <Heading eyebrow={t("Your story")} title={t("What happened? Just tell us.")}>
+      <Heading eyebrow={t("Your story")} title={t("What would you like help with?")}>
         {t("Talk the way you’d tell a friend. We’ll ask about anything we need.")}
       </Heading>
       {s.recorder.error && (
@@ -481,7 +481,7 @@ function ScreenBody({ s }: { s: StoryController }) {
   if (name === "listening") {
     return (
       <>
-        <Heading eyebrow={t("Your story")} title={t("Tell us what happened")}>
+        <Heading eyebrow={t("Your story")} title={t("Tell us about your situation.")}>
           {t("Take your time. Tap “I’m done talking” when you’ve said it all.")}
         </Heading>
         {/* The same card as the typed story, so the words stay where they'll land. */}
@@ -499,7 +499,7 @@ function ScreenBody({ s }: { s: StoryController }) {
     const short = s.text.trim().length < STORY_MIN_LENGTH;
     return (
       <>
-        <Heading eyebrow={t("Your story")} title={t("What happened? Type it out.")}>
+        <Heading eyebrow={t("Your story")} title={t("Tell us about your situation.")}>
           {t("Start from the beginning. Plain words are fine, and so is a rough draft.")}
         </Heading>
         {s.recorder.error && (

@@ -22,7 +22,7 @@ export interface QuestionView {
 }
 
 export interface QuestionsState {
-  messages?: { id: string; role: "user" | "assistant"; text: string }[];
+  messages?: { id: string; role: "user" | "assistant"; text: string; suggestions?: string[] }[];
   status: "OPEN" | "DONE";
   /** Fixed when the list was written; 0 when nothing needed asking. */
   total: number;
@@ -72,6 +72,12 @@ export function progressOf(state: Pick<QuestionsState, "answered" | "skipped" | 
 export function remainingOf(state: QuestionsState | null | undefined): number {
   if (!state || state.status === "DONE") return 0;
   return Math.max(0, state.total - state.answered - state.skipped);
+}
+
+export function suggestedReplies(state?: QuestionsState | null): string[] {
+  if (!state?.messages) return state?.current?.chips ?? [];
+  const last = state.messages.at(-1);
+  return last?.role === "assistant" ? last.suggestions ?? [] : [];
 }
 
 export type ThreadTurn =

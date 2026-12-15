@@ -20,6 +20,8 @@ export interface SiteConfig {
   /** The AI intake chat. "coming-soon" until the site has its own intake persona: the UK one must
    * never answer a client of another country. */
   intakeChat: "open" | "coming-soon";
+  /** Readiness, document analysis suggestions and Gmail suggestions. */
+  additionalAi: boolean;
   /** The story-first way into a new case: the client tells what happened, by voice or typing, and
    * sees what we understood before any question. Needs the site's AI, so never "open" where
    * `intakeChat` isn't. "off" keeps the chat's own start screen. */
@@ -57,6 +59,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     locale: "en-GB",
     clientRequests: "open",
     intakeChat: "open",
+    additionalAi: true,
     storyIntake: "open",
     aiUnlimited: false,
     regionQuestion: true,
@@ -73,8 +76,9 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     placeExample: msg("Quezon City"),
     locale: "en-PH",
     clientRequests: "coming-soon",
-    intakeChat: "coming-soon",
-    storyIntake: "off",
+    intakeChat: "open",
+    additionalAi: false,
+    storyIntake: "open",
     aiUnlimited: false,
     regionQuestion: false,
     paysLawyerDirectly: true,
@@ -92,6 +96,7 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "open",
     // Chat Wonder's Korean intake persona (intake_kr).
     intakeChat: "open",
+    additionalAi: true,
     storyIntake: "open",
     // KR clients don't pay for anything: their chat takes no credits.
     aiUnlimited: true,

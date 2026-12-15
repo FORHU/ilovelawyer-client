@@ -42,12 +42,13 @@ export function useCaseSummaryDownload(c: Case, { inline = false, format = "pdf"
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
   // Without the intake chat a site's intake stays empty, so the summary would only ever say "nothing yet".
-  const available = useSite().intakeChat === "open";
+  const site = useSite();
+  const available = site.intakeChat === "open";
   const [problem, setProblem] = useState<SummaryProblem | null>(null);
 
   const mutationKey = ["case-summary", c.id, format];
   const pending = useIsMutating({ mutationKey }) > 0;
-  const mutation = useMutation({ mutationKey, mutationFn: () => exportCaseSummary(c.id, lang, format) });
+  const mutation = useMutation({ mutationKey, mutationFn: () => exportCaseSummary(c.id, site.code === "PH" ? "story" : lang, format) });
 
   const report = (found: SummaryProblem) => {
     if (inline) setProblem(found);

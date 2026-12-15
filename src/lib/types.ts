@@ -276,6 +276,7 @@ export interface IntakeFormFields {
 }
 
 export interface CaseIntake {
+  basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
   updates: { allowed: boolean; leftToday: number };

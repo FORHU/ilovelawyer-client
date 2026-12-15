@@ -79,7 +79,7 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
   const disclaimer =
     site.code === "KR"
       ? landingContentFor("KR", lang).footer.disclaimer
-      : site.intakeChat === "open"
+      : site.code === "UK"
         ? DISCLAIMER
         : t("ilovelawyer isn't a law firm and doesn't give legal advice.");
   return (

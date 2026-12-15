@@ -11,7 +11,7 @@ import { appendSpoken, clock } from "@/lib/voice/live-dictation";
 import { useDevice } from "@/components/device/device-provider";
 import { useT } from "@/components/site/language-provider";
 import { ApiError } from "@/lib/api/fetch";
-import { endMessageOf, progressOf, threadOf, type ThreadTurn } from "@/lib/cases/questions";
+import { endMessageOf, progressOf, suggestedReplies, threadOf, type ThreadTurn } from "@/lib/cases/questions";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { cn } from "@/lib/cn";
@@ -181,6 +181,7 @@ function Thread({ q }: { q: QuestionsController }) {
 function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }) {
   const t = useT();
   const current = q.current;
+  const suggestions = suggestedReplies(q.state);
   const box = useRef<HTMLTextAreaElement>(null);
   const listening = q.recorder.phase !== "idle";
   // Each new question puts the cursor in the box on a desktop. Not on a phone, where that would
@@ -218,9 +219,9 @@ function AnswerBar({ q, caseHref }: { q: QuestionsController; caseHref: string }
           {q.error || t(q.recorder.error)}
         </p>
       )}
-      {current && current.chips.length > 0 && !listening && (
+      {suggestions.length > 0 && !q.saving && !listening && (
         <QuickReplies label={t("Suggested answers")}>
-          {current.chips.map((chip) => (
+          {suggestions.map((chip) => (
             <ReplyChip key={chip} onClick={() => q.tap(chip)} disabled={q.saving || !q.online} data-no-tap>
               {chip}
             </ReplyChip>

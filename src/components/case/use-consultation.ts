@@ -85,7 +85,8 @@ export function useConsultation(c: Case) {
   const missing = questionsUnderway ? 0 : missingGaps.length;
   // #158: the current question's suggested replies, if CW sent any — only meaningful on the
   // latest AI turn while waiting for an answer, never while a reply is in flight.
-  const suggestions = !thinking ? (latestAnswer?.suggestions ?? []) : [];
+  const lastMessage = messages.at(-1);
+  const suggestions = !thinking && lastMessage?.role === "ai" ? lastMessage.suggestions ?? [] : [];
   // A just-dropped/pasted file is attached right away but may still be reading; sending before
   // that finishes would just bounce off the API's READY check.
   const attachmentPending = attachedIds.some((id) => documentById.get(id)?.status === "PENDING");
