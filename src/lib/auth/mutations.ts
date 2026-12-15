@@ -20,6 +20,7 @@ import {
   restoreSession,
   sendOtp,
   signup,
+  updateRequiredPassword,
   validateResetToken,
   verifyOtp,
   type AuthResponse,
@@ -133,6 +134,22 @@ export function useGoogleLinkMutation() {
     mutationFn: ({ idToken, password, remember }: { idToken: string; password: string; remember: boolean }) =>
       googleLink(idToken, password, remember),
     onSuccess: (data) => complete(data),
+  });
+}
+
+/** Sign In's password-update step (a bare 428 from login or Google link): sets the new password,
+ * then finishes like any sign-in. */
+export function useUpdateRequiredPasswordMutation() {
+  const complete = useCompleteSignIn();
+  return useMutation({
+    mutationFn: updateRequiredPassword,
+    onSuccess: (data) =>
+      complete(
+        data,
+        data.deletionCancelled
+          ? tr("Your password is updated, and signing in cancelled your account deletion.")
+          : tr("Your password is updated. You're signed in."),
+      ),
   });
 }
 

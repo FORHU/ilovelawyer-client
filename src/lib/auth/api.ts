@@ -69,6 +69,12 @@ export function login(input: { email: string; password: string; remember: boolea
   return post<AuthResponse>("/api/auth/login", { ...input, email: normalizeEmail(input.email) });
 }
 
+/** The follow-up to login's bare 428 (an account from before the current password policy):
+ * re-checks the current password, sets the new one, and signs in, the same answer as login. */
+export function updateRequiredPassword(input: { email: string; currentPassword: string; newPassword: string; remember: boolean }) {
+  return post<AuthResponse>("/api/auth/update-required-password", { ...input, email: normalizeEmail(input.email) });
+}
+
 /** `acceptedTerms` is always sent true: this app has no separate Terms step for Google (the
  * password signup's checkbox already covers it), so a brand-new Google identity is created
  * straight away instead of the API's 428 TERMS_ACCEPTANCE_REQUIRED round trip.

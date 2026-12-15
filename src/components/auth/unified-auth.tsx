@@ -26,6 +26,7 @@ import {
   authErrorMessage,
   isApiError,
   isLawyerAccountError,
+  isPasswordUpdateRequired,
   wrongSiteUrl,
 } from "@/lib/auth/errors";
 import {
@@ -38,6 +39,7 @@ import {
   useRestoreSessionQuery,
   useSendOtpMutation,
   useSignupMutation,
+  useUpdateRequiredPasswordMutation,
   useVerifyOtpMutation,
 } from "@/lib/auth/mutations";
 import { isPasswordValid } from "@/lib/auth/password-policy";
@@ -88,6 +90,7 @@ export function UnifiedAuth() {
   const forgotPasswordMutation = useForgotPasswordMutation();
   const googleLoginMutation = useGoogleLoginMutation();
   const googleLinkMutation = useGoogleLinkMutation();
+  const updatePasswordMutation = useUpdateRequiredPasswordMutation();
   const { data: sessionStatus } = useRestoreSessionQuery();
 
   const [tab, setTab] = useState<Tab>(() => tabFromParam(searchParams.get("tab")));
@@ -143,6 +146,13 @@ export function UnifiedAuth() {
   // link step asks the password for.
   const [googleLinkEmail, setGoogleLinkEmail] = useState<string | null>(null);
   const [linkPassword, setLinkPassword] = useState("");
+
+  // Password update step: Sign In (or the Google link step) accepted the password, but the API
+  // answered a bare 428, so the account must set a new one first. The password just typed is kept
+  // here and re-sent as the current one, so only the new password is asked for.
+  const [passwordUpdate, setPasswordUpdate] = useState<{ email: string; currentPassword: string; remember: boolean } | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -206,6 +216,50 @@ export function UnifiedAuth() {
     setGoogleAgeDialogOpen(false);
     googleTokenRef.current = null;
     googleAdultRef.current = false;
+    setPasswordUpdate(null);
+    setNewPassword("");
+    setConfirmNewPassword("");
+  }
+
+  function openPasswordUpdate(email: string, currentPassword: string, keepSession: boolean) {
+    clearMessages();
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setPasswordUpdate({ email, currentPassword, remember: keepSession });
+  }
+
+  function leavePasswordUpdate() {
+    setPasswordUpdate(null);
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setSigninPassword("");
+    clearMessages();
+  }
+
+  function handlePasswordUpdate(e: React.SyntheticEvent) {
+    e.preventDefault();
+    if (!passwordUpdate) return;
+    clearMessages();
+    if (!isPasswordValid(newPassword)) {
+      setError(t("Password does not meet the requirements below."));
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError(t("Passwords do not match."));
+      return;
+    }
+    updatePasswordMutation.mutate(
+      { ...passwordUpdate, newPassword },
+      {
+        onSuccess: resetForms,
+        onError: (err) => {
+          // The kept password no longer works here (changed meanwhile, or already updated): only a
+          // fresh Sign In can go on.
+          if (isApiError(err) && (err.status === 401 || err.status === 409)) leavePasswordUpdate();
+          fail(err, "update");
+        },
+      },
+    );
   }
 
   function openOtp(email: string, source: "signup" | "signin") {
@@ -229,6 +283,8 @@ export function UnifiedAuth() {
             openOtp(signinEmail, "signin");
             setNotice(t("Verify your email to finish signing in. We sent a new code to your inbox."));
             sendOtpMutation.mutate(signinEmail, { onError: (sendErr) => fail(sendErr, "otp") });
+          } else if (isPasswordUpdateRequired(err)) {
+            openPasswordUpdate(signinEmail, signinPassword, remember);
           } else {
             fail(err, "signin");
           }
@@ -346,7 +402,20 @@ export function UnifiedAuth() {
           setLinkPassword("");
           resetForms();
         },
-        onError: (err) => fail(err, "signin"),
+        onError: (err) => {
+          // The account's password is right but out of date: update it first. That signs in with
+          // the password; Google can be connected from the next sign-in.
+          if (isPasswordUpdateRequired(err)) {
+            const email = googleLinkEmail;
+            const currentPassword = linkPassword;
+            googleTokenRef.current = null;
+            setGoogleLinkEmail(null);
+            setLinkPassword("");
+            openPasswordUpdate(email, currentPassword, googleRememberRef.current);
+            return;
+          }
+          fail(err, "signin");
+        },
       },
     );
   }
@@ -435,6 +504,8 @@ export function UnifiedAuth() {
 
   const heading = otpStep
     ? t("Verify Your Email")
+    : passwordUpdate
+      ? t("Update Your Password")
     : googleLinkEmail
       ? t("Connect Google")
       : onboarding
@@ -448,6 +519,10 @@ export function UnifiedAuth() {
         : t("Welcome Back");
   const subheading = otpStep ? (
     rich(t("Enter the 6-digit code sent to {email}"), { email: <span className="font-semibold text-ink">{otpEmail}</span> })
+  ) : passwordUpdate ? (
+    rich(t("The password for {email} no longer meets our security requirements. Choose a new one to finish signing in."), {
+      email: <span className="font-semibold text-ink">{passwordUpdate.email}</span>,
+    })
   ) : googleLinkEmail ? (
     rich(t("An account already exists for {email}. Enter its password to connect Google."), {
       email: <span className="font-semibold text-ink">{googleLinkEmail}</span>,
@@ -518,6 +593,55 @@ export function UnifiedAuth() {
             </button>
           </div>
         </div>
+      ) : passwordUpdate ? (
+        <form onSubmit={handlePasswordUpdate} className="flex flex-col gap-5">
+          {/* For the browser's password manager: which account the new password belongs to. */}
+          <input type="email" autoComplete="username" value={passwordUpdate.email} readOnly hidden />
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor="update-password" className={labelClass}>
+              {t("New Password")}
+            </label>
+            <PasswordInput
+              id="update-password"
+              value={newPassword}
+              onChange={setNewPassword}
+              placeholder={t("Create a password")}
+              autoComplete="new-password"
+            />
+            {newPassword && <PasswordRequirements password={newPassword} />}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor="update-confirm" className={labelClass}>
+              {t("Confirm Password")}
+            </label>
+            <PasswordInput
+              id="update-confirm"
+              value={confirmNewPassword}
+              onChange={setConfirmNewPassword}
+              placeholder={t("Re-enter your password")}
+              autoComplete="new-password"
+            />
+            {confirmNewPassword && newPassword !== confirmNewPassword && (
+              <p className="text-xs text-error">{t("Passwords do not match.")}</p>
+            )}
+          </div>
+
+          <FormError message={error} lawyerLink={lawyerLink} siteLink={siteLink} />
+
+          <button
+            type="submit"
+            disabled={updatePasswordMutation.isPending || !isPasswordValid(newPassword) || newPassword !== confirmNewPassword}
+            className={primaryButtonClass}
+          >
+            {updatePasswordMutation.isPending ? t("Saving…") : t("Save Password")}
+          </button>
+
+          <button type="button" onClick={leavePasswordUpdate} className={textButtonClass}>
+            {t("Back to sign in")}
+          </button>
+        </form>
       ) : googleLinkEmail ? (
         <form onSubmit={handleGoogleLink} className="flex flex-col gap-6">
           <Field id="google-link-password" label={t("Password")}>

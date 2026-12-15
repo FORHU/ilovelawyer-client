@@ -16,6 +16,12 @@ export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError;
 }
 
+/** Login (or Google link) checked the password, but the account is from before the current password
+ * policy: a bare 428, no code (coded 428s are Google's Terms / 18+ steps). Sign In asks for a new one. */
+export function isPasswordUpdateRequired(err: unknown): boolean {
+  return isApiError(err) && err.status === 428 && !err.code;
+}
+
 /** True when the account belongs to the lawyer app, so the screen should point there. */
 export function isLawyerAccountError(err: unknown): boolean {
   return isApiError(err) && (err.code === WRONG_APP || err.code === EMAIL_REGISTERED_AS_LAWYER);
@@ -28,7 +34,7 @@ export function wrongSiteUrl(err: unknown): string | null {
   return typeof url === "string" && /^https?:\/\//.test(url) ? url : null;
 }
 
-type AuthStep = "signin" | "signup" | "otp" | "recover" | "reset";
+type AuthStep = "signin" | "signup" | "otp" | "recover" | "reset" | "update";
 
 /** The API's coded refusals, in the page's language. The API writes its messages in English; these
  * say the same thing, so a Korean screen doesn't show an English sentence. */
@@ -52,7 +58,12 @@ export function authErrorMessage(err: unknown, step: AuthStep, t: T): string {
   switch (step) {
     case "signin":
       if (err.status === 401) return t("Email or password is incorrect.");
-      if (err.status === 428) return t("Your password needs to be updated. Use Recover to set a new one.");
+      return err.message;
+    case "update":
+      // The step re-sends the password Sign In just accepted: a 401 or 409 means it changed meanwhile
+      // (another tab, a reset link), so the screen goes back to Sign In.
+      if (err.status === 401) return t("Your password was changed in the meantime. Sign in again.");
+      if (err.status === 409) return t("Your password is already updated. Sign in with it.");
       return err.message;
     case "signup":
       // The username is generated (generateUsername), so a clash is ours to retry, not theirs to fix.
