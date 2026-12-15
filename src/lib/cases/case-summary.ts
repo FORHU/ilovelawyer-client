@@ -8,14 +8,13 @@ import type { CaseIntake } from "@/lib/types";
 
 /** What the cached intake says about downloading now. "unknown": nothing cached (the header menu
  * on another tab), so the API decides. */
-export type SummaryAvailability = "ready" | "empty" | "preparing" | "unknown";
+export type SummaryAvailability = "ready" | "empty" | "preparing" | "stale" | "failed" | "unknown";
 
-/** A refresh still running counts as preparing even when an older intake exists: the summary would
- * be out of date the moment it saved. A STALE or FAILED intake with a saved version is still ready —
- * the PDF prints its "as of" date. */
 export function summaryAvailability(intake: CaseIntake | undefined): SummaryAvailability {
   if (!intake) return "unknown";
   if (intake.status === "RUNNING") return "preparing";
+  if (intake.status === "STALE") return "stale";
+  if (intake.status === "FAILED") return "failed";
   if (intake.status === "EMPTY" || !intake.generatedAt) return "empty";
   return "ready";
 }
@@ -34,6 +33,12 @@ export function preparingSummaryProblem(t: T): SummaryProblem {
   return { tone: "info", text: t("Your overview is still being prepared. Try again in a moment.") };
 }
 
+export function refreshSummaryProblem(status: "stale" | "failed", t: T): SummaryProblem {
+  return status === "stale"
+    ? { tone: "info", text: t("Update your overview to include your changes, then download the summary again.") }
+    : { tone: "error", text: t("The overview could not be rebuilt. Refresh it before downloading.") };
+}
+
 /** The export failed: the API's two "not yet" codes read as the same messages the cached check
  * gives; a network or server error keeps apiFetch's own (already translated) message. Only the
  * API's own JSON 404 ("Case not found": not this client's case) says so; a 404 with no JSON body is
@@ -42,6 +47,8 @@ export function summaryProblemOf(err: unknown, t: T): SummaryProblem {
   if (err instanceof ApiError) {
     if (err.code === "INTAKE_EMPTY") return emptySummaryProblem(t);
     if (err.code === "INTAKE_RUNNING") return preparingSummaryProblem(t);
+    if (err.code === "INTAKE_STALE") return refreshSummaryProblem("stale", t);
+    if (err.code === "INTAKE_FAILED") return refreshSummaryProblem("failed", t);
     if (err.status === 404 && typeof err.body?.message === "string") return { tone: "error", text: t("We couldn't find this case.") };
     if (err.status === 0 || err.status >= 500) return { tone: "error", text: err.message };
   }

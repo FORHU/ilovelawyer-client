@@ -11,7 +11,7 @@ const FOCUSABLE = "a[href],button:not([disabled])";
 /** A document opened over the page: a title bar with open-in-a-new-tab and close, and the file
  * below. Escape or a click outside closes it, focus stays inside, and the page behind doesn't
  * scroll. `url` is the same-origin /files/<token> link the API hands out. */
-export function DocumentPreviewModal({ name, url, onClose }: { name: string; url: string; onClose: () => void }) {
+export function DocumentPreviewModal({ name, url, page, onClose }: { name: string; url: string; page?: number; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const t = useT();
@@ -85,7 +85,7 @@ export function DocumentPreviewModal({ name, url, onClose }: { name: string; url
           </div>
         </div>
         <div className="min-h-0 flex-1 bg-subtle">
-          <DocumentPreview name={name} url={url} />
+          <DocumentPreview name={name} url={url} page={page} />
         </div>
       </div>
     </div>,

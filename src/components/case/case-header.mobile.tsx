@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { cn } from "@/lib/cn";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
@@ -63,9 +62,6 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           <span className="ml-1 font-medium">{t("credits")}</span>
         </button>}
         <ActionMenu label={t("More actions")} tourId="case-menu" items={items} />
-      </div>
-      <div className="flex empty:hidden [&:not(:empty)]:mt-2">
-        <GetLawyerAction caseId={c.id} />
       </div>
       {modal}
     </div>

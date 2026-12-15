@@ -1,143 +1,21 @@
 "use client";
 
-import { ArrowRight, Check, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
 import { timeAgo } from "@/lib/format";
-import { caseBasics } from "@/lib/cases/basics";
-import type { Case, CaseIntake } from "@/lib/types";
+import type { CaseIntake } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 
-/** Where the case stands at the top of the Overview: how many of the things a lawyer needs are in,
- * whether the overview is current, and the one next step. The "things a lawyer needs" are the API's
- * own completeness criteria when it has them; otherwise the five basics worked out from what the
- * client has given so far (lib/cases/basics.ts), which say what is covered, not that a case is ready. */
-export function ReadinessBanner({
-  c,
-  intake,
-  updatePending,
-  onUpdate,
-  onContinue,
-}: {
-  c: Case;
+export function OverviewStatus({ intake, updatePending, onUpdate }: {
   intake: CaseIntake;
   updatePending: boolean;
   onUpdate: () => void;
-  onContinue: () => void;
 }) {
-  // An empty list from the API is as good as none: there is nothing to count.
+  const t = useT();
   const site = useSite();
-  const fromApi = !intake.basics?.length && !!intake.completeness?.criteria.length;
-  const lawyerReady = intake.completeness?.ready === true;
-  const criteria = fromApi ? intake.completeness!.criteria : intake.basics ?? caseBasics(c, intake, site.regionQuestion);
-  // Updating the overview is the AI's job, so a site whose AI isn't open has no Update.
-  const aiOpen = site.additionalAi;
-  const met = criteria.filter((cr) => cr.met).length;
-  const left = criteria.length - met;
-  // KR has no daily limit on updates (#291), so there's no count to show or run out of.
   const unlimited = site.code === "KR";
-  const canUpdate = aiOpen && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
-  const t = useT();
-
-  return (
-    <section
-      aria-label={t("Where your case stands")}
-      className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-modal border border-line bg-subtle px-5 py-[22px] md:px-6"
-    >
-      <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-[10px] font-semibold uppercase tracking-[1px] text-ink-2">
-            {lawyerReady ? t("Ready for a lawyer") : fromApi ? t("Lawyer readiness") : t("Your case so far")}
-          </span>
-          <span className="font-display text-[22px] tracking-[-0.02em]">
-            {fromApi ? t("{met} of {total} things a lawyer needs", { met, total: criteria.length }) : t("{met} of {total} basics covered", { met, total: criteria.length })}
-          </span>
-        </div>
-        <div
-          className="grid gap-1"
-          style={{
-            gridTemplateColumns: `repeat(${criteria.length}, minmax(0, 1fr))`,
-          }}
-          aria-hidden
-        >
-          {criteria.map((cr) => (
-            <span
-              key={cr.key}
-              className={cn(
-                "h-1.5 rounded-full",
-                cr.met ? "bg-gold" : "bg-line",
-              )}
-            />
-          ))}
-        </div>
-        <ul className="flex flex-wrap gap-1">
-          {criteria.map((cr) => (
-            <li
-              key={cr.key}
-              className={cn(
-                "flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs",
-                cr.met
-                  ? "bg-success-bg text-success-ink"
-                  : "border border-dashed border-line-input text-ink",
-              )}
-            >
-              {cr.met && <Check size={12} strokeWidth={2.5} aria-hidden />}
-              {fromApi ? cr.label : t(cr.label)}
-              <span className="sr-only">
-                {cr.met ? t(" — done") : t(" — still needed")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="flex min-w-[240px] flex-[1_1_240px] flex-col items-start gap-2.5">
-        <Freshness
-          intake={intake}
-          canUpdate={canUpdate}
-          unlimited={unlimited}
-          updatePending={updatePending}
-          onUpdate={onUpdate}
-        />
-        {aiOpen && (
-          <Button variant="dark" size="md" onClick={onContinue}>
-            {t("Continue the interview")}
-            <ArrowRight size={14} aria-hidden />
-          </Button>
-        )}
-        <span className="text-xs text-ink-2">
-          {!aiOpen
-            ? left === 0
-              ? t("The basics are covered.")
-              : t("{left} of the basics still to cover. Add them in the case details.", { left })
-            : left === 0
-              ? lawyerReady
-                ? t("You have what a lawyer needs to get started.")
-                : t("The basics are covered. Keep going in the interview to add the detail.")
-              : fromApi
-                ? left === 1 ? t("1 thing left before we can suggest the right lawyer.") : t("{left} things left before we can suggest the right lawyer.", { left })
-                : left === 1 ? t("1 of the basics still to cover — the interview will ask about it.") : t("{left} of the basics still to cover — the interview will ask about them.", { left })}
-        </span>
-      </div>
-    </section>
-  );
-}
-
-function Freshness({
-  intake,
-  canUpdate,
-  unlimited,
-  updatePending,
-  onUpdate,
-}: {
-  intake: CaseIntake;
-  canUpdate: boolean;
-  unlimited: boolean;
-  updatePending: boolean;
-  onUpdate: () => void;
-}) {
-  const t = useT();
+  const canUpdate = site.intakeChat === "open" && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
   if (intake.status === "RUNNING") {
     return (
       <span
@@ -156,7 +34,7 @@ function Freshness({
     return (
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-warn-ink">
         <span className="size-[7px] rounded-full bg-[#b7860b]" aria-hidden />
-        {t("Your latest message isn't included yet")}
+        {t("Your overview needs updating before you can download it.")}
         <button
           type="button"
           onClick={onUpdate}

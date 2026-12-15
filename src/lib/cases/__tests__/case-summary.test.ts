@@ -43,12 +43,12 @@ const AT = "2026-11-18T09:00:00.000Z";
 describe("summaryAvailability", () => {
   it.each([
     ["READY", AT, "ready"],
-    ["STALE", AT, "ready"],
-    ["FAILED", AT, "ready"],
+    ["STALE", AT, "stale"],
+    ["FAILED", AT, "failed"],
     ["RUNNING", AT, "preparing"],
     ["RUNNING", null, "preparing"],
     ["EMPTY", null, "empty"],
-    ["FAILED", null, "empty"],
+    ["FAILED", null, "failed"],
     ["READY", null, "empty"],
   ] as const)("%s with generatedAt %s is %s", (status, generatedAt, expected) => {
     expect(summaryAvailability(intake(status, generatedAt))).toBe(expected);
@@ -73,6 +73,11 @@ describe("summaryProblemOf", () => {
   it("says the case can't be found on the API's own 404 (another client's case)", () => {
     const err = new ApiError("Case not found", 404, undefined, { message: "Case not found" });
     expect(summaryProblemOf(err, en)).toEqual({ tone: "error", text: "We couldn't find this case." });
+  });
+
+  it("directs the client to refresh before exporting a corrected case", () => {
+    const problem = summaryProblemOf(new ApiError("Stale", 409, "INTAKE_STALE"), en);
+    expect(problem).toEqual({ tone: "info", text: "Update your overview to include your changes, then download the summary again." });
   });
 
   it("doesn't blame the case when the route itself is missing (Express's HTML 404)", () => {

@@ -1,12 +1,13 @@
 import { useSite } from "@/components/site/site-provider";
 import { consultationPreviewKey } from "@/lib/lawyer-requests/api";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import type { CaseIntake } from "@/lib/types";
-import { correctStory, getIntake, getStoryFacts, startStory } from "./api";
+import { getIntake, getStoryFacts, startStory } from "./api";
 import { caseKeys } from "./queries";
-import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
+import { conversationKeys, conversationUuid, openConversation, sendTurn } from "./conversations";
+import { useLanguage } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 
@@ -119,15 +120,23 @@ export function useStartStoryMutation() {
 export function useCorrectStoryMutation(caseId: string | null) {
   const queryClient = useQueryClient();
   const userId = useUserId();
+  const { lang } = useLanguage();
+  const site = useSite();
+  const attempt = useRef<{ caseId: string; text: string; id: string } | null>(null);
   return useMutation({
     mutationFn: async (text: string) => {
       const id = caseId!;
-      const state = await getQuestions(id);
-      if (!state?.messages) return correctStory(id, text);
-      const updated = await answerQuestion(id, { after: state.messages.at(-1)?.id ?? null, text });
-      queryClient.setQueryData(questionsKey(userId, id), updated);
-      queryClient.setQueryData(questionsStatusKey(userId, id), updated);
-      return { intake: await getIntake(id) };
+      const thread = await openConversation(conversationUuid(), id);
+      if (attempt.current?.caseId !== id || attempt.current.text !== text) {
+        attempt.current = { caseId: id, text, id: conversationUuid() };
+      }
+      await sendTurn(thread.id, { id: attempt.current.id, text, language: site.code === "PH" ? undefined : lang }, id);
+      const intake = await getIntake(id);
+      attempt.current = null;
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.forCase(userId, id) });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(userId, thread.id) });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.map(userId, id) });
+      return { intake };
     },
     onSuccess: ({ intake }) => {
       queryClient.setQueryData(caseKeys.intake(userId, caseId!), intake);
