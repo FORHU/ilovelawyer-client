@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
+import { useSite } from "@/components/site/site-provider";
 import { caseKeys } from "@/lib/cases/queries";
 import type { CaseDocument, MissingEvidenceItem, MissingEvidenceResponse } from "@/lib/types";
 
@@ -13,10 +14,11 @@ export function getMissingEvidence(caseId: string) {
  * this to a specific answer id the way readiness does. */
 export function useMissingEvidenceQuery(caseId: string) {
   const userId = useSession((s) => s.user?.id);
+  const { additionalAi } = useSite();
   return useQuery({
     queryKey: [...caseKeys.all(userId), "missing-evidence", caseId],
     queryFn: () => getMissingEvidence(caseId),
-    enabled: !!userId,
+    enabled: !!userId && additionalAi,
     staleTime: 60_000,
     retry: false,
   });
