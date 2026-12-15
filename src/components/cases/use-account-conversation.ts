@@ -28,7 +28,7 @@ export function useAccountConversation({ id, caseId, onFirstSent }: {
   const ensure = useSensitiveInfoGate();
   const stillHere = useStillHere();
   const created = useRef<string | null>(null);
-  const attempt = useRef<{ id: string; text: string; files: Attachment[] } | null>(null);
+  const attempt = useRef<{ id: string; text: string; documents: string } | null>(null);
   const locked = useRef(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -82,22 +82,24 @@ export function useAccountConversation({ id, caseId, onFirstSent }: {
     }
   }
 
-  async function send(raw: string, files: Attachment[], openForm?: () => void) {
+  async function send(raw: string, files: Attachment[], openForm?: () => void, savedDocuments: string[] = []) {
     const text = raw.trim();
-    if ((!text && !files.length) || ((caseId || id) && !state)) return false;
+    if ((!text && !files.length && !savedDocuments.length) || ((caseId || id) && !state)) return false;
     return run(t("Sending…"), async () => {
       if (!await ensure({ askAgain: true, onUseForm: openForm })) throw new Error(t("Your message is still here. AI consent is needed to send it."));
       assertOwner();
       created.current ??= conversationUuid();
       const thread = state ?? await openConversation(created.current);
       assertOwner();
-      if (!attempt.current || attempt.current.text !== text || attempt.current.files !== files) {
-        attempt.current = { id: conversationUuid(), text, files };
-      }
-      const documentIds: string[] = [];
+      const uploadedIds: string[] = [];
       for (const file of files) {
         if (stillHere()) setBusy(t("Uploading {name}…", { name: file.file.name }));
-        documentIds.push((await uploadConversationFile(thread.id, file, assertOwner)).id);
+        uploadedIds.push((await uploadConversationFile(thread.id, file, assertOwner)).id);
+      }
+      const documentIds = [...new Set([...savedDocuments, ...uploadedIds])];
+      const documents = JSON.stringify(documentIds);
+      if (!attempt.current || attempt.current.text !== text || attempt.current.documents !== documents) {
+        attempt.current = { id: conversationUuid(), text, documents };
       }
       if (stillHere()) setBusy(t("Waiting for reply…"));
       assertOwner();

@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/api/fetch";
 import { contentTypeOf, putDocumentBytes } from "./api";
 
-export type ConversationDocument = { id: string; name: string; ragStatus: string };
+export type ConversationDocument = { id: string; name: string; ragStatus: string; caseId?: string | null };
 export type ConversationMessage = {
   id: string;
   role: "user" | "assistant";

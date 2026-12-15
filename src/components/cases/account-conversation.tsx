@@ -34,6 +34,7 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
   const { data: limits } = useLimitsQuery();
   const [text, setText] = useState(initialText);
   const [files, setFiles] = useState<Attachment[]>(() => (initialFiles ?? []).map((file) => ({ file })));
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(true);
   const log = useRef<HTMLDivElement>(null);
@@ -45,6 +46,9 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
   const disabled = !!busy || unavailable;
   const messages = state?.messages;
   const documents = new Map(state?.documents.map((doc) => [doc.id, doc]));
+  const usedIds = new Set([...(messages?.flatMap((m) => m.documentIds) ?? []), ...files.map((f) => f.document?.id)]);
+  const unsent = state?.documents.filter((doc) => !usedIds.has(doc.id) && (!doc.caseId || doc.caseId === state.caseId)) ?? [];
+  const savedIds = unsent.filter((doc) => selectedIds.includes(doc.id)).map((doc) => doc.id);
   const last = messages?.at(-1);
   const suggestions = last?.role === "assistant" ? last.suggestions : [];
 
@@ -80,9 +84,10 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
 
   async function submit() {
     if (disabled || recording) return;
-    if (await send(text, files, openManual)) {
+    if (await send(text, files, openManual, savedIds)) {
       setText("");
       setFiles([]);
+      setSelectedIds([]);
       setRejected([]);
       setShowSuggestions(true);
       box.current?.focus();
@@ -119,6 +124,15 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
         </div>}
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }} className="shrink-0 space-y-2 border-t border-line bg-surface pb-3 pt-2">
+        {!!unsent.length && <fieldset disabled={disabled || recording} className="max-h-28 overflow-y-auto rounded-input border border-line px-3">
+          <legend className="px-1 text-xs font-medium">{t("Attach a saved file")}</legend>
+          {unsent.map((doc) => <label key={doc.id} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={selectedIds.includes(doc.id)} onChange={(event) => {
+              const checked = event.target.checked;
+              setSelectedIds((ids) => checked ? [...ids, doc.id] : ids.filter((id) => id !== doc.id));
+            }} /><span className="break-all">{doc.name}</span>
+          </label>)}
+        </fieldset>}
         {!!files.length && <ul className="flex max-h-24 flex-wrap gap-2 overflow-y-auto">{files.map((a, i) =>
           <li key={i} className="flex max-w-full items-center gap-1 rounded-full border border-line pl-3 text-sm">
             <FileText size={14} className="shrink-0" /><span className="truncate">{a.file.name}</span>
@@ -142,7 +156,7 @@ export function AccountConversation({ id, caseId, focusMessage, initialText = ""
               ? <Button variant="soft" size="sm" disabled={recorder.phase === "finishing"} onClick={recorder.stop}><Square size={14} />{t("Stop recording")}</Button>
               : <button type="button" disabled={disabled} aria-label={t("Dictate a message")} title={t("Dictate a message")} className="flex size-11 items-center justify-center rounded-full text-ink-2 hover:bg-subtle"
                   onClick={() => recorder.startAfterConsent(() => ensure({ askAgain: true, onUseForm: openManual }))}><Mic size={18} /></button>}
-            <button type="submit" disabled={disabled || recording || (!text.trim() && !files.length)} aria-label={t("Send message")} title={t("Send message")} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white disabled:opacity-40"><ArrowUp size={18} /></button>
+            <button type="submit" disabled={disabled || recording || (!text.trim() && !files.length && !savedIds.length)} aria-label={t("Send message")} title={t("Send message")} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white disabled:opacity-40"><ArrowUp size={18} /></button>
           </div>
         </div>
       </form>

@@ -57,6 +57,15 @@ it("keeps files and text on the device when the consent step is declined", async
   expect(onFirstSent).not.toHaveBeenCalled();
 });
 
+it("resumes a confirmed attachment on another device and retries without another upload", async () => {
+  const { result } = screen({ ...thread, documents: [{ id: "doc", name: "receipt.txt", ragStatus: "READY" }] });
+  vi.mocked(sendTurn).mockRejectedValueOnce(new Error("service unavailable"));
+  expect(await result.send("", [], undefined, ["doc"])).toBe(false);
+  expect(await result.send("", [], undefined, ["doc"])).toBe(true);
+  expect(vi.mocked(sendTurn).mock.calls[1]).toEqual(vi.mocked(sendTurn).mock.calls[0]);
+  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ documentIds: ["doc"], text: undefined }));
+});
+
 it("retries the exact same turn after a lost response and carries a chosen lawyer onto the new case", async () => {
   const linked = { ...thread, caseId: "new-case" };
   vi.mocked(sendTurn).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(linked);
