@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { PaymentModal } from "@/components/payment/payment-modal";
 import { LawyerRequestModal } from "@/components/case/lawyer-request-modal";
@@ -24,6 +24,7 @@ import { PrivacyNoticeBanner } from "@/components/consent/privacy-notice-banner"
 import { OnboardingBar } from "@/components/onboarding/onboarding-bar";
 import { useSite } from "@/components/site/site-provider";
 import { PhAiModelNotice } from "./ph-ai-model-notice";
+import { PullIndicator, useShellPullToRefresh } from "./pull-to-refresh";
 import { AppHeader } from "./app-header";
 import { FirstCaseProvider, useFirstCase } from "./first-case";
 import { BottomTabBar, MobileTopBar, isImmersive } from "./mobile-nav";
@@ -84,6 +85,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (ready && user) claimFor(user.id);
   }, [ready, user, claimFor]);
 
+  // Pull-to-refresh on every phone screen: the content area reads the pull (pull-to-refresh.tsx).
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const pull = useShellPullToRefresh(content, device === "mobile");
+
   if (!ready || status !== "signedIn") return <div className="h-dvh" />;
 
   const overlays = (
@@ -107,10 +112,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // (and lose what was typed, the open modals or the scroll position).
   return (
     <FirstCaseProvider>
-    <div className={mobile ? "flex h-dvh min-h-0 flex-col overflow-hidden" : "flex h-dvh min-h-0 overflow-hidden"}>
+    <div data-pull-scope className={mobile ? "flex h-dvh min-h-0 flex-col overflow-hidden" : "flex h-dvh min-h-0 overflow-hidden"}>
       <LandingWatcher />
       {mobile ? <MobileTop name={user?.name || ""} /> : <DesktopSide />}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+      <div ref={setContent} className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+        {mobile && <PullIndicator {...pull} />}
         {!mobile && <DesktopHeader />}
         {user?.role === "USER" && <PrivacyNoticeBanner key={user.id} userId={user.id} />}
         {site.code === "PH" && user?.role === "USER" && <PhAiModelNotice key={`ph-ai-notice-${user.id}`} userId={user.id} />}

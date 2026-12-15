@@ -38,6 +38,7 @@ import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { useWizard } from "@/lib/wizard-store";
+import { pickableRegion } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 
@@ -169,7 +170,8 @@ function NewCase() {
       if (saved?.ownerId === userId) {
         const files = saved.fileCount ? await loadDraftFiles(saved.id) : null;
         if (!live) return;
-        useWizard.setState({ ...saved.form, files: files?.form ?? [] });
+        // A draft saved on "Outside the UK", from when it was offered, picks again.
+        useWizard.setState({ ...saved.form, region: pickableRegion(saved.form.region), files: files?.form ?? [] });
         const chat = saved.chat ? { chat: saved.chat, files: files?.chat ?? [] } : null;
         chatState.current = chat;
         setChatStart(chat);

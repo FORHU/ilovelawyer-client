@@ -7,7 +7,7 @@ import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { ScreenScroller } from "@/components/shell/pull-to-refresh";
 import { ErrorBox } from "@/components/ui/banner";
 import { cn } from "@/lib/cn";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
@@ -104,7 +104,7 @@ export function CasesListMobile() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PullToRefresh>
+      <ScreenScroller>
         <div className="flex flex-col gap-4 px-4 pb-6 pt-5">
           <div>
             <h1 className="font-display text-[28px] font-normal leading-[1.1] tracking-[-0.02em]">{t("Your cases")}</h1>
@@ -222,7 +222,7 @@ export function CasesListMobile() {
             <div className="py-8 text-center text-[14px] text-ink-2">{t("No cases match “{search}”.", { search: v.search.trim() })}</div>
           )}
         </div>
-      </PullToRefresh>
+      </ScreenScroller>
 
       <div data-tour="sticky-bar" className="shrink-0 border-t border-line bg-surface px-4 py-3">
         <Button size="xl" className="w-full" data-tour="new-case" onClick={v.newCase}>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { returnFromPrivacy } from "@/lib/marketing/privacy-return";
+import { returnFromLegal } from "@/lib/marketing/legal-return";
 import { Responsive } from "@/components/device/responsive";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
 import { LanguageButton, LanguageSegmented } from "@/components/site/language-toggle";
@@ -67,8 +67,9 @@ function ContentsMobile({ sections }: { sections: LegalSection[] }) {
   );
 }
 
-/** The Terms, Privacy and Refunds pages. `updated` may hold a [placeholder] until the date is set. */
-export function LegalPage({ title, updated, sections, showBack = false }: { title: string; updated: string; sections: LegalSection[]; showBack?: boolean }) {
+/** The Terms, Privacy and Refunds pages. `updated` may hold a [placeholder] until the date is set.
+ * Each has a "Go back" button to the previous page on this site (returnFromLegal), or home. */
+export function LegalPage({ title, updated, sections }: { title: string; updated: string; sections: LegalSection[] }) {
   const router = useRouter();
   const t = useT();
   const { lang } = useLanguage();
@@ -115,11 +116,9 @@ export function LegalPage({ title, updated, sections, showBack = false }: { titl
 
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[120px] pt-[72px] md:px-8">
         <div className="mb-12 flex flex-col gap-[18px] border-b border-(--band-ink)/12 pb-12">
-          {showBack && (
-            <button type="button" onClick={() => returnFromPrivacy((href) => router.replace(href))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
-              <ArrowLeft size={16} aria-hidden />{t("Go back")}
-            </button>
-          )}
+          <button type="button" onClick={() => returnFromLegal((href) => router.replace(href))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
+            <ArrowLeft size={16} aria-hidden />{t("Go back")}
+          </button>
           <span className={LABEL}>{t("Legal")}</span>
           <h1 className="font-archivo m-0 text-[clamp(48px,8vw,112px)] font-[250] leading-[0.95] tracking-[-0.045em]">{title}</h1>
           <p className="m-0 text-[15px] text-(--band-ink)/78">

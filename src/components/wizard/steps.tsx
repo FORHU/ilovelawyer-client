@@ -70,10 +70,9 @@ function Section({
 // form on the Overview tab (values from the form's own state), so both ask the same questions the
 // same way.
 
-const REGIONS: { value: CaseRegion; label: string }[] = [
-  ...UK_JURISDICTIONS.map((j) => ({ value: j, label: j })),
-  { value: "OUTSIDE_UK", label: "Outside the UK" },
-];
+// The UK's three parts only: "Outside the UK" isn't offered (no lawyers outside the UK; the API
+// refuses it).
+const REGIONS: { value: CaseRegion; label: string }[] = UK_JURISDICTIONS.map((j) => ({ value: j, label: j }));
 
 /**
  * The types of issue, from the list admins manage: as many as fit. `held` are the case's saved

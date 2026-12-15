@@ -17,9 +17,10 @@ describe("caseBasics", () => {
     expect(met(b)).toEqual(["problem", "where", "other-side"]);
   });
 
-  it("counts outside the UK as answered, but not a part of the UK nobody has given yet (#973)", () => {
-    expect(met(caseBasics({ ...bare, outsideUk: true }, empty))).toEqual(["where"]);
+  it("counts only one of the UK's three parts as answered: not one nobody has given (#973), nor an older outside-the-UK mark", () => {
+    expect(met(caseBasics({ ...bare, outsideUk: true }, empty))).toEqual([]);
     expect(met(caseBasics({ ...bare, outsideUk: false }, empty))).toEqual([]);
+    expect(met(caseBasics({ ...bare, ukJurisdiction: "Scotland" as never }, empty))).toEqual(["where"]);
   });
 
   it("counts what happened and what you want from the form's notes", () => {

@@ -51,7 +51,7 @@ export function signup(input: { name: string; email: string; password: string; c
 }
 
 /** Always answers 200 (the API never reveals whether the email exists); ignored by the API within
- * its 30-second resend cooldown. */
+ * its resend cooldown (3 minutes, the same as the code's expiry). */
 export function sendOtp(email: string) {
   return post<{ message: string }>("/api/auth/send-otp", { email: normalizeEmail(email) });
 }
