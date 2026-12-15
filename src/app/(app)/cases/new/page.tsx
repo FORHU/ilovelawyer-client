@@ -11,10 +11,8 @@ import { TourHint } from "@/components/tour/tour-hint";
 import { useDevice } from "@/components/device/device-provider";
 import { EMPTY_INTAKE_DRAFT, type IntakeDraft } from "@/lib/cases/use-intake-chat";
 import { addStoryToNotes, KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/notes";
-import { startStoryUploads } from "@/lib/cases/story-uploads";
-import { useRefreshStoryCase } from "@/lib/cases/story";
-import { StoryIntake } from "@/components/story/story-intake";
-import { readSearchText } from "@/lib/marketing/search-prefill";
+import { AccountConversation } from "@/components/cases/account-conversation";
+import { clearSearchText, readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
 import { useSession } from "@/lib/auth/session";
 import { sendMessage } from "@/lib/cases/api";
@@ -49,7 +47,6 @@ const SAVE_MS = 400;
 
 function NewCase() {
   const router = useRouter();
-  const refreshStoryCase = useRefreshStoryCase();
   const device = useDevice();
   const firstCase = useFirstCase();
   const t = useT();
@@ -69,10 +66,17 @@ function NewCase() {
   // From the URL, so a "New case" link always lands on the chat even when the form is showing.
   const site = useSite();
   const chatOpen = site.intakeChat === "open";
-  const formAsked = useSearchParams().get("mode") === "form";
+  const params = useSearchParams();
+  const conversationId = params.get("conversation") || undefined;
+  const formAsked = params.get("mode") === "form";
   const mode = !chatOpen || formAsked ? "form" : "chat";
   // Only the query changes. Keep this draft mounted when switching between the two editors.
-  const setMode = (m: "chat" | "form") => window.history.replaceState(null, "", m === "form" ? "/cases/new?mode=form" : "/cases/new");
+  const setMode = (m: "chat" | "form") => {
+    const next = new URLSearchParams(params.toString());
+    if (m === "form") next.set("mode", "form");
+    else next.delete("mode");
+    window.history.replaceState(null, "", `/cases/new${next.size ? `?${next}` : ""}`);
+  };
   const [hasDraft, setHasDraft] = useState(false);
   // Where the phone's Check step portals its Edit and Create icons (see IntakeChatMobile).
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
@@ -122,6 +126,12 @@ function NewCase() {
     },
     [saveSoon],
   );
+
+  const saveComposer = useCallback((text: string, files: File[]) => {
+    clearSearchText();
+    chatState.current = { chat: { messages: [], step: "start", draft: EMPTY_INTAKE_DRAFT, asked: [], text }, files };
+    saveSoon();
+  }, [saveSoon]);
 
   // Saved on every change to the form, on leaving (unmount, or the tab closing), and right away
   // when New case or another draft is opened (registerOpenDraft).
@@ -251,29 +261,23 @@ function NewCase() {
     else toast.success(t("Your case \"{title}\" is created. You'll find it under Your cases.", { title: created.title }));
   };
 
-  // The story screen (components/story): its text is kept as the draft's chat text, with no
-  // conversation, until the story is sent and becomes a case.
-  const onStoryChange = (storyText: string) => {
-    chatState.current = { chat: { messages: [], step: "start", draft: EMPTY_INTAKE_DRAFT, asked: [], text: storyText }, files: [] };
-    saveSoon();
-  };
-  const continueWithManualStory = (text: string) => {
+  const continueWithManualStory = (text: string, files: File[]) => {
     const w = useWizard.getState();
     const happened = addStoryToNotes(w.happened, text, site.code === "KR" ? KR_HAPPENED_MAX : NOTES_FIELD_MAX);
     if (happened === null) return false;
     w.set({ happened, step: 1 });
+    w.addFiles(files.filter((file) => !w.files.includes(file)));
     modeNow.current = "form";
     save();
     setMode("form");
     return true;
   };
-  const onStoryCreated = (caseId: string) => {
-    // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
-    if (userId) useChosenLawyer.getState().attach(caseId, userId);
-    if (userId) startStoryUploads(userId, caseId, useWizard.getState().files, () => refreshStoryCase(caseId));
-    const id = draftId.current;
-    if (id) removeDraft(id);
-    if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null, files: [] });
+  const firstSent = (id: string) => {
+    chatState.current = null;
+    setChatStart(null);
+    clearTimeout(timer.current);
+    save();
+    window.history.replaceState(null, "", `/cases/new?conversation=${encodeURIComponent(id)}`);
   };
 
   // Still used by the scripted review screen reached via "Edit details" — an explicit, opt-in
@@ -283,16 +287,25 @@ function NewCase() {
     void create("chat");
   };
 
-  // The story screen is the way in where the site has it, unless a chat already under way was
-  // brought back from a draft: that carries on as a chat.
-  const storyMode = site.storyIntake === "open" && !chatStart?.chat?.messages.length;
+  // A local draft from the previous interview keeps its place. New and account-saved
+  // conversations use the same surface as the case page.
+  if (mode === "chat" && (conversationId || !chatStart?.chat?.messages.length)) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ChosenLawyerBanner className="mx-auto mt-3 w-[calc(100%-2rem)] max-w-[736px]" />
+        <AccountConversation key={conversationId ?? "new"} id={conversationId}
+          initialText={conversationId ? "" : readSearchText() ?? chatStart?.chat?.text}
+          initialFiles={conversationId ? undefined : chatStart?.files?.length ? chatStart.files : wiz.files}
+          onCompose={conversationId ? undefined : saveComposer} onFirstSent={firstSent} onManual={continueWithManualStory} />
+      </div>
+    );
+  }
 
   if (mode === "chat") {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* On a desktop the story screen has nothing to show here (its back button is the phone's). */}
         {/* A first case has the onboarding's bar instead (AppShell), with Skip and no way back. */}
-        {(device === "mobile" || !storyMode) && !firstCase && (
+        {!firstCase && (
         <div className="keyboard-hide mx-auto w-full max-w-[768px] px-4 pt-5 max-md:pt-2 md:px-6">
           <div className="flex items-center justify-between">
             <button
@@ -308,25 +321,14 @@ function NewCase() {
             {device === "mobile" && (
               <div className="ml-auto flex items-center gap-2">
                 <div ref={setActionsSlot} className="flex items-center gap-2" />
-                {/* The guide's new-case tour walks the chat; the story screen has none of its stops. */}
-                {!storyMode && <GuideButton variant="bar" />}
+                <GuideButton variant="bar" />
               </div>
             )}
           </div>
-          {!storyMode && <TourHint className="mt-3" />}
+          <TourHint className="mt-3" />
         </div>
         )}
         <ChosenLawyerBanner className="mx-auto mt-3 w-[calc(100%-2rem)] max-w-[736px] md:w-[calc(100%-3rem)]" />
-        {storyMode ? (
-          <StoryIntake
-            initialText={readSearchText() ?? chatStart?.chat?.text ?? ""}
-            onTextChange={onStoryChange}
-            onManualStory={continueWithManualStory}
-            onCreated={onStoryCreated}
-            onContinue={(caseId) => router.push(`/cases/${encodeURIComponent(caseId)}?tab=overview`)}
-            onUseForm={() => setMode("form")}
-          />
-        ) : (
         <IntakeChat
           creating={creating || chatCreating}
           error={error || chatError}
@@ -343,7 +345,6 @@ function NewCase() {
           initial={chatStart ?? undefined}
           onChange={onChatChange}
         />
-        )}
       </div>
     );
   }

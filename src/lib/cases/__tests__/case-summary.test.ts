@@ -75,6 +75,11 @@ describe("summaryProblemOf", () => {
     expect(summaryProblemOf(err, en)).toEqual({ tone: "error", text: "We couldn't find this case." });
   });
 
+  it("directs the client to refresh before exporting a corrected case", () => {
+    const problem = summaryProblemOf(new ApiError("Stale", 409, "INTAKE_STALE"), en);
+    expect(problem).toEqual({ tone: "info", text: "Update your overview to include your changes, then download the summary again." });
+  });
+
   it("doesn't blame the case when the route itself is missing (Express's HTML 404)", () => {
     const err = new ApiError("Request failed", 404, undefined, {});
     expect(summaryProblemOf(err, en)).toEqual({ tone: "error", text: "Couldn't prepare your case summary. Try again." });

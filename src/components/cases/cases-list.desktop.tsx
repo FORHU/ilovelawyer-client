@@ -13,6 +13,7 @@ import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { DraftsSection } from "./drafts";
+import { ConversationHistory } from "./conversation-history";
 import { PendingCases } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, formatDate, notesLine, useCasesList, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
@@ -135,6 +136,7 @@ export function CasesListDesktop() {
         )}
 
         {status === "ACTIVE" && !searching && <DraftsSection />}
+        {status === "ACTIVE" && !searching && <ConversationHistory />}
         {status === "ACTIVE" && !searching && <PendingCases />}
 
         {list.error && <ErrorBox message={list.error.message} />}

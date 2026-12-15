@@ -42,6 +42,7 @@ export function summaryProblemOf(err: unknown, t: T): SummaryProblem {
   if (err instanceof ApiError) {
     if (err.code === "INTAKE_EMPTY") return emptySummaryProblem(t);
     if (err.code === "INTAKE_RUNNING") return preparingSummaryProblem(t);
+    if (err.code === "INTAKE_STALE") return { tone: "info", text: t("Update your overview to include your changes, then download the summary again.") };
     if (err.status === 404 && typeof err.body?.message === "string") return { tone: "error", text: t("We couldn't find this case.") };
     if (err.status === 0 || err.status >= 500) return { tone: "error", text: err.message };
   }

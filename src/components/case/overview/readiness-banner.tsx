@@ -37,7 +37,7 @@ export function ReadinessBanner({
   const left = criteria.length - met;
   // KR has no daily limit on updates (#291), so there's no count to show or run out of.
   const unlimited = site.code === "KR";
-  const canUpdate = aiOpen && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
+  const canUpdate = site.intakeChat === "open" && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
   const t = useT();
 
   return (

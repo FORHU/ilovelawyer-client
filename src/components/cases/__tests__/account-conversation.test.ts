@@ -1,0 +1,71 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, expect, it, vi } from "vitest";
+import { useAccountConversation } from "../use-account-conversation";
+import { conversationKeys, openConversation, sendTurn, type Conversation, type Attachment } from "@/lib/cases/conversations";
+
+const { consent, attach } = vi.hoisted(() => ({ consent: vi.fn(), attach: vi.fn() }));
+vi.mock("@/lib/auth/session", () => ({ useSession: () => "owner" }));
+vi.mock("@/lib/store", () => ({ isCurrentAccount: () => true }));
+vi.mock("@/lib/cases/new-case", () => ({ useStillHere: () => () => true }));
+vi.mock("@/lib/consent/sensitive-info", () => ({ useSensitiveInfoGate: () => consent, isSensitiveInfoConsentError: () => false }));
+vi.mock("@/lib/lawyers/chosen-lawyer", () => ({ useChosenLawyer: { getState: () => ({ attach }) } }));
+vi.mock("@/lib/cases/queries", () => ({ caseKeys: { all: (user: string) => ["cases", user] } }));
+vi.mock("@/lib/cases/conversations", async (original) => ({
+  ...(await original<typeof import("@/lib/cases/conversations")>()),
+  openConversation: vi.fn(),
+  sendTurn: vi.fn(),
+}));
+const thread: Conversation = { id: "saved", caseId: null, title: null, messages: [], documents: [], updatedAt: "2026-12-15" };
+
+function screen(initial?: Conversation) {
+  const onFirstSent = vi.fn();
+  let result!: ReturnType<typeof useAccountConversation>;
+  function Screen() {
+    result = useAccountConversation({ id: initial?.id, onFirstSent });
+    return null;
+  }
+  const cache = new QueryClient();
+  if (initial) cache.setQueryData(conversationKeys.detail("owner", initial.id), initial);
+  renderToString(createElement(QueryClientProvider, { client: cache }, createElement(Screen)));
+  return { result, cache, onFirstSent };
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  consent.mockResolvedValue(true);
+  vi.mocked(openConversation).mockResolvedValue(thread);
+  vi.mocked(sendTurn).mockResolvedValue(thread);
+});
+
+it("lets hello start an account conversation and saves a direct resume link", async () => {
+  const { result, onFirstSent, cache } = screen();
+  expect(await result.send(" hi ", [])).toBe(true);
+  expect(openConversation).toHaveBeenCalledOnce();
+  expect(sendTurn).toHaveBeenCalledWith("saved", expect.objectContaining({ id: expect.any(String), text: "hi", documentIds: [] }));
+  expect(onFirstSent).toHaveBeenCalledExactlyOnceWith("saved");
+  expect(cache.getQueryData(conversationKeys.detail("owner", "saved"))).toEqual(thread);
+  expect(attach).not.toHaveBeenCalled();
+});
+
+it("keeps files and text on the device when the consent step is declined", async () => {
+  consent.mockResolvedValue(false);
+  const { result, onFirstSent } = screen();
+  expect(await result.send("", [{ file: new File(["sensitive"], "letter.pdf") }])).toBe(false);
+  expect(openConversation).not.toHaveBeenCalled();
+  expect(sendTurn).not.toHaveBeenCalled();
+  expect(onFirstSent).not.toHaveBeenCalled();
+});
+
+it("retries the exact same turn after a lost response and carries a chosen lawyer onto the new case", async () => {
+  const linked = { ...thread, caseId: "new-case" };
+  vi.mocked(sendTurn).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(linked);
+  const { result, cache } = screen(thread);
+  const files: Attachment[] = [];
+  expect(await result.send("My wages are overdue.", files)).toBe(false);
+  expect(await result.send("My wages are overdue.", files)).toBe(true);
+  expect(vi.mocked(sendTurn).mock.calls[1]).toEqual(vi.mocked(sendTurn).mock.calls[0]);
+  expect(openConversation).not.toHaveBeenCalled();
+  expect(cache.getQueryData(conversationKeys.forCase("owner", "new-case"))).toEqual(linked);
+  expect(attach).toHaveBeenCalledExactlyOnceWith("new-case", "owner");
+});
