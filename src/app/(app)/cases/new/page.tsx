@@ -195,7 +195,7 @@ function NewCase() {
             <p className="whitespace-pre-wrap break-words">{message.text}</p>
           </li>)}</ol>
         </details>}
-        <AccountConversation key={conversationId ?? "new"} id={conversationId}
+        <AccountConversation key={conversationId ?? "new"} id={conversationId} resumeDraft={showHistory}
           initialText={conversationId ? "" : readSearchText() ?? chatStart?.chat?.text}
           initialFiles={conversationId ? undefined : chatStart?.files?.length ? chatStart.files : wiz.files}
           onCompose={conversationId ? undefined : saveComposer} onFirstSent={firstSent} onManual={continueWithManualStory} />

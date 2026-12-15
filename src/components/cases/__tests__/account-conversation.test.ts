@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useAccountConversation } from "../use-account-conversation";
+import { AccountConversation } from "../account-conversation";
 import { conversationKeys, openConversation, sendTurn, type Conversation, type Attachment } from "@/lib/cases/conversations";
 
 const { consent, attach } = vi.hoisted(() => ({ consent: vi.fn(), attach: vi.fn() }));
@@ -18,6 +19,22 @@ vi.mock("@/lib/cases/conversations", async (original) => ({
   sendTurn: vi.fn(),
 }));
 const thread: Conversation = { id: "saved", caseId: null, title: null, messages: [], documents: [], updatedAt: "2026-12-15" };
+
+it("opens new intake with the original ways to start and resumes a draft directly in the editor", () => {
+  const render = (initialText: string) => renderToString(createElement(QueryClientProvider, { client: new QueryClient() },
+    createElement(AccountConversation, { initialText })));
+  const welcome = render("");
+  for (const label of ["Tap to start talking", "Type it instead", "Or start from one of these", "Attach files (optional)"]) {
+    expect(welcome).toContain(label);
+  }
+  expect(welcome).not.toContain("<textarea");
+  const draft = render("Hi");
+  expect(draft).toMatch(/<textarea[^>]*>Hi<\/textarea>/);
+  const send = draft.match(/<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  expect(send).toBeDefined();
+  expect(send).not.toMatch(/\sdisabled[=\s>]/);
+  expect(send).toContain("Send</button>");
+});
 
 function screen(initial?: Conversation, caseId?: string) {
   const onFirstSent = vi.fn();
