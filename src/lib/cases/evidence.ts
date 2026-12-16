@@ -164,9 +164,9 @@ function useUserId() {
   return useSession((s) => s.user?.id);
 }
 
-export const evidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "evidence", caseId] as const;
+export const evidenceKey = caseKeys.evidence;
 /** The plain read's own entry, kept apart from evidenceKey (whose read writes the suggestions). */
-export const evidenceStatusKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "evidence-status", caseId] as const;
+export const evidenceStatusKey = caseKeys.evidenceStatus;
 const missingEvidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "missing-evidence", caseId] as const;
 
 /** The case's suggestions. The first read writes them (one AI call), so it isn't repeated on focus. */
