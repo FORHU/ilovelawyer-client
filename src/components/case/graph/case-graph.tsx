@@ -5,10 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
-import { keepFresh, mapMarks, withMapItems, type CaseMap } from "@/lib/cases/case-map";
+import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters } from "@/lib/cases/case-map";
 import { useCaseMapQuery, useMarkMapVisit } from "@/lib/cases/case-map-query";
 import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
-import { arrangeGroups, groupDocuments, type GroupMode } from "@/lib/documents/graph-groups";
+import { arrangeGroups, groupDocuments, localTimeZone, MAP_GROUP_MODES, type GroupMode } from "@/lib/documents/graph-groups";
 import { GRAPH_PROGRESS_POLL_MS, graphProgress, isGraphBuilding } from "@/lib/documents/graph-progress";
 import { GraphToolbar, INITIAL_TOOLBAR, useGraphSettings, type GraphZoom, type ToolbarState } from "./graph-toolbar";
 import { GraphBuilding, GraphBuildingBadge, GraphEmpty } from "./graph-status";
@@ -26,6 +26,7 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
+import { MapFilterToggles } from "./map-filters";
 import { canUseWebGL } from "@/lib/documents/webgl";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
@@ -142,13 +143,18 @@ function GraphView({
       }),
     [graph, toolbar.hiddenKinds, toolbar.hideOrphans, toolbar.entityTypes],
   );
-  const mode = groupMode?.[0] ?? "links";
+  // Status and source read the case map: without it (it failed to load) the graph groups by date.
+  const chosenMode = groupMode?.[0] ?? "links";
+  const mode = !map && MAP_GROUP_MODES.includes(chosenMode) ? "date" : chosenMode;
   // New since the last visit, kept new for the rest of this one (the visit is stored once the map is drawn).
   const [sticky, setSticky] = useState<ReadonlySet<string>>(NO_KEYS);
   const read = useMemo(() => (map ? mapMarks(graph) : null), [graph, map]);
   if (read && [...read.fresh].some((key) => !sticky.has(key))) setSticky(new Set([...sticky, ...read.fresh]));
   const marks = useMemo(() => (read ? keepFresh(sticky, read) : null), [read, sticky]);
   const fresh = marks?.fresh ?? NO_KEYS;
+  const [mapFilters, setMapFilters] = useState<MapFilters>(NO_MAP_FILTERS);
+  const filteredOut = useMemo(() => (map ? applyMapFilters(map.items, mapFilters, new Date(), localTimeZone()) : NO_KEYS), [map, mapFilters]);
+  const statuses = useMemo(() => new Set<CaseMapStatus>(marks?.statusOf.values() ?? []), [marks]);
   const { mutate: markVisit } = useMarkMapVisit(caseId);
   const visitMarked = useRef(false);
   useEffect(() => {
@@ -306,6 +312,9 @@ function GraphView({
             renderFocus={renderFocus}
             focusSize={GLANCE_SIZE}
             freshIds={fresh}
+            ringIds={marks?.ring}
+            statusOf={marks?.statusOf}
+            dimmed={filteredOut}
             intro={intro}
             onSelect={select}
             onContextLost={markDrawFailed}
@@ -327,7 +336,8 @@ function GraphView({
           onRearrange={() => setRearrange((n) => n + 1)}
           onPickGroup={pick}
           lead={lead}
-          groupBy={groupMode ? <GroupByMenu mode={mode} onChange={groupMode[1]} /> : null}
+          groupBy={groupMode ? <GroupByMenu mode={mode} onChange={groupMode[1]} withMap={!!map} /> : null}
+          filters={map ? <MapFilterToggles filters={mapFilters} onChange={setMapFilters} /> : null}
           zoom={{
             percent: zoomPercent,
             zoomIn: () => zoomActions.current?.zoomIn(),
@@ -338,7 +348,7 @@ function GraphView({
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <GraphLegend hasNew={fresh.size > 0} />
+        <GraphLegend statuses={statuses} />
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (

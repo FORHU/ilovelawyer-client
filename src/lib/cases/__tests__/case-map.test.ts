@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, GraphNodeAttributes } from "../../documents/graph";
-import { applyMapFilters, keepFresh, mapMarks, withMapItems, type CaseMap, type CaseMapItem } from "../case-map";
+import { applyMapFilters, keepFresh, mapMarks, statusColor, withMapItems, type CaseMap, type CaseMapItem } from "../case-map";
 
 const NOW = new Date("2026-12-16T09:00:00.000Z"); // a Wednesday
 
@@ -131,5 +131,15 @@ describe("keeping this visit's new marks", () => {
   it("adds what is new on the latest read", () => {
     const later = mapMarks(withMapItems(null, map([item("doc:a"), item("doc:c", { status: "new" })])));
     expect([...keepFresh(new Set(["a"]), later).fresh].sort()).toEqual(["a", "c"]);
+  });
+});
+
+describe("status colours", () => {
+  it("colours need gold, new in ink and seen grey, and leaves the rest to the group", () => {
+    expect(statusColor("need", "#111", "#group")).toBe("#c48a00");
+    expect(statusColor("new", "#111", "#group")).toBe("#111");
+    expect(statusColor("seen", "#111", "#group")).toBe("#b5b4ad");
+    expect(statusColor("none", "#111", "#group")).toBe("#group");
+    expect(statusColor(undefined, "#111", "#group")).toBe("#group");
   });
 });

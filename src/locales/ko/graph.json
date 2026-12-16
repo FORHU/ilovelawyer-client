@@ -127,5 +127,19 @@
   "Small dots are a document's pages": "작은 점은 문서의 페이지입니다",
   "Whole case": "사건 전체",
   "1 item": "자료 1개",
-  "{count} items": "자료 {count}개"
+  "{count} items": "자료 {count}개",
+  "By status": "상태별",
+  "By source": "출처별",
+  "Needs you": "확인 필요",
+  "Seen by your lawyer": "변호사가 확인함",
+  "Missing": "누락됨",
+  "Nothing to do": "할 일 없음",
+  "Your uploads": "직접 올린 자료",
+  "From your email": "이메일에서 가져온 자료",
+  "From your intake chat": "상담 채팅에서 나온 자료",
+  "From your lawyer": "변호사가 추가한 자료",
+  "Coming up": "예정",
+  "Show only what needs you": "확인이 필요한 항목만 보기",
+  "Show only what's dated this week": "이번 주 날짜 항목만 보기",
+  "Today": "이번 주"
 }

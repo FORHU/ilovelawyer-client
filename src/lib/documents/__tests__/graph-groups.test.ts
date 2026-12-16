@@ -124,8 +124,49 @@ describe("group by", () => {
   });
 
   it("splits the menu into the main modes and More", () => {
-    expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person"]);
+    expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person", "status", "source"]);
     expect(MORE_GROUP_MODES).toEqual(["links", "topic"]);
+  });
+
+  it("puts dates after this week in their own group, last", () => {
+    const now = new Date("2026-12-16T09:00:00Z"); // a Wednesday
+    const graph = graphOf([
+      node("hearing", "Hearing", { uploadedAt: "2026-12-30T00:00:00Z" }),
+      node("thu", "Thursday", { uploadedAt: "2026-12-17T00:00:00Z" }),
+      node("old", "Old", { uploadedAt: "2026-11-02T00:00:00Z" }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2026-11-01", ["old"]],
+      ["date:thisWeek", ["thu"]],
+      ["date:upcoming", ["hearing"]],
+    ]);
+  });
+
+  it("groups by the case map's status, in the order that matters to the client", () => {
+    const item = (status: "need" | "new" | "seen" | "missing" | "none", source: "upload" | "email" | "intake" | "lawyer" = "upload") => ({
+      item: { kind: "doc" as const, status, source, quote: null, people: [], mapId: "x" },
+    });
+    const graph = graphOf([
+      node("a", "A", item("seen", "email")),
+      node("b", "B", item("need", "lawyer")),
+      node("c", "C", item("none")),
+      node("d", "D", item("missing", "intake")),
+      node("e", "E", item("new")),
+      node("f", "F"),
+    ]);
+    expect(groupDocuments(graph, "status").map((g) => [g.key, [...g.documentIds].sort()])).toEqual([
+      ["status:need", ["b"]],
+      ["status:new", ["e"]],
+      ["status:seen", ["a"]],
+      ["status:missing", ["d"]],
+      ["status:none", ["c", "f"]],
+    ]);
+    expect(groupDocuments(graph, "source").map((g) => [g.name, [...g.documentIds].sort()])).toEqual([
+      [{ kind: "source", source: "upload" }, ["c", "e", "f"]],
+      [{ kind: "source", source: "email" }, ["a"]],
+      [{ kind: "source", source: "intake" }, ["d"]],
+      [{ kind: "source", source: "lawyer" }, ["b"]],
+    ]);
   });
 
   it("groups by the person a document names who is most common, skipping one named nearly everywhere", () => {
