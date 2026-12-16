@@ -10,6 +10,7 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { tr } from "@/lib/i18n/translate";
@@ -31,6 +32,14 @@ export const PROMPTS = [
 
 /** Up to this many of the case's own documents can go with one message (the API's own cap). */
 const MAX_ATTACHED_DOCUMENTS = 5;
+
+/** The Graph tab's chat bar sends a question about a map item. */
+export interface SendOptions {
+  /** The item asked about: a document goes with the message, anything else is named in it. */
+  about?: AskTarget | null;
+  /** Called when the message did not go, so the bar can put its item back. */
+  onFailed?: () => void;
+}
 
 /** Everything the Interview chat does, shared by its desktop and mobile views: messages, sending,
  * attachments and voice messages. The views only decide how it is laid out. */
@@ -118,9 +127,28 @@ export function useConsultation(c: Case) {
     textareaRef.current?.focus();
   };
 
-  const send = async (raw: string) => {
+  /** Sends what was typed; true once it is on its way (it can still fail, see `onFailed`). */
+  const send = async (raw: string, { about = null, onFailed }: SendOptions = {}): Promise<boolean> => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || attachmentPending || asking.current) return;
+    const asked = askAboutItem(about, raw);
+    if (thinking || attachmentPending || asking.current) return false;
+    // The API only takes documents that have been read, so a question about one that isn't waits.
+    const unread = unreadTarget(about, new Map(c.documents.map((d) => [d.id, d.status])));
+    if (unread) {
+      setNotice(
+        unread === "PENDING"
+          ? tr("{name} is still being read. You can ask about it once it's ready.", { name: about?.title ?? "" })
+          : tr("We couldn't read {name}, so the AI can't use it. Try uploading it again.", { name: about?.title ?? "" }),
+      );
+      return false;
+    }
+    // The item asked about goes first; over the cap, nothing is dropped without the client knowing.
+    const documentIds = documentsToSend(asked.documentIds, sendableAttachedIds, MAX_ATTACHED_DOCUMENTS);
+    if (!documentIds) {
+      setNotice(tr("You can send up to {count} documents with one message. Remove one to ask about this.", { count: String(MAX_ATTACHED_DOCUMENTS) }));
+      return false;
+    }
+    if (!asked.text && documentIds.length === 0) return false;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
@@ -129,9 +157,9 @@ export function useConsultation(c: Case) {
     });
     if (!agreed) {
       setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use."));
-      return;
+      onFailed?.();
+      return false;
     }
-    const documentIds = sendableAttachedIds;
     // Restored in full on error below, including a failed attachment that was still showing as
     // its own chip — not just what was actually sendable.
     const allAttachedIds = attachedIds;
@@ -141,7 +169,7 @@ export function useConsultation(c: Case) {
     // extraction as a quote, so it names the actual files rather than putting words in anyone's
     // mouth ("Here's a document." reads exactly like the client wrote it).
     const body =
-      text ||
+      asked.text ||
       `[Attached: ${documentIds
         .map((id) => documentById.get(id)?.name ?? "a document")
         .join(", ")}]`;
@@ -155,6 +183,7 @@ export function useConsultation(c: Case) {
         onError: (err) => {
           setInput(text);
           setAttachedIds(allAttachedIds);
+          onFailed?.();
           if (isSensitiveInfoConsentError(err)) {
             // The API says it hasn't been agreed to: read the answer again, so the next send asks.
             void refreshConsents();
@@ -170,6 +199,7 @@ export function useConsultation(c: Case) {
         },
       },
     );
+    return true;
   };
 
   /** The Stop button: the API keeps what was written so far. */

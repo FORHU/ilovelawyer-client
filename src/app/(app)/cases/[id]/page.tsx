@@ -114,7 +114,9 @@ function Case() {
         <CaseGraph
           caseId={c.id}
           documents={c.documents}
+          chat={c}
           onUpload={() => setTab("docs")}
+          onConfirmDate={() => setTab("overview")}
         />
       )}
       {active === "lawyer" && request && <LawyerTab c={c} request={request} />}

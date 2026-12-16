@@ -5,7 +5,8 @@ import { Check, ChevronDown, ListFilter } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import type { T } from "@/lib/i18n/translate";
 import { currentLocale } from "@/lib/i18n/translate";
-import { GROUP_MODES, MAIN_GROUP_MODES, MORE_GROUP_MODES, type FileKind, type GroupMode, type GroupName } from "@/lib/documents/graph-groups";
+import { GROUP_MODES, MAIN_GROUP_MODES, MAP_GROUP_MODES, MORE_GROUP_MODES, type FileKind, type GroupMode, type GroupName } from "@/lib/documents/graph-groups";
+import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 import { groupLabel } from "./labels";
 
 // "Group by" over the case graph: the menu, the choice kept in this browser, and each group's name.
@@ -63,6 +64,10 @@ export function groupModeLabel(t: T, mode: GroupMode): string {
       return t("By date");
     case "person":
       return t("By people");
+    case "status":
+      return t("By status");
+    case "source":
+      return t("By source");
     case "links":
       return t("Connections");
     case "topic":
@@ -93,6 +98,34 @@ function fileKindLabel(t: T, file: FileKind): string {
   }
 }
 
+export function statusLabel(t: T, status: CaseMapStatus): string {
+  switch (status) {
+    case "need":
+      return t("Needs you");
+    case "new":
+      return t("New since your last visit");
+    case "seen":
+      return t("Seen by your lawyer");
+    case "missing":
+      return t("Missing");
+    case "none":
+      return t("Nothing to do");
+  }
+}
+
+function sourceLabel(t: T, source: CaseMapSource): string {
+  switch (source) {
+    case "upload":
+      return t("Your uploads");
+    case "email":
+      return t("From your email");
+    case "intake":
+      return t("From your intake chat");
+    case "lawyer":
+      return t("From your lawyer");
+  }
+}
+
 function monthLabel(start: string): string {
   return new Date(`${start}T00:00:00.000Z`).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 }
@@ -111,6 +144,12 @@ export function groupNameLabel(t: T, name: GroupName): string {
       return monthLabel(name.start);
     case "thisWeek":
       return t("This week");
+    case "upcoming":
+      return t("Coming up");
+    case "status":
+      return statusLabel(t, name.status);
+    case "source":
+      return sourceLabel(t, name.source);
     case "before":
       return t("Before {month}", { month: monthLabel(name.start) });
     case "person":
@@ -123,7 +162,8 @@ export function groupNameLabel(t: T, name: GroupName): string {
 }
 
 /** A button showing the grouping, opening the list of groupings. */
-export function GroupByMenu({ mode, onChange }: { mode: GroupMode; onChange: (mode: GroupMode) => void }) {
+/** `withMap`: the case map is drawn, so grouping by status and source is offered. */
+export function GroupByMenu({ mode, onChange, withMap = false }: { mode: GroupMode; onChange: (mode: GroupMode) => void; withMap?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -186,7 +226,7 @@ export function GroupByMenu({ mode, onChange }: { mode: GroupMode; onChange: (mo
       </button>
       {open && (
         <div role="menu" aria-label={t("Group by")} className="absolute left-0 top-full z-20 mt-2 min-w-56 rounded-2xl border border-line bg-surface p-1.5 text-sm shadow-lg">
-          {MAIN_GROUP_MODES.map(item)}
+          {MAIN_GROUP_MODES.filter((m) => withMap || !MAP_GROUP_MODES.includes(m)).map(item)}
           <p role="presentation" className="mt-1 border-t border-line px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-2">
             {t("More")}
           </p>
