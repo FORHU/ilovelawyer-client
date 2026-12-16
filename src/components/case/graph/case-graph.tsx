@@ -406,7 +406,7 @@ function GraphView({
             zoomOut: () => zoomActions.current?.zoomOut(),
             fit: () => zoomActions.current?.fit(),
           }}
-          shifted={showPanel || assistantOpen}
+          shifted={assistantOpen ? "assistant" : showPanel}
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />

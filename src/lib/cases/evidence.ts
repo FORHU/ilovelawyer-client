@@ -5,6 +5,7 @@ import { msg } from "@/lib/i18n/msg";
 import type { CaseDocument } from "@/lib/types";
 import { acknowledgeDraft, DraftAcknowledgementError, stageFile, type EvidenceDraft } from "./evidence-drafts";
 import { caseKeys } from "./queries";
+import { caseMapKeys } from "./case-map-query";
 import type { QuestionsState } from "./questions";
 
 // The evidence step after the questions (components/evidence): proof suggested from the client's
@@ -231,6 +232,8 @@ export function useDismissSuggestionMutation(caseId: string) {
     onSuccess: (state) => {
       queryClient.setQueryData(evidenceKey(userId, caseId), state);
       refresh();
+      // A dismissed suggestion leaves the case map too, even if the panel that asked has closed.
+      void queryClient.invalidateQueries({ queryKey: caseMapKeys.map(userId, caseId) });
     },
   });
 }

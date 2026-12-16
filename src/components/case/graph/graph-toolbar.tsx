@@ -198,7 +198,8 @@ export function GraphToolbar({
   /** The zoom buttons' actions and level. */
   zoom?: GraphZoom;
   /** A panel is open on the right: the bar centres on the space left of it. */
-  shifted?: boolean;
+  /** A panel is open on the right: the item panel (true) or the narrower assistant panel. */
+  shifted?: boolean | "assistant";
   /** The selected dot's pill, under the bar. */
   selection?: ReactNode;
   /** The groups drawn now, by name and colour place; the graph's own groups when not given. */
@@ -281,7 +282,8 @@ export function GraphToolbar({
     </div>
   );
 
-  const centre = shifted ? "left-1/2 md:left-[calc((100%-460px)/2)]" : "left-1/2";
+  const centre =
+    shifted === "assistant" ? "left-1/2 md:left-[calc((100%-380px)/2)]" : shifted ? "left-1/2 md:left-[calc((100%-460px)/2)]" : "left-1/2";
   return (
     <>
       {/* The bar, top centre. */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
 import { ArrowUp, MessageCircle, Plus, Square, X } from "lucide-react";
 import { AiMark } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,10 @@ import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { CitationText } from "@/components/case/citation-text";
 import { useT } from "@/components/site/language-provider";
-import { itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
+import { aboutOf, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
 import { usePayment } from "@/lib/payment-store";
 import type { Case, ChatMessage } from "@/lib/types";
 import { useConsultation, type Consultation } from "../use-consultation";
-
-const NARROW = "(max-width: 639px)";
-const isNarrow = () => typeof window !== "undefined" && window.matchMedia(NARROW).matches;
 
 interface GraphChatProps {
   c: Case;
@@ -23,11 +20,11 @@ interface GraphChatProps {
   items: readonly AskTarget[];
   /** The item the next question is about, shown as a chip in the box. */
   target: AskTarget | null;
-  onTargetChange: (target: AskTarget | null) => void;
+  onTargetChange: Dispatch<SetStateAction<AskTarget | null>>;
   /** Whether the assistant panel is open on the right. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** A chip under a message: picks its item on the map. */
+  /** A chip under a message: picks its item on the map, which opens its panel in place of this one. */
   onPick: (key: string) => void;
   /** The item panel is open, so the bar centres on what's left of the canvas. */
   shifted?: boolean;
@@ -76,8 +73,11 @@ export function GraphChat(props: GraphChatProps) {
 /** The box: the item chip, "+" to add a file, the question and Send (or Stop while it answers). */
 function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphChatProps & { consultation: Consultation }) {
   const t = useT();
-  const { input, setInput, send, attach, upload, out, thinking, canStop, stop, textareaRef, attachedIds, documentById, removeAttached } = consultation;
-  const ready = !!input.trim() || !!target?.documentId || attachedIds.length > 0;
+  const {
+    input, setInput, send, attach, upload, out, thinking, canStop, stop, textareaRef, attachedIds, sendableAttachedIds, attachmentPending, documentById, removeAttached,
+  } = consultation;
+  // A file still being read holds Send back, as in the Interview tab.
+  const ready = (!!input.trim() || !!target?.documentId || sendableAttachedIds.length > 0) && !attachmentPending;
 
   // "Ask about this" puts the item here: the question is typed next.
   useEffect(() => {
@@ -86,7 +86,8 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
 
   const submit = async () => {
     const about = target;
-    const sent = await send(input, { about, onFailed: () => onTargetChange(about) });
+    // If it fails, the item comes back, unless another one was picked meanwhile.
+    const sent = await send(input, { about, onFailed: () => onTargetChange((now) => now ?? about) });
     if (!sent) return;
     onTargetChange(null);
     onOpenChange(true);
@@ -193,12 +194,6 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
     el?.scrollTo({ top: el.scrollHeight });
   }, [scroller]);
 
-  const pickItem = (key: string) => {
-    // On a phone the panel covers the map, so it closes to show the item.
-    if (isNarrow()) onOpenChange(false);
-    onPick(key);
-  };
-
   return (
     <aside
       role="dialog"
@@ -225,7 +220,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
         ) : (
           <div className="flex flex-col gap-4">
             {messages.map((m) => (
-              <Message key={m.id} m={m} chips={chipsOf.get(m.id) ?? []} onPick={pickItem} />
+              <Message key={m.id} m={m} chips={chipsOf.get(m.id) ?? []} onPick={onPick} />
             ))}
             {thinking && (
               <div className="flex items-center gap-2 text-sm text-ink-2">
@@ -271,8 +266,12 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
     </div>
   );
   if (m.role === "user") {
+    // The item it was about, when no chip can stand for it (two items share its title, or it left the map).
+    const about = aboutOf(m.text);
+    const aboutShown = !about || chips.some((chip) => chip.title.trim().replace(/\[/g, "(").replace(/\]/g, ")").toLowerCase() === about.toLowerCase());
     return (
       <div className="flex flex-col items-end gap-1.5">
+        {!aboutShown && <span className="max-w-full truncate rounded-full bg-chip px-2.5 py-1 text-xs text-ink-2">{about}</span>}
         <div className="max-w-[85%] whitespace-pre-line rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-sm leading-relaxed">{withoutAbout(m.text)}</div>
         {chipRow}
       </div>

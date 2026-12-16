@@ -10,7 +10,7 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
-import { askAbout as askAboutItem, type AskTarget } from "@/lib/cases/chat-items";
+import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { tr } from "@/lib/i18n/translate";
@@ -134,9 +134,24 @@ export function useConsultation(c: Case) {
   const send = async (raw: string, { about = null, onFailed }: SendOptions = {}): Promise<boolean> => {
     const text = raw.trim();
     const asked = askAboutItem(about, raw);
-    // The item asked about goes first, so the cap never drops it.
-    const documentIds = [...new Set([...asked.documentIds, ...sendableAttachedIds])].slice(0, MAX_ATTACHED_DOCUMENTS);
-    if ((!asked.text && documentIds.length === 0) || thinking || out || attachmentPending || asking.current) return false;
+    if (thinking || out || attachmentPending || asking.current) return false;
+    // The API only takes documents that have been read, so a question about one that isn't waits.
+    const unread = unreadTarget(about, new Map(c.documents.map((d) => [d.id, d.status])));
+    if (unread) {
+      setNotice(
+        unread === "PENDING"
+          ? tr("{name} is still being read. You can ask about it once it's ready.", { name: about?.title ?? "" })
+          : tr("We couldn't read {name}, so the AI can't use it. Try uploading it again.", { name: about?.title ?? "" }),
+      );
+      return false;
+    }
+    // The item asked about goes first; over the cap, nothing is dropped without the client knowing.
+    const documentIds = documentsToSend(asked.documentIds, sendableAttachedIds, MAX_ATTACHED_DOCUMENTS);
+    if (!documentIds) {
+      setNotice(tr("You can send up to {count} documents with one message. Remove one to ask about this.", { count: String(MAX_ATTACHED_DOCUMENTS) }));
+      return false;
+    }
+    if (!asked.text && documentIds.length === 0) return false;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
