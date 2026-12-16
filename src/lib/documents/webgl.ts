@@ -17,6 +17,35 @@ export function canUseWebGL(make: () => ContextSource = makeCanvas): boolean {
   }
 }
 
+/**
+ * Calls onLost when the WebGL context of a canvas under `target` is lost and the browser doesn't
+ * restore it within graceMs. Sigma redraws by itself after a restore (a GPU reset, too many tabs),
+ * so only a loss that lasts means the map can't be drawn. The events don't bubble, so this listens
+ * in the capture phase. Returns a function that stops watching.
+ */
+export function watchContextLoss(target: EventTarget, onLost: () => void, graceMs = 3000): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const clear = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+  const lost = () => {
+    clear();
+    timer = setTimeout(() => {
+      timer = null;
+      onLost();
+    }, graceMs);
+  };
+  const watching = new AbortController();
+  const options = { capture: true, signal: watching.signal };
+  target.addEventListener("webglcontextlost", lost, options);
+  target.addEventListener("webglcontextrestored", clear, options);
+  return () => {
+    watching.abort();
+    clear();
+  };
+}
+
 export interface FallbackSection {
   key: string;
   /** The group's name; null when the documents aren't grouped. */

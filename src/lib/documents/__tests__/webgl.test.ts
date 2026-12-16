@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DocumentGraph } from "../graph";
-import { canUseWebGL, fallbackSections } from "../webgl";
+import { canUseWebGL, fallbackSections, watchContextLoss } from "../webgl";
 
 const canvasWith = (getContext: (id: string) => unknown) => () => ({ getContext });
 
@@ -63,5 +63,46 @@ describe("fallbackSections", () => {
 
   it("handles a one-document case", () => {
     expect(fallbackSections(graph([doc("a", "A.pdf", 1)]))).toEqual([{ key: "all", label: null, ids: ["a"] }]);
+  });
+});
+
+describe("watchContextLoss", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("reports a lost context only when it isn't restored in time", () => {
+    vi.useFakeTimers();
+    const target = new EventTarget();
+    const onLost = vi.fn();
+    watchContextLoss(target, onLost, 3000);
+    target.dispatchEvent(new Event("webglcontextlost"));
+    vi.advanceTimersByTime(2999);
+    expect(onLost).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a loss that the browser restores", () => {
+    vi.useFakeTimers();
+    const target = new EventTarget();
+    const onLost = vi.fn();
+    watchContextLoss(target, onLost, 3000);
+    target.dispatchEvent(new Event("webglcontextlost"));
+    vi.advanceTimersByTime(1000);
+    target.dispatchEvent(new Event("webglcontextrestored"));
+    vi.advanceTimersByTime(5000);
+    expect(onLost).not.toHaveBeenCalled();
+  });
+
+  it("stops watching once cleaned up", () => {
+    vi.useFakeTimers();
+    const target = new EventTarget();
+    const onLost = vi.fn();
+    const stop = watchContextLoss(target, onLost, 3000);
+    target.dispatchEvent(new Event("webglcontextlost"));
+    stop();
+    vi.advanceTimersByTime(5000);
+    target.dispatchEvent(new Event("webglcontextlost"));
+    vi.advanceTimersByTime(5000);
+    expect(onLost).not.toHaveBeenCalled();
   });
 });
