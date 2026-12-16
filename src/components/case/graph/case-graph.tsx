@@ -24,6 +24,7 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { canUseWebGL } from "@/lib/documents/webgl";
+import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
 export const GraphCanvas = dynamic(() => import("./graph-canvas"), {
@@ -55,6 +56,11 @@ let webglChecked: boolean | null = null;
 /** Asked once per page: making a WebGL context is not free. */
 const webglOnce = () => (webglChecked ??= canUseWebGL());
 const subscribeNever = () => () => {};
+
+/** A card in the cluster layout: 1 unit across, as tall as the card is, with the design's gaps
+ * (24px between cards, 64px between groups) in the same units. */
+const CARD_UNITS = { width: 1, height: GLANCE_SIZE.height / GLANCE_SIZE.width };
+const CARD_GAPS = { card: 24 / GLANCE_SIZE.width, group: 64 / GLANCE_SIZE.width };
 
 /** Cases whose graph has played its intro on this page: once is enough. */
 const introPlayed = new Set<string>();
@@ -171,10 +177,15 @@ function GraphView({
       .map((g) => ({ ...g, documentIds: g.documentIds.filter((id) => shown.has(id)) }))
       .filter((g) => g.documentIds.length > 0);
     const colorOf = new Map(groups.flatMap((g) => g.documentIds.map((id) => [id, g.color] as const)));
+    const arrangement = arrangeGroups(groups);
+    const centreOf = new Map(arrangement.boxes.map((b) => [b.key, { x: b.x, y: b.y }]));
+    const clusters = groups.map((g) => ({ key: g.key, ids: g.documentIds, centre: centreOf.get(g.key) ?? { x: 0, y: 0 } }));
+    const positions = clusterCards(clusters, CARD_UNITS, CARD_GAPS);
     return {
       groups,
       colorOf,
-      arrangement: arrangeGroups(groups),
+      arrangement,
+      cardLayout: { positions, boxes: clusterBoxes(clusters, positions, CARD_UNITS) },
       canvas: { ...canvas, nodes: canvas.nodes.map((n) => (n.kind === "document" ? { ...n, group: colorOf.get(n.key) ?? -1 } : n)) },
     };
   }, [canvas, graph, mode]);
@@ -268,6 +279,7 @@ function GraphView({
             zoomRef={zoomActions}
             onZoomChange={setZoomPercent}
             arrangement={grouping?.arrangement ?? null}
+          cardLayout={grouping?.cardLayout ?? null}
             groupLabels={groupLabels}
             renderCard={renderCard}
             renderFocus={renderFocus}

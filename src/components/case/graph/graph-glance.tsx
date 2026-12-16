@@ -76,7 +76,7 @@ function Glance({
   return (
     <div
       className="flex size-full flex-col overflow-hidden rounded-2xl bg-surface text-left text-ink transition-[opacity,box-shadow] duration-200"
-      style={{ boxShadow: `0 0 0 ${look.focused ? 2 : 1}px ${ring}, 0 18px 40px -20px rgba(0,0,0,0.6)`, opacity: look.dimmed ? 0.35 : 1 }}
+      style={{ boxShadow: `0 0 0 ${look.focused ? 2 : 1}px ${ring}, 0 18px 40px -20px rgba(0,0,0,0.6)`, opacity: look.dimmed ? 0.45 : 1 }}
     >
       <div className="relative shrink-0 overflow-hidden bg-white" style={{ height: PREVIEW_HEIGHT }}>
         {body}

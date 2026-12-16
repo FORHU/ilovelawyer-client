@@ -332,10 +332,10 @@ html[data-keyboard="true"] .keyboard-hide {
 @keyframes graph-float {
   0%,
   100% {
-    transform: translateY(0) rotate(0deg);
+    transform: translateY(0);
   }
   50% {
-    transform: translateY(-7px) rotate(0.4deg);
+    transform: translateY(-2px);
   }
 }
 .graph-float {
