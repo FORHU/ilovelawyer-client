@@ -172,6 +172,7 @@ export function GraphToolbar({
   onPickGroup,
   lead,
   groupBy,
+  filters,
   zoom,
   shifted = false,
   selection,
@@ -192,6 +193,8 @@ export function GraphToolbar({
   lead?: ReactNode;
   /** The "Group by" menu, first in the bar. */
   groupBy?: ReactNode;
+  /** Quick filters (the case map's Needs you and Today), after Group by. */
+  filters?: ReactNode;
   /** The zoom buttons' actions and level. */
   zoom?: GraphZoom;
   /** A panel is open on the right: the bar centres on the space left of it. */
@@ -296,6 +299,12 @@ export function GraphToolbar({
         {groupBy && (
           <>
             {groupBy}
+            <Divider />
+          </>
+        )}
+        {filters && (
+          <>
+            {filters}
             <Divider />
           </>
         )}

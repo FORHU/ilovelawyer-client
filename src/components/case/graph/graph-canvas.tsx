@@ -8,6 +8,7 @@ import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
 import type { CanvasGraph } from "@/lib/documents/graph-view";
+import { NEED_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
 import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
@@ -261,6 +262,9 @@ export default function GraphCanvas({
   renderFocus,
   focusSize = CARD_SIZE,
   freshIds,
+  ringIds,
+  statusOf,
+  dimmed,
   intro = false,
   onSelect,
   onSelectedPosition,
@@ -297,8 +301,14 @@ export default function GraphCanvas({
   renderFocus?: (key: string) => ReactNode;
   /** The pop-up's size in pixels, to place it by its dot. */
   focusSize?: { width: number; height: number };
-  /** Documents new since the last visit: a slow pulse ring marks them. */
+  /** New since the last visit: the dot breathes (and wears the pulse ring when ringIds is not given). */
   freshIds?: ReadonlySet<string>;
+  /** Dots that wear the slow pulse ring: on the case map, what needs the client. Defaults to freshIds. */
+  ringIds?: ReadonlySet<string>;
+  /** Each item's status on the case map: need, new and seen colour the dot; a missing item is a dashed outline. */
+  statusOf?: ReadonlyMap<string, CaseMapStatus>;
+  /** Set far back by a filter (Needs you, Today). */
+  dimmed?: ReadonlySet<string>;
   /** Grow the graph in, as the intro lifts away. */
   intro?: boolean;
   onSelect: (key: string | null) => void;
@@ -354,6 +364,9 @@ export default function GraphCanvas({
   const focusSizeRef = useRef(focusSize);
   const groupLabelsRef = useRef(groupLabels);
   const freshRef = useRef(freshIds);
+  const ringRef = useRef(ringIds);
+  const statusRef = useRef(statusOf);
+  const dimmedRef = useRef(dimmed);
   const onSelectRef = useRef(onSelect);
   const onPositionRef = useRef(onSelectedPosition);
   const onZoomRef = useRef(onZoomChange);
@@ -371,6 +384,9 @@ export default function GraphCanvas({
     focusSizeRef.current = focusSize;
     groupLabelsRef.current = groupLabels;
     freshRef.current = freshIds;
+    ringRef.current = ringIds;
+    statusRef.current = statusOf;
+    dimmedRef.current = dimmed;
     onSelectRef.current = onSelect;
     onPositionRef.current = onSelectedPosition;
     onZoomRef.current = onZoomChange;
@@ -449,7 +465,9 @@ export default function GraphCanvas({
         const focusNode = key === focusKey;
         const lit = focusNode || state.isHighlighted || selected;
         const dim = (!!focusKey && !lit) || (!!found && !found.has(key) && !selected);
-        const base = attrs.kind === "entity" ? th.ink2 : display.color || th.muted;
+        const filtered = !selected && !focusNode && !!dimmedRef.current?.has(key);
+        const status = statusRef.current?.get(key);
+        const base = attrs.kind === "entity" ? th.ink2 : status === "missing" ? th.muted : statusColor(status, th.ink, display.color || th.muted);
         // Obsidian-small: a document is 3–10 px across the radius at the default size.
         const size = display.size * 0.6 * s.nodeSize * (selected ? 1.3 : 1);
         // Under its card the dot only anchors the links: no colour, no name.
@@ -457,7 +475,7 @@ export default function GraphCanvas({
         // Dots only (names belong to the cards), drawn moving by the 2D layer; sigma keeps an
         // invisible dot of the same size, which answers hover and click and anchors the links.
         const z = focusNode ? 3 : selected ? 2 : state.isHighlighted ? 1 : 0;
-        paint.set(key, { color: focusNode ? th.gold : dim ? withAlpha(base, 0.18) : base, z });
+        paint.set(key, { color: focusNode ? th.gold : filtered ? withAlpha(base, 0.12) : dim ? withAlpha(base, 0.18) : base, z });
         return {
           color: CLEAR,
           size: focusNode ? size * 1.15 : size,
@@ -714,7 +732,10 @@ export default function GraphCanvas({
       const at = now - cameraMovedAt > 350 ? pointer.current : null;
       let again = false;
       const subDots = 100 / sigma.getCamera().getState().ratio < SUB_DOTS_BELOW_PERCENT;
-      const dimmedNode = (key: string) => (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key));
+      const filteredOut = dimmedRef.current;
+      const statuses = statusRef.current;
+      const dimmedNode = (key: string) =>
+        (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key)) || (!!filteredOut?.has(key) && key !== focusKey);
       const offscreen = (p: ViewportPoint, margin: number) => p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin;
       /** Steps one dot's offset; `push` scales how far the pointer moves it, (wx, wy) is the wave's pull. */
       const step = (id: string, phase: number, hx: number, hy: number, push: number, wx: number, wy: number) => {
@@ -840,10 +861,21 @@ export default function GraphCanvas({
             ctx.fill();
           }
           ctx.globalAlpha = 1;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
-          ctx.fill();
+          if (statuses?.get(key) === "missing" && key !== focusKey) {
+            // Missing from the case: an empty dashed outline where the item would be.
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(radius - 0.75, 2), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
           drawnAt.set(key, { x, y, r: radius });
           if (sparkT !== undefined) {
             // One thin ring in the dot's own colour, spreading out and fading, slowing as it goes.
@@ -871,9 +903,9 @@ export default function GraphCanvas({
         ctx.stroke();
       }
 
-      // Pulse rings: what's new since the last visit, and the selected dot. Not under a card.
+      // Pulse rings: what needs the client (on the case map; else what's new), and the selected dot. Not under a card.
       if (!reduced && !carded) {
-        const ringed = new Set(fresh ?? []);
+        const ringed = new Set(ringRef.current ?? fresh ?? []);
         const selected = selectedRef.current;
         if (selected) ringed.add(selected);
         ctx.lineWidth = 1.5;
@@ -888,7 +920,8 @@ export default function GraphCanvas({
           if (offscreen(spot, 40)) continue;
           const phase = (time * 0.45 + seedOf(key) / 997) % 1;
           ctx.globalAlpha = (1 - phase) * (dimmedNode(key) ? 0.15 : 0.55);
-          ctx.strokeStyle = key === selected ? th.gold : graph.getNodeAttribute(key, "color") || th.gold;
+          const ringStatus = statuses?.get(key);
+          ctx.strokeStyle = key === selected ? th.gold : ringStatus === "need" ? NEED_COLOR : graph.getNodeAttribute(key, "color") || th.gold;
           ctx.beginPath();
           ctx.arc(spot.x, spot.y, spot.r + 2 + phase * 18, 0, Math.PI * 2);
           ctx.stroke();
@@ -1069,10 +1102,12 @@ export default function GraphCanvas({
     ambientRef.current?.();
   }, [palette]);
 
-  // New fresh documents start their rings.
+  // New marks start their rings; new statuses or filters repaint the dots.
   useEffect(() => {
+    lastPoint.current = "";
+    sigmaRef.current?.refresh({ skipIndexation: true });
     ambientRef.current?.();
-  }, [freshIds]);
+  }, [freshIds, ringIds, statusOf, dimmed]);
 
   // A new grouping moves the dots (a rebuild in the same render has already done it).
   useEffect(() => {
@@ -1241,7 +1276,7 @@ export default function GraphCanvas({
             selected,
             focused,
             linked,
-            dimmed: (!!look.focus && !focused && !linked && !selected) || (!!matches && !matches.has(key) && !selected),
+            dimmed: (!!look.focus && !focused && !linked && !selected) || (!!matches && !matches.has(key) && !selected) || (!!dimmed?.has(key) && !selected && !focused),
           };
           return (
             <button

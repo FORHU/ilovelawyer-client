@@ -115,6 +115,7 @@ function Case() {
           caseId={c.id}
           documents={c.documents}
           onUpload={() => setTab("docs")}
+          onConfirmDate={() => setTab("overview")}
         />
       )}
       {active === "lawyer" && request && <LawyerTab c={c} request={request} />}

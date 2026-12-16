@@ -1,13 +1,16 @@
 import type { DocumentGraph } from "./graph";
+import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 
 // "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
 // upload month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
-export type GroupMode = "all" | "type" | "date" | "person" | "links" | "topic";
-/** The menu's first choices, as the design lists them. */
-export const MAIN_GROUP_MODES: GroupMode[] = ["all", "type", "date", "person"];
+export type GroupMode = "all" | "type" | "date" | "person" | "status" | "source" | "links" | "topic";
+/** The menu's first choices, as the design lists them. Status and source need the case map (the case's whole graph). */
+export const MAIN_GROUP_MODES: GroupMode[] = ["all", "type", "date", "person", "status", "source"];
+/** Groupings that read the case map's item details: not offered on a local graph. */
+export const MAP_GROUP_MODES: GroupMode[] = ["status", "source"];
 /** Under "More" in the menu. */
 export const MORE_GROUP_MODES: GroupMode[] = ["links", "topic"];
 export const GROUP_MODES: GroupMode[] = [...MAIN_GROUP_MODES, ...MORE_GROUP_MODES];
@@ -37,6 +40,10 @@ export type GroupName =
   | { kind: "file"; file: FileKind }
   | { kind: "month"; start: string }
   | { kind: "thisWeek" }
+  /** Dated after this week (a hearing, a deadline). */
+  | { kind: "upcoming" }
+  | { kind: "status"; status: CaseMapStatus }
+  | { kind: "source"; source: CaseMapSource }
   /** The oldest months together: everything uploaded before `start` (a month's first day). */
   | { kind: "before"; start: string }
   | { kind: "person"; name: string }
@@ -101,7 +108,7 @@ function byType(nodes: Node[]): DocumentGroup[] {
   }));
 }
 
-/** By upload month, oldest first, with this week's uploads last. Past 12 groups the oldest months
+/** By upload month, oldest first, then this week, then anything dated later (a hearing). Past 12 groups the oldest months
  * share a "Before" group. A document with no upload date goes in the oldest group. */
 function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   const monday = weekStart(now, timeZone);
@@ -110,10 +117,12 @@ function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   const dated = nodes.filter(hasDate);
   const days = new Map(dated.map((n) => [n.key, dayIn(new Date(n.attributes.uploadedAt), timeZone)]));
   const dayOf = (n: Node) => days.get(n.key)!;
-  const thisWeek = dated.filter((n) => dayOf(n) >= monday);
+  const sunday = new Date(Date.parse(`${monday}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const upcoming = dated.filter((n) => dayOf(n) > sunday);
+  const thisWeek = dated.filter((n) => dayOf(n) >= monday && dayOf(n) <= sunday);
   const earlier = dated.filter((n) => dayOf(n) < monday);
   const months = [...new Set(earlier.map((n) => monthOf(dayOf(n))))].sort();
-  const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0);
+  const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0) - (upcoming.length ? 1 : 0);
   const kept = months.length > room ? months.slice(months.length - (room - 1)) : months;
   const groups: { key: string; name: GroupName; members: Node[] }[] = [];
   if (kept.length < months.length) {
@@ -121,6 +130,7 @@ function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   }
   for (const start of kept) groups.push({ key: `date:${start}`, name: { kind: "month", start }, members: earlier.filter((n) => monthOf(dayOf(n)) === start) });
   if (thisWeek.length) groups.push({ key: "date:thisWeek", name: { kind: "thisWeek" }, members: thisWeek });
+  if (upcoming.length) groups.push({ key: "date:upcoming", name: { kind: "upcoming" }, members: upcoming });
   if (undated.length) {
     if (groups.length) groups[0].members.push(...undated);
     else groups.push({ key: "date:none", name: { kind: "all" }, members: undated });
@@ -179,6 +189,29 @@ function byPerson(nodes: Node[]): DocumentGroup[] {
   ];
 }
 
+const STATUSES: CaseMapStatus[] = ["need", "new", "seen", "missing", "none"];
+const SOURCES: CaseMapSource[] = ["upload", "email", "intake", "lawyer"];
+
+/** By the case map's status: what needs the client first. A node with no map details has none. */
+function byStatus(nodes: Node[]): DocumentGroup[] {
+  return STATUSES.map((status, i) => ({
+    key: `status:${status}`,
+    name: { kind: "status" as const, status },
+    color: status === "none" ? -1 : i,
+    documentIds: nodes.filter((n) => (n.attributes.item?.status ?? "none") === status).sort(byImportance).map((n) => n.key),
+  }));
+}
+
+/** By where an item came from; a node with no map details counts as an upload. */
+function bySource(nodes: Node[]): DocumentGroup[] {
+  return SOURCES.map((source, i) => ({
+    key: `source:${source}`,
+    name: { kind: "source" as const, source },
+    color: i,
+    documentIds: nodes.filter((n) => (n.attributes.item?.source ?? "upload") === source).sort(byImportance).map((n) => n.key),
+  }));
+}
+
 /** The graph's documents in groups, empty groups left out. */
 export function groupDocuments(
   graph: DocumentGraph,
@@ -196,7 +229,11 @@ export function groupDocuments(
           ? byType(nodes)
           : mode === "date"
             ? byDate(nodes, now, timeZone)
-            : byPerson(nodes);
+            : mode === "status"
+              ? byStatus(nodes)
+              : mode === "source"
+                ? bySource(nodes)
+                : byPerson(nodes);
   return groups.filter((g) => g.documentIds.length > 0);
 }
 

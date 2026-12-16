@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useSession } from "@/lib/auth/session";
 import { ApiError, apiFetch } from "@/lib/api/fetch";
 import { getAppSocket } from "@/lib/socket";
+import type { MapItemInfo } from "@/lib/cases/case-map";
 
 // The case's document graph (ilovelawyer-api's /api/client/cases/:id/documents/graph, which asks the
 // graphify service). Documents are nodes; a link says why two documents belong together. The graph is
@@ -41,6 +42,8 @@ export interface GraphNodeAttributes {
   community: string | null;
   pageRank: number;
   entities: { id: string; type: EntityType; name: string }[];
+  /** On the case map's graph: the item's kind and status (case-map.ts). Absent on a local graph. */
+  item?: MapItemInfo;
 }
 
 export interface GraphEdgeAttributes {
