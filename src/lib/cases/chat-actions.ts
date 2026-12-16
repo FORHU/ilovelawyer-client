@@ -13,13 +13,13 @@ export function canDeleteMessage(m: ChatMessage, thinking: boolean): boolean {
 /** What to tell the client after Stop. Empty when it simply worked: the chat shows that itself. */
 export function stopNotice(res: CancelMessageResponse): string {
   if (res.replyStatus === "DONE") return "That answer had already finished.";
-  if (res.replyStatus === "FAILED") return "That answer had already failed. Your credit was given back.";
+  if (res.replyStatus === "FAILED") return "That answer had already failed.";
   return "";
 }
 
 /** The confirm question for deleting `m`. */
 export function deleteQuestion(m: ChatMessage): string {
   return m.role === "user"
-    ? "Delete this message and its answer? This can't be undone. You won't get the credit back."
+    ? "Delete this message and its answer? This can't be undone."
     : "Delete this answer? This can't be undone.";
 }

@@ -39,13 +39,13 @@ beforeEach(() => {
   useApp.getState().claimFor(user.id);
   useFailedUploads.setState({ files: {} });
   useToasts.setState({ toasts: [] });
-  submit.mockResolvedValue({ id: "case-a", credits: 25 });
+  submit.mockResolvedValue({ id: "case-a" });
   upload.mockResolvedValue([]);
 });
 
 it.each([
   ["form", "Your case is created."],
-  ["chat", "Your case is created with 25 chat credits."],
+  ["chat", "Your case is created."],
 ] as const)("queues the %s confirmation before navigating", async (mode, title) => {
   navigate.mockImplementation(() => expect(useToasts.getState().toasts).toMatchObject([{ title, tone: "success" }]));
   await createCase(mode);

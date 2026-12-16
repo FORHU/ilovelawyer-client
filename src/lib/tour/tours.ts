@@ -27,35 +27,21 @@ export interface TourDef {
 }
 
 export interface TourContext {
-  /** The credits every case comes with, once the pricing has loaded. */
-  credits: number | null;
   /** The site's AI chat is open (lib/tenant/sites.ts): its steps are left out where it isn't. */
   ai: boolean;
   /** The site's lawyers take client requests. */
   lawyers: boolean;
-  /** The site's AI takes no credits (lib/tenant/sites.ts): no step talks about credits. */
-  aiUnlimited: boolean;
 }
 
 // The words are tr(): the tour only runs in the signed-in app, in the browser.
 
-export function tourFor(id: TourId, { credits, ai, lawyers, aiUnlimited }: TourContext): TourDef {
+export function tourFor(id: TourId, { ai, lawyers }: TourContext): TourDef {
   switch (id) {
     case "T1":
       return {
         kicker: tr("Cases"),
         steps: [
           { target: "new-case", placement: "bottom", title: tr("Start your first case"), body: tr("Start here. It takes about two minutes, and your answers save as you go.") },
-          ...(ai && !aiUnlimited
-            ? [
-                {
-                  target: "cases-credits",
-                  placement: "bottom" as const,
-                  title: "Credits",
-                  body: `Every case is free and comes with ${credits ?? "some"} chat credits for the AI interview. You can top up later.`,
-                },
-              ]
-            : []),
           { target: "guide", placement: "right", title: tr("Guide"), body: tr("Lost? Open the guide to replay this tour or ask how something works.") },
         ],
       };
@@ -76,16 +62,6 @@ export function tourFor(id: TourId, { credits, ai, lawyers, aiUnlimited }: TourC
           { target: "composer", placement: "top", lookOnPhone: true, title: "The interview", body: "The AI starts from what you told us and asks what's missing. Answer in your own words." },
           { target: "tab-overview", placement: "bottom", title: "Overview", body: "Your answers, organised into a case summary. It shows what's ready and what still needs filling in." },
           { target: "tab-docs", placement: "bottom", title: "Documents", body: "Add contracts, letters and screenshots. The AI reads them and cites them in your overview." },
-          ...(aiUnlimited
-            ? []
-            : [
-                {
-                  target: "case-credits",
-                  placement: "bottom" as const,
-                  title: "Credits",
-                  body: `Each AI reply uses a credit.${credits ? ` You started with ${credits}.` : ""}`,
-                },
-              ]),
           ...(lawyers
             ? [
                 {
@@ -153,7 +129,7 @@ export interface GuideQuestion {
 }
 
 /** Each question paired with the tour step that spotlights its target; a question whose step the
- * site's tour leaves out (no credits, no lawyers) is left out too. */
+ * site's tour leaves out (no lawyers) is left out too. */
 function asked(steps: TourStep[], questions: [string, string][]): GuideQuestion[] {
   return questions.flatMap(([question, target]) => {
     const step = steps.find((s) => s.target === target);
@@ -167,7 +143,6 @@ export function guideQuestions(context: GuideContext | null, tour: TourContext):
     const steps = tourFor("T1", tour).steps;
     return asked(steps, [
       [tr("How do I start a case?"), "new-case"],
-      [tr("What are credits?"), "cases-credits"],
     ]);
   }
   if (context === "new-case") {
@@ -183,7 +158,6 @@ export function guideQuestions(context: GuideContext | null, tour: TourContext):
     return asked(steps, [
       [tr("Where do I add documents?"), "tab-docs"],
       [tr("How do I get a lawyer?"), "get-lawyer"],
-      [tr("How many credits do I have?"), "case-credits"],
     ]);
   }
   if (context === "lawyer" && tour.lawyers) {
