@@ -123,9 +123,7 @@ export function useCreateCaseFromWizard() {
         durationMs: 15_000,
       });
     } else {
-      toast.success(mode === "form" || site.aiUnlimited
-        ? tr("Your case is created.")
-        : tr("Your case is created with {n} chat credits.", { n: created.credits }));
+      toast.success(tr("Your case is created."));
     }
     setCreating(false);
     if (stillHere()) router.push(`/cases/${created.id}`);

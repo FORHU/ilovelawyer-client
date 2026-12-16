@@ -3,14 +3,12 @@
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
 import { ArrowUp, MessageCircle, Plus, Square, X } from "lucide-react";
 import { AiMark } from "@/components/ui/misc";
-import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { CitationText } from "@/components/case/citation-text";
 import { useT } from "@/components/site/language-provider";
 import { aboutOf, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
-import { usePayment } from "@/lib/payment-store";
 import type { Case, ChatMessage } from "@/lib/types";
 import { useConsultation, type Consultation } from "../use-consultation";
 
@@ -74,7 +72,7 @@ export function GraphChat(props: GraphChatProps) {
 function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphChatProps & { consultation: Consultation }) {
   const t = useT();
   const {
-    input, setInput, send, attach, upload, out, thinking, canStop, stop, textareaRef, attachedIds, sendableAttachedIds, attachmentPending, documentById, removeAttached,
+    input, setInput, send, attach, upload, thinking, canStop, stop, textareaRef, attachedIds, sendableAttachedIds, attachmentPending, documentById, removeAttached,
   } = consultation;
   // A file still being read holds Send back, as in the Interview tab.
   const ready = (!!input.trim() || !!target?.documentId || sendableAttachedIds.length > 0) && !attachmentPending;
@@ -104,7 +102,7 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
         e.preventDefault();
         void submit();
       }}
-      className={`flex flex-col gap-1.5 rounded-[22px] border border-line bg-surface p-1.5 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] ${out ? "opacity-60" : ""}`}
+      className={`flex flex-col gap-1.5 rounded-[22px] border border-line bg-surface p-1.5 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]`}
     >
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-1.5 pt-1">
@@ -129,7 +127,7 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
             <button
               type="button"
               onClick={pickFile}
-              disabled={out || upload.isPending}
+              disabled={upload.isPending}
               aria-label={t("Add a file")}
               title={t("Add a file")}
               className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-ink-2 hover:border-gold disabled:opacity-60"
@@ -142,7 +140,6 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
           ref={textareaRef}
           value={input}
           rows={1}
-          disabled={out}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             // Enter while an IME is composing confirms the character instead of sending.
@@ -168,7 +165,7 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
         ) : (
           <button
             type="submit"
-            disabled={!ready || thinking || out}
+            disabled={!ready || thinking}
             aria-label={t("Send")}
             title={t("Send")}
             className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-surface hover:bg-ink-soft disabled:opacity-40"
@@ -184,8 +181,8 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
 /** 380px on the right: the case's chat, with each message's items as chips that pick them on the map. */
 function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) {
   const t = useT();
-  const { c, items, onPick, onOpenChange, consultation } = props;
-  const { messages, thinking, lastFailed, notice, out, scroller } = consultation;
+  const { items, onPick, onOpenChange, consultation } = props;
+  const { messages, thinking, lastFailed, notice, scroller } = consultation;
   const chipsOf = useMemo(() => new Map(messages.map((m) => [m.id, itemChips(m, items)])), [messages, items]);
 
   // Opens on the latest message.
@@ -235,14 +232,6 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
       <div className="flex flex-col gap-2 border-t border-line p-3">
         <SensitiveInfoNotice />
         {notice && <p className="text-center text-[12.5px] text-ink-2">{notice}</p>}
-        {out && (
-          <div className="flex items-center gap-3 rounded-card border border-line bg-subtle px-3 py-2 text-[13px]">
-            <span className="min-w-0 flex-1">{t("You're out of chat credits for this case.")}</span>
-            <Button variant="outline" onClick={() => usePayment.getState().openFor(c.id)}>
-              {t("Top up")}
-            </Button>
-          </div>
-        )}
         <ResidentNumberWarning />
         <Composer {...props} />
       </div>

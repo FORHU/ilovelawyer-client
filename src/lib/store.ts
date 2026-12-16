@@ -36,7 +36,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "ilovelawyer-client",
-      // v1: auth moved to the API. v2: cases moved to the API. v3: credits moved to the API.
+      // v1: auth moved to the API. v2: cases moved to the API. v3: chat credits moved to the API (since removed).
       // v4: lawyer requests became real (requestId), but still mirrored their later states
       // (accepted/closed) locally. v5: the lawyer request's whole lifecycle reads from the API
       // (lib/lawyer-requests/api.ts) instead — older local data is dropped.

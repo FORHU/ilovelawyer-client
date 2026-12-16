@@ -6,7 +6,6 @@ import { Check } from "lucide-react";
 import { useSession } from "@/lib/auth/session";
 import { useCasesQuery } from "@/lib/cases/queries";
 import { firstName } from "@/lib/format";
-import { usePricingQuery } from "@/lib/pricing";
 import { firstVisible, selectedCaseTab } from "@/lib/tour/dom";
 import { fetchSeen } from "@/lib/tour/api";
 import { useTour } from "@/lib/tour/store";
@@ -60,10 +59,8 @@ export function TourLayer() {
   const guideOpen = useTour((s) => s.guideOpen);
   const toast = useTour((s) => s.toast);
   const cases = useCasesQuery();
-  const { data: pricing } = usePricingQuery(pathname !== "/cases/new");
-  const credits = pricing?.case.credits ?? null;
   const site = useSite();
-  const tourContext: TourContext = { credits, ai: site.intakeChat === "open", lawyers: site.clientRequests === "open", aiUnlimited: site.aiUnlimited };
+  const tourContext: TourContext = { ai: site.intakeChat === "open", lawyers: site.clientRequests === "open" };
 
   useEffect(() => {
     if (ready && user) useTour.getState().claimFor(user.id);

@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { PaymentModal } from "@/components/payment/payment-modal";
 import { LawyerRequestModal } from "@/components/case/lawyer-request-modal";
 import { LandingWatcher } from "@/components/shell/landing-watcher";
 import { SupportDeepLink } from "@/components/support/support-deep-link";
@@ -95,7 +94,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const overlays = (
     <>
-      <PaymentModal />
       <LawyerRequestModal />
       <SensitiveInfoModal />
       <TourLayer />

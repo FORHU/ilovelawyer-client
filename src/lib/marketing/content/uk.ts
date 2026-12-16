@@ -96,8 +96,6 @@ export const UK_CONTENT: LandingContent = {
     city: "Leeds",
     clientName: "Jane Smith",
     clientFirst: "Jane",
-    credits: "46 credits",
-    topUp: "Top up",
     getLawyer: "Get a lawyer",
     tabs: { interview: "Interview", overview: "Overview", documents: "Documents", lawyer: "Lawyer" },
     composerPlaceholder: "Tell me what's going on…",

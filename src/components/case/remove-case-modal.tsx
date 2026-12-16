@@ -176,7 +176,7 @@ function DefaultRemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
       ) : (
         <p className="text-[13.5px] leading-[1.5] text-ink-2">
           {hasLawyerRequests
-            ? t("The case moves out of your list and stays safe, with its chat, documents and credits. An open lawyer request is withdrawn. You can restore it any time.")
+            ? t("The case moves out of your list and stays safe, with its chat and documents. An open lawyer request is withdrawn. You can restore it any time.")
             : t("The case moves out of your list. Its documents are kept, and you can restore it any time.")}
         </p>
       )}

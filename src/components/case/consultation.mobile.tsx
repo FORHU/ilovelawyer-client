@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ArrowUp, FileText, Mic, Paperclip, Square, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -17,20 +16,19 @@ import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { cn } from "@/lib/cn";
-import { usePayment } from "@/lib/payment-store";
 import { caseRegion, type Case } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
 export function ConsultationMobile({ c, consultation }: { c: Case; consultation: Consultation }) {
   const t = useT();
   const {
-    recorder, out, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, lastFailed, latestAnswer, connected, loadError, notice, credits, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
+    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, lastFailed, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
   } = consultation;
   const [showMissing, setShowMissing] = useState(false);
   // See consultation.desktop.tsx's identical note: RegionPrompt only shows while the case has no
   // region AND the AI's latest message is actually the jurisdiction question; #158's chips are
   // suppressed only for that exact collision, not whenever the region happens to be unset.
-  const { regionQuestion, code } = useSite();
+  const { regionQuestion } = useSite();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -96,7 +94,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                       </div>
                     )}
                     {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[13px] text-muted">You stopped this answer. Your credit was given back.</div>
+                      <div className="text-[13px] text-muted">You stopped this answer.</div>
                     )}
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
@@ -122,7 +120,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 </div>
               ),
             )}
-            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">That didn&apos;t go through, so it didn&apos;t use a credit. Try asking again.</div>}
+            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">That didn&apos;t go through. Try asking again.</div>}
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}
@@ -130,7 +128,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                rather than pinned to the composer — tap to send as-is, or type/speak a different
                answer instead. Suppressed while RegionPrompt is showing: that card already covers
                this exact question. */}
-            {suggestions.length > 0 && !thinking && !out && !regionPromptShowing && (
+            {suggestions.length > 0 && !thinking && !regionPromptShowing && (
               <div role="group" aria-label="Suggested replies" className="ml-[38px] flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <PromptChip key={`${s}-${i}`} onClick={() => send(s)} data-no-tap className="shrink-0 whitespace-nowrap">
@@ -161,7 +159,6 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               <button
                 key={p}
                 type="button"
-                disabled={out}
                 onClick={() => send(t(p))}
                 data-no-tap
                 className="min-h-9 shrink-0 whitespace-nowrap rounded-full border border-line-chip bg-subtle px-3.5 text-[13px] font-medium text-ink active:bg-chip disabled:opacity-40"
@@ -176,17 +173,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           <SensitiveInfoNotice />
         </div>
         {notice && <div className="mb-2 px-1 text-[13px] leading-[1.4] text-ink-2">{notice}</div>}
-        {out && (
-          <div className="mb-2.5 flex flex-col gap-3 rounded-card border border-line bg-subtle p-4">
-            <div className="text-[14px] leading-[1.45]">
-              <b>You&apos;re out of chat credits for this case.</b> Top up to keep going.
-            </div>
-            <Button variant="outline" size="lg" className="w-full" onClick={() => usePayment.getState().openFor(c.id)}>
-              Top up
-            </Button>
-          </div>
-        )}
-        {attachedIds.length > 0 && !out && (
+        {attachedIds.length > 0 && (
           <div className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
             {attachedIds.map((id) => {
               const d = documentById.get(id);
@@ -226,7 +213,6 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
             e.preventDefault();
             send(input);
           }}
-          className={cn(out && "pointer-events-none opacity-50")}
         >
           <ComposerPill>
             {recorder.phase === "recording" ? (
@@ -246,7 +232,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               <>
                 <FilePicker onPick={attach}>
                   {(open) => (
-                    <ComposerButton onClick={open} disabled={out || upload.isPending} aria-label="Attach a document">
+                    <ComposerButton onClick={open} disabled={upload.isPending} aria-label="Attach a document">
                       <Paperclip size={20} aria-hidden="true" />
                     </ComposerButton>
                   )}
@@ -254,7 +240,6 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 <textarea
                   ref={textareaRef}
                   value={input}
-                  disabled={out}
                   rows={1}
                   onChange={(e) => setInput(e.target.value)}
                   onPaste={onPaste}
@@ -266,7 +251,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 />
                 <ComposerButton
                   onClick={recorder.start}
-                  disabled={out || thinking || upload.isPending || recorder.phase === "transcribing"}
+                  disabled={thinking || upload.isPending || recorder.phase === "transcribing"}
                   aria-label="Record a voice message"
                 >
                   <Mic size={20} aria-hidden="true" />
@@ -281,7 +266,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                     type="submit"
                     tone="send"
                     aria-label="Send"
-                    disabled={out || attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
+                    disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                   >
                     <ArrowUp size={20} aria-hidden="true" />
                   </ComposerButton>
@@ -297,9 +282,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               ? t("Transcribing…")
               : upload.isPending || attachmentPending
                 ? t("Uploading…")
-                : code === "KR"
-                  ? null
-                  : t("{credits} credits left · 1 per chat answer, free if stopped or failed. Case questions are free.", { credits })}{" "}
+                : null}{" "}
           {t("I’m not a lawyer and can’t give legal advice.")}
         </p>
       </ChatBar>

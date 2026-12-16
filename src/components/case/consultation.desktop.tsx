@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ArrowUpRight, FileText, Mic, Paperclip, Square, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
 import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
@@ -14,15 +13,14 @@ import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice"
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
-import { usePayment } from "@/lib/payment-store";
 import { caseRegion, type Case } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
 export function ConsultationDesktop({ c, consultation }: { c: Case; consultation: Consultation }) {
   const t = useT();
   const {
-    credits, openRequest, loadError, upload, connected, input, setInput, notice, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, out, lastFailed, latestAnswer, missing, missingGaps, suggestions, attachmentPending, failedAttachedIds,
+    openRequest, loadError, upload, connected, input, setInput, notice, dragging, scroller, textareaRef, recorder,
+    messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions, attachmentPending, failedAttachedIds,
     sendableAttachedIds, attachedIds, removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop,
   } = consultation;
@@ -32,7 +30,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
   // same question #158's suggestions would ask here. Suppressing the chips only in that one case
   // (not the feature generally) keeps the two from duplicating each other; a later, different
   // open question still gets its own suggestions normally.
-  const { regionQuestion, code, aiUnlimited } = useSite();
+  const { regionQuestion } = useSite();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -103,7 +101,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                       </div>
                     )}
                     {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[12px] text-muted">You stopped this answer. Your credit was given back.</div>
+                      <div className="text-[12px] text-muted">You stopped this answer.</div>
                     )}
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
@@ -131,7 +129,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             )}
             {lastFailed && !thinking && (
               <div className="ml-[38px] text-[13px] text-error">
-                That didn&apos;t go through, so it didn&apos;t use a credit. Try asking again.
+                That didn&apos;t go through. Try asking again.
               </div>
             )}
             {latestAnswer && !thinking && !openRequest && (
@@ -141,7 +139,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                rather than pinned to the composer — tap to send as-is, or type/speak a different
                answer instead. Nothing renders when there are none. Suppressed while RegionPrompt
                is showing: that card already covers this exact question. */}
-            {suggestions.length > 0 && !thinking && !out && !regionPromptShowing && (
+            {suggestions.length > 0 && !thinking && !regionPromptShowing && (
               <div role="group" aria-label="Suggested replies" className="ml-[38px] flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <PromptChip key={`${s}-${i}`} onClick={() => send(s)} data-no-tap>
@@ -177,7 +175,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {dragging && !out && (
+        {dragging && (
           <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-composer border-2 border-dashed border-gold bg-subtle/95 text-[13px] font-medium text-ink">
             Drop to attach
           </div>
@@ -190,7 +188,6 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 <button
                   key={p}
                   type="button"
-                  disabled={out}
                   onClick={() => send(t(p))}
                   data-no-tap
                   className="min-h-8 rounded-full border border-line-chip bg-subtle px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-gold disabled:opacity-40"
@@ -204,20 +201,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
           <SensitiveInfoNotice />
           {notice && <div className="text-center text-[12.5px] text-ink-2">{notice}</div>}
           {recorder.error && <div className="text-center text-[12.5px] text-error">{recorder.error}</div>}
-          {out && (
-            <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-subtle px-4 py-3">
-              <div className="min-w-[180px] flex-1 text-[13px] leading-[1.5]">
-                <b>You&apos;re out of chat credits for this case.</b> Top up to keep going.
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => usePayment.getState().openFor(c.id)}
-              >
-                Top up
-              </Button>
-            </div>
-          )}
-          {attachedIds.length > 0 && !out && (
+          {attachedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {attachedIds.map((id) => {
                 const d = documentById.get(id);
@@ -252,7 +236,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               send(input);
             }}
             data-tour="composer"
-            className={`flex items-end gap-1.5 rounded-composer border border-line bg-subtle p-2 ${out ? "pointer-events-none opacity-50" : ""}`}
+            className="flex items-end gap-1.5 rounded-composer border border-line bg-subtle p-2"
           >
             <FilePicker onPick={attach}>
               {(open) => (
@@ -260,7 +244,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   type="button"
                   title="Attach a document"
                   aria-label="Attach a document"
-                  disabled={out || upload.isPending}
+                  disabled={upload.isPending}
                   onClick={open}
                   data-no-tap
                   className="flex size-9 shrink-0 items-center justify-center self-end rounded-full border border-line text-muted disabled:opacity-60"
@@ -297,7 +281,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 type="button"
                 title="Record a voice message"
                 aria-label="Record a voice message"
-                disabled={out || thinking || recorder.phase === "transcribing"}
+                disabled={thinking || recorder.phase === "transcribing"}
                 onClick={recorder.start}
                 data-no-tap
                 className="flex size-9 shrink-0 items-center justify-center self-end rounded-full border border-line text-muted disabled:opacity-60"
@@ -308,7 +292,6 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             <textarea
               ref={textareaRef}
               value={input}
-              disabled={out}
               rows={1}
               onChange={(e) => setInput(e.target.value)}
               onPaste={onPaste}
@@ -331,9 +314,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   ? "Transcribing…"
                   : upload.isPending || attachmentPending
                     ? "Uploading…"
-                    : code === "KR"
-                      ? null
-                      : t("{credits} credits", { credits })}
+                    : null}
             </span>
             {thinking ? (
               <button
@@ -353,7 +334,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 key="send"
                 type="submit"
                 aria-label="Send"
-                disabled={out || attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
+                disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                 data-no-tap
                 className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:opacity-60"
               >
@@ -362,9 +343,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             )}
           </form>
           <div className="text-center text-[11px] text-muted">
-            {aiUnlimited
-              ? t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself.")
-              : t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself. Each chat answer uses 1 credit; stopped or failed answers are free. Your case questions are free.")}
+            {t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself.")}
           </div>
         </div>
       </div>

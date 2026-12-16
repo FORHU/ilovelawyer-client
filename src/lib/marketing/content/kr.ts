@@ -3,7 +3,7 @@
 // remain; a test fails if one comes back.
 //
 // Pricing follows the Korean model (copy review, 19 Nov 2026): creating a case is free, and so is
-// the client's AI chat, with no credits sold (SiteConfig.aiUnlimited; the API's clientAiUnlimited).
+// the client's AI chat (no site sells or counts chat credits).
 // ilovelawyer takes no fee for introducing or hiring a lawyer. The client picks one lawyer and agrees
 // and pays that lawyer's fee directly with them; ilovelawyer earns from lawyers' software
 // subscriptions. The Attorney-at-Law Act bars paid referrals and fee sharing. This
@@ -256,7 +256,7 @@ export const KR_CONTENT: LandingContent = {
     cards: [
       {
         title: "사건 생성은 무료",
-        body: "사건에 관해 AI와 대화하는 것도 무료이며, 따로 구매할 크레딧이 없습니다.",
+        body: "사건에 관해 AI와 대화하는 것도 무료입니다.",
       },
       {
         title: "변호사 보수",
@@ -309,7 +309,7 @@ export const KR_CONTENT: LandingContent = {
       },
       {
         q: "환불받을 수 있나요?",
-        a: "과거에 구매한 미사용 크레딧은 환불 정책에서 안내합니다. 현재 한국에서는 유료 크레딧을 판매하지 않습니다.",
+        a: "과거 구매에 대한 환불은 환불 정책에서 안내합니다.",
       },
       {
         q: "어떤 사건을 다루나요?",

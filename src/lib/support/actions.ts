@@ -1,4 +1,4 @@
-import { checkPayment, sendPasswordReset, showCredits, showLawyerRequests } from "./actions-api";
+import { checkPayment, sendPasswordReset, showLawyerRequests } from "./actions-api";
 import type { SupportActionCard, SupportActionKey } from "./types";
 
 export interface ActionResult {
@@ -27,12 +27,6 @@ export async function executeAction(key: SupportActionKey): Promise<ActionResult
         return payments.length > 0
           ? { ok: true, text: "Here are your payments from the last 30 days.", card: { kind: "PAYMENTS", payments } }
           : { ok: true, text: "I can't see any payments from the last 30 days." };
-      }
-      case "SHOW_CREDITS": {
-        const { cases } = await showCredits();
-        return cases.length > 0
-          ? { ok: true, text: "Here are the Chat Credits on each of your cases.", card: { kind: "CREDITS", cases } }
-          : { ok: true, text: "You don't have any cases with Chat Credits yet." };
       }
       case "SHOW_LAWYER_REQUESTS": {
         const { requests } = await showLawyerRequests();
