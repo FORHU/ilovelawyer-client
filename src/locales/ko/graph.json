@@ -184,5 +184,8 @@
   "Resume briefing": "브리핑 계속하기",
   "Pause briefing": "브리핑 일시정지",
   "Finish": "마치기",
-  "Close briefing": "브리핑 닫기"
+  "Close briefing": "브리핑 닫기",
+  "Hide what the marks mean": "표시 설명 숨기기",
+  "What the marks mean": "표시 설명",
+  "Zoom": "확대/축소"
 }

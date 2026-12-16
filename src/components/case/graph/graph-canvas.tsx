@@ -97,6 +97,9 @@ const FREE_CARD_MIN_SCALE = 0.4;
 /** Most cards drawn at once; past it the dots stay (a very big case zoomed out a little). */
 const MAX_CARDS = 120;
 const ARRANGE_MS = 650;
+/** On a phone (under 640px) the cards draw at 0.84 of their size, as in the design. */
+const PHONE_QUERY = "(max-width: 639px)";
+const PHONE_CARD_SCALE = 0.84;
 /** A flight to one item (the briefing, a chip): the design's 0.8 s. */
 const FLY_MS = 800;
 /** Past this many dots they stay still: the drift would cost more than it gives. */
@@ -395,6 +398,20 @@ export default function GraphCanvas({
     onContextLostRef.current = onContextLost;
   });
 
+  // Whether the screen is phone-sized now: the cards shrink, and are placed again when it changes (a rotation).
+  const phoneRef = useRef(false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE_QUERY);
+    if (!query) return;
+    const update = () => {
+      phoneRef.current = query.matches;
+      overlayRef.current?.();
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
   const [placer] = useState(() => new Placer());
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
@@ -635,7 +652,7 @@ export default function GraphCanvas({
       }
       const shown = scale > 0 ? cards : [];
       const transforms = new Map<string, string>();
-      const cardScale = Math.round(scale * 1000) / 1000;
+      const cardScale = Math.round(scale * (phoneRef.current ? PHONE_CARD_SCALE : 1) * 1000) / 1000;
       for (const c of shown) transforms.set(`card:${c.key}`, `translate(${c.x - CARD_SIZE.width / 2}px, ${c.y - CARD_SIZE.height / 2}px) scale(${cardScale})`);
       // Over clustered cards, the hovered (or picked) card's links as dashed lines, centre to centre.
       const path = linkPath.current;

@@ -460,7 +460,7 @@ function GraphView({
             onNext={briefing.next}
             onTogglePause={briefing.togglePause}
             onClose={briefing.close}
-            className={`absolute bottom-3 left-3 right-[4.5rem] sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "sm:bottom-[5.25rem]" : "right-3"} ${sidePanelOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
+            className={`absolute bottom-3 left-3 sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "right-[4.5rem] sm:bottom-[5.25rem]" : "right-3"} ${sidePanelOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
           />
         )}
         {overlay}

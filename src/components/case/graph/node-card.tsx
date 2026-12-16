@@ -344,7 +344,7 @@ function NodePanel(props: ItemPanelProps) {
     <aside
       role="dialog"
       aria-label={cardTitle(graph, documentId, props.item)}
-      className="absolute inset-y-0 right-0 z-20 flex w-[min(460px,100%)] flex-col border-l border-line bg-surface shadow-2xl motion-safe:animate-[graph-panel-in_180ms_ease-out]"
+      className="absolute inset-x-0 bottom-0 z-20 flex h-[78%] w-full flex-col rounded-t-2xl border-t border-line bg-surface shadow-2xl motion-safe:animate-[graph-sheet-in_200ms_ease-out] min-[760px]:inset-x-auto min-[760px]:inset-y-0 min-[760px]:right-0 min-[760px]:h-auto min-[760px]:w-[460px] min-[760px]:rounded-none min-[760px]:border-l min-[760px]:border-t-0 min-[760px]:motion-safe:animate-[graph-panel-in_180ms_ease-out]"
     >
       <div className="flex items-start gap-2 border-b border-line p-4">
         <div className="min-w-0 flex-1">

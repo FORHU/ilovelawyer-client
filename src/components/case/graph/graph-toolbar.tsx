@@ -285,7 +285,7 @@ export function GraphToolbar({
   );
 
   const centre =
-    shifted === "assistant" ? "left-1/2 md:left-[calc((100%-380px)/2)]" : shifted ? "left-1/2 md:left-[calc((100%-460px)/2)]" : "left-1/2";
+    shifted === "assistant" ? "left-1/2 min-[760px]:left-[calc((100%-380px)/2)]" : shifted ? "left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "left-1/2";
   return (
     <>
       {/* The bar, top centre. */}
@@ -314,13 +314,13 @@ export function GraphToolbar({
         )}
         {zoom && (
           <>
-            <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden sm:grid`}>
+            <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden min-[760px]:grid`}>
               <Minus aria-hidden className="size-4" />
             </button>
-            <span aria-live="polite" className="hidden min-w-12 text-center text-xs tabular-nums text-ink-2 sm:block">
+            <span aria-live="polite" className="hidden min-w-12 text-center text-xs tabular-nums text-ink-2 min-[760px]:block">
               {zoom.percent}%
             </span>
-            <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden sm:grid`}>
+            <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden min-[760px]:grid`}>
               <Plus aria-hidden className="size-4" />
             </button>
             <button
@@ -357,6 +357,19 @@ export function GraphToolbar({
               className="absolute right-0 top-full z-20 mt-3 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-1 rounded-2xl border border-line bg-surface p-2 text-sm shadow-lg"
             >
               {search}
+              {zoom && (
+                // Under 760px the zoom steps live here; the bar keeps Fit.
+                <div className="flex min-h-11 items-center gap-1 rounded-xl px-1 min-[760px]:hidden">
+                  <span className="flex-1 px-2 text-ink-2">{t("Zoom")}</span>
+                  <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={ROUND}>
+                    <Minus aria-hidden className="size-4" />
+                  </button>
+                  <span className="min-w-12 text-center text-xs tabular-nums text-ink-2">{zoom.percent}%</span>
+                  <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={ROUND}>
+                    <Plus aria-hidden className="size-4" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {
