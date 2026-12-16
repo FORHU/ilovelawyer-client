@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, GraphNodeAttributes } from "../../documents/graph";
-import { applyMapFilters, keepFresh, mapMarks, statusColor, withMapItems, type CaseMap, type CaseMapItem } from "../case-map";
+import { applyMapFilters, documentsSignature, keepFresh, mapMarks, statusColor, withMapItems, type CaseMap, type CaseMapItem } from "../case-map";
 
 const NOW = new Date("2026-12-16T09:00:00.000Z"); // a Wednesday
 
@@ -62,6 +62,20 @@ describe("case map on the graph", () => {
     expect(out.edges.map((e) => e.key)).toEqual(["a-b"]);
     const gone = withMapItems(graphOf(["a", "b"], [["a", "b"]]), map([item("doc:a")]));
     expect(gone.edges).toEqual([]);
+  });
+
+  it("a new upload the graph has but the map hasn't listed yet still draws", () => {
+    const out = withMapItems(graphOf(["a", "b"], [["a", "b"]]), map([item("doc:a")]), new Set(["a", "b"]));
+    expect(out.nodes.map((n) => n.key)).toEqual(["a", "b"]);
+    expect(out.nodes[1].attributes.item).toBeUndefined();
+    expect(out.edges.map((e) => e.key)).toEqual(["a-b"]);
+    // A document no longer on the case stays off, whatever the graph still holds.
+    expect(withMapItems(graphOf(["a", "b"]), map([item("doc:a")]), new Set(["a"])).nodes.map((n) => n.key)).toEqual(["a"]);
+  });
+
+  it("the case's documents change the signature only when one is added or removed", () => {
+    expect(documentsSignature([{ id: "b" }, { id: "a" }])).toBe(documentsSignature([{ id: "a" }, { id: "b" }]));
+    expect(documentsSignature([{ id: "a" }])).not.toBe(documentsSignature([{ id: "a" }, { id: "c" }]));
   });
 
   it("missing items and dates get no size from page rank", () => {

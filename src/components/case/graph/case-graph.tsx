@@ -5,9 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
-import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters, type MapMarks } from "@/lib/cases/case-map";
+import { applyMapFilters, documentsSignature, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters, type MapMarks } from "@/lib/cases/case-map";
 import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
-import { useCaseMapQuery, useMarkMapVisit } from "@/lib/cases/case-map-query";
+import { useCaseMapQuery, useMarkMapStale, useMarkMapVisit, useRefreshMapOnDocuments } from "@/lib/cases/case-map-query";
 import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
 import { arrangeGroups, groupDocuments, localTimeZone, MAP_GROUP_MODES, type GroupMode } from "@/lib/documents/graph-groups";
 import { GRAPH_PROGRESS_POLL_MS, graphProgress, isGraphBuilding } from "@/lib/documents/graph-progress";
@@ -497,7 +497,12 @@ export function CaseGraph({
   // The case map adds missing items and dates, and each item's status; without it the graph shows as before.
   const mapQuery = useCaseMapQuery(caseId);
   const map = mapQuery.data ?? null;
-  const shown = useMemo(() => (map ? withMapItems(data ?? null, map) : (data ?? null)), [data, map]);
+  const signature = documentsSignature(documents);
+  useRefreshMapOnDocuments(caseId, signature);
+  const markMapStale = useMarkMapStale(caseId);
+  // The case's own documents: a new upload the graph already has shows before the map lists it.
+  const onCase = useMemo(() => new Set(signature ? signature.split(",") : []), [signature]);
+  const shown = useMemo(() => (map ? withMapItems(data ?? null, map, onCase) : (data ?? null)), [data, map, onCase]);
   const marks = useMapMarks(caseId, shown, map);
   const [localId, setLocalId] = useState<string | null>(null);
   const groupMode = useGroupMode();
@@ -533,7 +538,12 @@ export function CaseGraph({
         onShowLocal={setLocalId}
         groupMode={groupMode}
         main
-        onItemAction={(kind) => (kind === "upload" ? onUpload?.() : onConfirmDate?.())}
+        onItemAction={(kind) => {
+          // Both leave the tab to change the case: read the map again on the way back.
+          markMapStale();
+          if (kind === "upload") onUpload?.();
+          else onConfirmDate?.();
+        }}
         overlay={building ? <GraphBuildingBadge progress={progress} /> : null}
       />
       {opener.modal}

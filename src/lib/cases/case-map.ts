@@ -86,14 +86,20 @@ function attributesFrom(item: CaseMapItem): GraphNodeAttributes {
  * The graph with every map item on it. A document the graph already has keeps its graph details (topic,
  * page rank, names) and gains the map's status; anything else comes from the map alone. With no graph
  * (graphify failing) the map's own links are drawn. Links only join nodes that are on the map.
+ *
+ * `onCase` is the case's documents as the case itself lists them now. The graph refreshes every few seconds
+ * while it builds and the map doesn't, so a document the graph has, the map hasn't listed yet and the case
+ * still holds is kept, without map details, until the map catches up.
  */
-export function withMapItems(graph: DocumentGraph | null, map: CaseMap): DocumentGraph {
+export function withMapItems(graph: DocumentGraph | null, map: CaseMap, onCase?: ReadonlySet<string>): DocumentGraph {
   const known = new Map((graph?.nodes ?? []).map((n) => [n.key, n.attributes]));
   const nodes = map.items.map((item) => {
     const key = nodeKeyOf(item);
     const fromGraph = isDocument(item.kind) ? known.get(key) : undefined;
     return { key, attributes: fromGraph ? { ...fromGraph, item: infoOf(item) } : attributesFrom(item) };
   });
+  const listed = new Set(nodes.map((n) => n.key));
+  for (const n of graph?.nodes ?? []) if (onCase?.has(n.key) && !listed.has(n.key)) nodes.push({ key: n.key, attributes: n.attributes });
   const onMap = new Set(nodes.map((n) => n.key));
   const edges: DocumentGraph["edges"] = graph
     ? graph.edges.filter((e) => onMap.has(e.source) && onMap.has(e.target))
@@ -109,6 +115,11 @@ export function withMapItems(graph: DocumentGraph | null, map: CaseMap): Documen
     ? { ...graph.attributes, documentCount: nodes.length, linkCount: edges.length }
     : { caseId: "", documentCount: nodes.length, linkCount: edges.length, communities: [], build: null };
   return { options: graph?.options ?? { type: "undirected", multi: true, allowSelfLoops: false }, attributes, nodes, edges };
+}
+
+/** Which documents the case holds, in any order: when it changes (an upload, a removal) the map is read again. */
+export function documentsSignature(documents: readonly { id: string }[]): string {
+  return documents.map((d) => d.id).sort().join(",");
 }
 
 /** Which nodes breathe (new since the last visit), which wear the pulse ring (need the client), and each one's status. */
