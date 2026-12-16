@@ -125,5 +125,7 @@
   "Fit whole case": "사건 전체 보기",
   "New since your last visit": "지난 방문 이후 새로 추가됨",
   "Small dots are a document's pages": "작은 점은 문서의 페이지입니다",
-  "Whole case": "사건 전체"
+  "Whole case": "사건 전체",
+  "1 item": "자료 1개",
+  "{count} items": "자료 {count}개"
 }
