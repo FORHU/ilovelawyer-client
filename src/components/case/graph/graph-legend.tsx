@@ -6,7 +6,7 @@ import { statusLabel } from "./group-by";
 
 /** Bottom left of the map: what the marks mean, for the statuses the map shows now. Ink is the design's
  * #252525 in light mode and turns light in dark mode. */
-export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus> }) {
+export function GraphLegend({ statuses, raised = false }: { statuses: ReadonlySet<CaseMapStatus>; /** Above the chat bar. */ raised?: boolean }) {
   const t = useT();
   const mark: Record<Exclude<CaseMapStatus, "none">, React.ReactNode> = {
     need: (
@@ -21,7 +21,7 @@ export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus>
   };
   const shown = (["need", "new", "seen", "missing"] as const).filter((s) => statuses.has(s));
   return (
-    <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full bg-surface/90 px-3 py-1.5 text-xs text-ink-2 shadow-sm backdrop-blur-sm">
+    <div className={`pointer-events-none absolute bottom-3 left-3 ${raised ? "sm:bottom-[5.25rem]" : ""} flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full bg-surface/90 px-3 py-1.5 text-xs text-ink-2 shadow-sm backdrop-blur-sm`}>
       {shown.map((status) => (
         <span key={status} className="flex items-center gap-1.5">
           {mark[status]}

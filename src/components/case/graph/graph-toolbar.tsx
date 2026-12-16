@@ -281,7 +281,7 @@ export function GraphToolbar({
     </div>
   );
 
-  const centre = shifted ? "left-1/2 md:left-[calc((100%-24rem)/2)]" : "left-1/2";
+  const centre = shifted ? "left-1/2 md:left-[calc((100%-460px)/2)]" : "left-1/2";
   return (
     <>
       {/* The bar, top centre. */}

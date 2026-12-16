@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/components/site/language-provider";
 import { useSession } from "@/lib/auth/session";
 import { listReferences, type EvidenceReference } from "@/lib/cases/evidence-references";
-import { getTimeline, initialFields, intakeSuggestions, linkKey, type EventEditor, type SavedEvent } from "@/lib/cases/timeline-events";
+import { getTimeline, initialFields, timelineEventsKey, intakeSuggestions, linkKey, type EventEditor, type SavedEvent } from "@/lib/cases/timeline-events";
 import { sourceLabels } from "@/lib/documents/source-labels";
 import { formatEventDate } from "@/lib/format";
 import type { Case, IntakeEvent, IntakeSource } from "@/lib/types";
@@ -21,7 +21,7 @@ export function CaseTimeline({ c, generated, onOpenDocument, onOpenChat }: {
   const t = useT();
   const user = useSession(s => s.user?.id);
   const cache = useQueryClient();
-  const key = ["case-timeline-events", user, c.id] as const;
+  const key = timelineEventsKey(user, c.id);
   const events = useQuery({ queryKey: key, queryFn: () => getTimeline(c.id), enabled: Boolean(user) });
   const refs = useQuery({ queryKey: ["client-evidence-references", user, c.id], queryFn: () => listReferences(c.id), enabled: Boolean(user) });
   const [editor, setEditor] = useState<EventEditor | null>(null);

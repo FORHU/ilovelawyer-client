@@ -18,7 +18,9 @@ import { useOpenDocument } from "../document-row";
 type DocumentOpener = Pick<ReturnType<typeof useOpenDocument>, "open" | "openingId" | "errorFor">;
 import { useGraphTheme, useGroupPalette } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
-import { NodeCard } from "./node-card";
+import { cardTitle, ItemPanel } from "./node-card";
+import { GraphChat } from "./graph-chat";
+import type { AskTarget } from "@/lib/cases/chat-items";
 import { DocumentGlance, GLANCE_SIZE, type CardLook } from "./graph-glance";
 import { documentTypeLabel } from "./labels";
 import { formatDay } from "@/lib/format";
@@ -30,6 +32,7 @@ import { GraphLegend } from "./graph-legend";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
+import type { Case, CaseDocument } from "@/lib/types";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
@@ -114,9 +117,15 @@ function GraphView({
   map = null,
   marks = null,
   onItemAction,
+  documents,
+  chat,
 }: {
   caseId: string;
+  /** The case, for the chat bar and assistant panel; without it the map has no chat. */
+  chat?: Case;
   graph: DocumentGraph;
+  /** The case's own documents, for each one's note. */
+  documents?: readonly CaseDocument[];
   /** The case map the graph was merged with (withMapItems): statuses, and what's new since the last visit. */
   map?: CaseMap | null;
   /** The map's marks (useMapMarks): what's new, what needs the client, each item's status. */
@@ -147,10 +156,18 @@ function GraphView({
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
+  // The assistant panel and the item panel share the right edge: one at a time.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [askTarget, setAskTarget] = useState<AskTarget | null>(null);
   // Clicking a dot or card on the canvas picks it and opens its panel; the camera stays where it is.
   const select = useCallback((key: string | null) => {
     setSelected(key);
     setPanelOpen(!!key);
+    if (key) setAssistantOpen(false);
+  }, []);
+  const openAssistant = useCallback((open: boolean) => {
+    setAssistantOpen(open);
+    if (open) setPanelOpen(false);
   }, []);
   // Picking one from elsewhere (the search, a group, the panel's lists) also pans to it, at the same zoom.
   const pick = useCallback(
@@ -243,6 +260,14 @@ function GraphView({
   );
 
   const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
+  // What the chat can name: every item on the canvas; a document goes with a question by its id.
+  const askTargets = useMemo<AskTarget[]>(
+    () =>
+      canvas.nodes
+        .filter((n) => n.label)
+        .map((n) => ({ key: n.key, title: n.label, ...(isDocumentNode(attributesOf.get(n.key)) ? { documentId: n.key } : {}) })),
+    [canvas, attributesOf],
+  );
 
   // A dot that left the graph (a removed document, a filtered-out name) closes its card.
   const current = selected && canvas.nodes.some((n) => n.key === selected) ? selected : null;
@@ -250,17 +275,19 @@ function GraphView({
   const documentCount = useMemo(() => graph.nodes.filter((n) => isDocumentNode(n.attributes)).length, [graph]);
   const { linkCount } = graph.attributes;
   const currentIsDocument = !!current && isDocumentNode(attributesOf.get(current));
-  const showPanel = !!current && panelOpen && currentIsDocument;
+  // Every item opens the panel: a document, a name dot, a date or a missing item.
+  const showPanel = !!current && panelOpen;
+  const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
 
-  // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
+  // Esc lets go of the selection (when a panel is open, the panel takes Esc first).
   useEffect(() => {
-    if (!current || showPanel) return;
+    if (!current || showPanel || assistantOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) pick(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [current, showPanel, pick]);
+  }, [current, showPanel, assistantOpen, pick]);
 
   // The selection pill under the bar while the panel is closed: what's picked.
   const selection = (() => {
@@ -379,18 +406,22 @@ function GraphView({
             zoomOut: () => zoomActions.current?.zoomOut(),
             fit: () => zoomActions.current?.fit(),
           }}
-          shifted={showPanel}
+          shifted={showPanel || assistantOpen}
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <GraphLegend statuses={statuses} />
+        <GraphLegend statuses={statuses} raised={!!chat} />
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
-          <NodeCard
+          <ItemPanel
             caseId={caseId}
             graph={graph}
             documentId={current}
+            item={itemOf.get(current)}
+            document={documentOf.get(current)}
+            now={openedAt}
+            onItemAction={onItemAction}
             onClose={close}
             onOpenDocument={opener.open}
             openingId={opener.openingId}
@@ -400,6 +431,26 @@ function GraphView({
               onShowLocal(id);
             }}
             onSelect={pick}
+            onAsk={
+              chat
+                ? () => {
+                    setAskTarget({ key: current, title: cardTitle(graph, current, itemOf.get(current)), ...(currentIsDocument ? { documentId: current } : {}) });
+                    openAssistant(true);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {chat && (
+          <GraphChat
+            c={chat}
+            items={askTargets}
+            target={askTarget}
+            onTargetChange={setAskTarget}
+            open={assistantOpen}
+            onOpenChange={openAssistant}
+            onPick={pick}
+            shifted={showPanel}
           />
         )}
       </div>
@@ -410,12 +461,14 @@ function GraphView({
 function LocalGraph({
   caseId,
   documentId,
+  documents,
   onBack,
   opener,
   onShowLocal,
 }: {
   caseId: string;
   documentId: string;
+  documents: readonly CaseDocument[];
   onBack: () => void;
   opener: DocumentOpener;
   onShowLocal: (documentId: string) => void;
@@ -471,7 +524,7 @@ function LocalGraph({
     );
   }
   // Keyed by its centre: "Show local graph" from inside it starts afresh around the new document.
-  return <GraphView key={documentId} caseId={caseId} graph={data} centerId={documentId} opener={opener} onShowLocal={onShowLocal} lead={lead} groupMode={groupMode} />;
+  return <GraphView key={documentId} caseId={caseId} graph={data} documents={documents} centerId={documentId} opener={opener} onShowLocal={onShowLocal} lead={lead} groupMode={groupMode} />;
 }
 
 /** The Graph tab: every document in the case as a dot, linked to the documents it belongs with.
@@ -482,9 +535,12 @@ export function CaseGraph({
   documents,
   onUpload,
   onConfirmDate,
+  chat,
 }: {
   caseId: string;
-  documents: readonly { id: string; name: string; status: string; uploadedAt: string }[];
+  /** The case, for the map's chat bar. */
+  chat?: Case;
+  documents: readonly CaseDocument[];
   /** Goes to the upload (the Documents tab), from the empty state and a missing item's Upload it. */
   onUpload?: () => void;
   /** Goes to where the client checks their dates (the Overview tab's timeline), from a date's Confirm the date. */
@@ -514,7 +570,7 @@ export function CaseGraph({
   if (localId) {
     return (
       <>
-        <LocalGraph caseId={caseId} documentId={localId} onBack={() => setLocalId(null)} opener={opener} onShowLocal={setLocalId} />
+        <LocalGraph caseId={caseId} documentId={localId} documents={documents} onBack={() => setLocalId(null)} opener={opener} onShowLocal={setLocalId} />
         {opener.modal}
       </>
     );
@@ -532,12 +588,14 @@ export function CaseGraph({
       <GraphView
         caseId={caseId}
         graph={shown}
+        documents={documents}
         map={map}
         marks={marks}
         opener={opener}
         onShowLocal={setLocalId}
         groupMode={groupMode}
         main
+        chat={chat}
         onItemAction={(kind) => {
           // Both leave the tab to change the case: read the map again on the way back.
           markMapStale();
