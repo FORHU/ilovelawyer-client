@@ -62,13 +62,22 @@ export const MAX_DATE_GROUPS = 12;
 /** People with a group of their own; the rest share "Other people". */
 export const MAX_PERSON_GROUPS = 8;
 
-/** The Monday (UTC) of the week `now` falls in, as YYYY-MM-DD. */
-export function weekStart(now: Date): string {
-  const day = (now.getUTCDay() + 6) % 7; // Monday 0 … Sunday 6
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day)).toISOString().slice(0, 10);
+/** The viewer's own time zone, so "This week" and the months follow their calendar. */
+export const localTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The calendar day `date` falls on in `timeZone`, as YYYY-MM-DD. */
+function dayIn(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-const monthOf = (iso: string) => `${iso.slice(0, 7)}-01`;
+/** The Monday of the week `now` falls in, in `timeZone`, as YYYY-MM-DD. */
+export function weekStart(now: Date, timeZone: string = localTimeZone()): string {
+  const today = new Date(`${dayIn(now, timeZone)}T00:00:00Z`);
+  const day = (today.getUTCDay() + 6) % 7; // Monday 0 … Sunday 6
+  return new Date(today.getTime() - day * 86_400_000).toISOString().slice(0, 10);
+}
+
+const monthOf = (day: string) => `${day.slice(0, 7)}-01`;
 
 function byTopic(graph: DocumentGraph, nodes: Node[]): DocumentGroup[] {
   const groups: DocumentGroup[] = graph.attributes.communities.map((c, index) => ({
@@ -94,20 +103,23 @@ function byType(nodes: Node[]): DocumentGroup[] {
 
 /** By upload month, oldest first, with this week's uploads last. Past 12 groups the oldest months
  * share a "Before" group. A document with no upload date goes in the oldest group. */
-function byDate(nodes: Node[], now: Date): DocumentGroup[] {
-  const monday = weekStart(now);
-  const undated = nodes.filter((n) => !n.attributes.uploadedAt);
-  const dated = nodes.filter((n) => n.attributes.uploadedAt);
-  const thisWeek = dated.filter((n) => n.attributes.uploadedAt.slice(0, 10) >= monday);
-  const earlier = dated.filter((n) => n.attributes.uploadedAt.slice(0, 10) < monday);
-  const months = [...new Set(earlier.map((n) => monthOf(n.attributes.uploadedAt)))].sort();
+function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
+  const monday = weekStart(now, timeZone);
+  const hasDate = (n: Node) => !!n.attributes.uploadedAt && !Number.isNaN(Date.parse(n.attributes.uploadedAt));
+  const undated = nodes.filter((n) => !hasDate(n));
+  const dated = nodes.filter(hasDate);
+  const days = new Map(dated.map((n) => [n.key, dayIn(new Date(n.attributes.uploadedAt), timeZone)]));
+  const dayOf = (n: Node) => days.get(n.key)!;
+  const thisWeek = dated.filter((n) => dayOf(n) >= monday);
+  const earlier = dated.filter((n) => dayOf(n) < monday);
+  const months = [...new Set(earlier.map((n) => monthOf(dayOf(n))))].sort();
   const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0);
   const kept = months.length > room ? months.slice(months.length - (room - 1)) : months;
   const groups: { key: string; name: GroupName; members: Node[] }[] = [];
   if (kept.length < months.length) {
-    groups.push({ key: "date:before", name: { kind: "before", start: kept[0] }, members: earlier.filter((n) => monthOf(n.attributes.uploadedAt) < kept[0]) });
+    groups.push({ key: "date:before", name: { kind: "before", start: kept[0] }, members: earlier.filter((n) => monthOf(dayOf(n)) < kept[0]) });
   }
-  for (const start of kept) groups.push({ key: `date:${start}`, name: { kind: "month", start }, members: earlier.filter((n) => monthOf(n.attributes.uploadedAt) === start) });
+  for (const start of kept) groups.push({ key: `date:${start}`, name: { kind: "month", start }, members: earlier.filter((n) => monthOf(dayOf(n)) === start) });
   if (thisWeek.length) groups.push({ key: "date:thisWeek", name: { kind: "thisWeek" }, members: thisWeek });
   if (undated.length) {
     if (groups.length) groups[0].members.push(...undated);
@@ -168,7 +180,12 @@ function byPerson(nodes: Node[]): DocumentGroup[] {
 }
 
 /** The graph's documents in groups, empty groups left out. */
-export function groupDocuments(graph: DocumentGraph, mode: Exclude<GroupMode, "links">, now: Date = new Date()): DocumentGroup[] {
+export function groupDocuments(
+  graph: DocumentGraph,
+  mode: Exclude<GroupMode, "links">,
+  now: Date = new Date(),
+  timeZone: string = localTimeZone(),
+): DocumentGroup[] {
   const nodes = graph.nodes;
   const groups =
     mode === "all"
@@ -178,7 +195,7 @@ export function groupDocuments(graph: DocumentGraph, mode: Exclude<GroupMode, "l
         : mode === "type"
           ? byType(nodes)
           : mode === "date"
-            ? byDate(nodes, now)
+            ? byDate(nodes, now, timeZone)
             : byPerson(nodes);
   return groups.filter((g) => g.documentIds.length > 0);
 }
