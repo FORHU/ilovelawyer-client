@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
-import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph } from "@/lib/documents/graph";
+import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
+import { keepFresh, mapMarks, withMapItems, type CaseMap } from "@/lib/cases/case-map";
+import { useCaseMapQuery, useMarkMapVisit } from "@/lib/cases/case-map-query";
 import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
 import { arrangeGroups, groupDocuments, type GroupMode } from "@/lib/documents/graph-groups";
 import { GRAPH_PROGRESS_POLL_MS, graphProgress, isGraphBuilding } from "@/lib/documents/graph-progress";
@@ -70,29 +72,11 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
-const seenKey = (caseId: string) => `ilovelawyer.graph-seen.v1:${caseId}`;
+const NO_KEYS: ReadonlySet<string> = new Set();
 
-/** Documents uploaded since this browser last opened the case's graph (none on a first visit).
- * Opening it now counts as seeing them, from the next visit on. */
-function useFreshDocuments(caseId: string, graph: DocumentGraph, track: boolean): ReadonlySet<string> {
-  const [since] = useState<string | null>(() => {
-    if (!track || typeof window === "undefined") return null;
-    try {
-      return window.localStorage.getItem(seenKey(caseId));
-    } catch {
-      return null;
-    }
-  });
-  useEffect(() => {
-    if (!track) return;
-    try {
-      window.localStorage.setItem(seenKey(caseId), new Date().toISOString());
-    } catch {
-      // Storage blocked: nothing is marked new.
-    }
-  }, [caseId, track]);
-  return useMemo(() => (since ? new Set(graph.nodes.filter((n) => n.attributes.uploadedAt > since).map((n) => n.key)) : new Set<string>()), [graph, since]);
-}
+/** A document (or photo) on the map, as opposed to a missing item or a date: only these open, preview and link. */
+export const isDocumentNode = (attributes: GraphNodeAttributes | undefined): boolean =>
+  !!attributes && (!attributes.item || attributes.item.kind === "doc" || attributes.item.kind === "photo");
 
 /** The canvas with its details card laid over it. */
 function GraphView({
@@ -105,9 +89,12 @@ function GraphView({
   lead,
   groupMode,
   main = false,
+  map = null,
 }: {
   caseId: string;
   graph: DocumentGraph;
+  /** The case map the graph was merged with (withMapItems): statuses, and what's new since the last visit. */
+  map?: CaseMap | null;
   centerId?: string;
   /** "Group by" and its setter; without it the graph is always laid out by its links. */
   groupMode?: [GroupMode, (mode: GroupMode) => void];
@@ -156,7 +143,19 @@ function GraphView({
     [graph, toolbar.hiddenKinds, toolbar.hideOrphans, toolbar.entityTypes],
   );
   const mode = groupMode?.[0] ?? "links";
-  const fresh = useFreshDocuments(caseId, graph, main);
+  // New since the last visit, kept new for the rest of this one (the visit is stored once the map is drawn).
+  const [sticky, setSticky] = useState<ReadonlySet<string>>(NO_KEYS);
+  const read = useMemo(() => (map ? mapMarks(graph) : null), [graph, map]);
+  if (read && [...read.fresh].some((key) => !sticky.has(key))) setSticky(new Set([...sticky, ...read.fresh]));
+  const marks = useMemo(() => (read ? keepFresh(sticky, read) : null), [read, sticky]);
+  const fresh = marks?.fresh ?? NO_KEYS;
+  const { mutate: markVisit } = useMarkMapVisit(caseId);
+  const visitMarked = useRef(false);
+  useEffect(() => {
+    if (!main || !map || visitMarked.current) return;
+    visitMarked.current = true;
+    markVisit();
+  }, [main, map, markVisit]);
   const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
@@ -200,14 +199,18 @@ function GraphView({
   const renderCard = useCallback(
     (key: string, look: CardLook) => {
       const attributes = attributesOf.get(key);
-      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} look={look} /> : null;
+      return attributes && isDocumentNode(attributes) ? (
+        <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} look={look} />
+      ) : null;
     },
     [attributesOf, caseId, colorOf, palette],
   );
   const renderFocus = useCallback(
     (key: string) => {
       const attributes = attributesOf.get(key);
-      return attributes ? <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} /> : null;
+      return attributes && isDocumentNode(attributes) ? (
+        <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} />
+      ) : null;
     },
     [attributesOf, caseId, colorOf, palette],
   );
@@ -217,7 +220,8 @@ function GraphView({
   // A dot that left the graph (a removed document, a filtered-out name) closes its card.
   const current = selected && canvas.nodes.some((n) => n.key === selected) ? selected : null;
   const { documentCount, linkCount } = graph.attributes;
-  const showPanel = !!current && panelOpen;
+  const currentIsDocument = !!current && isDocumentNode(attributesOf.get(current));
+  const showPanel = !!current && panelOpen && currentIsDocument;
 
   // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
   useEffect(() => {
@@ -246,7 +250,7 @@ function GraphView({
           <span className="font-semibold">{node.label}</span>
           {detail && <span className="text-ink-2"> · {detail}</span>}
         </span>
-        {node.kind === "document" && (
+        {node.kind === "document" && currentIsDocument && (
           <button type="button" onClick={() => opener.open(current)} className={`${pillButton} bg-ink text-surface hover:bg-ink-soft`}>
             {t("Open")}
           </button>
@@ -273,7 +277,7 @@ function GraphView({
           caseId={caseId}
           graph={graph}
           groups={grouping ? grouping.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), documentIds: g.documentIds })) : null}
-          onOpenDocument={opener.open}
+          onOpenDocument={(id) => isDocumentNode(attributesOf.get(id)) && opener.open(id)}
         />
         {overlay}
       </div>
@@ -439,9 +443,13 @@ export function CaseGraph({
   onUpload?: () => void;
 }) {
   const t = useT();
-  const { data, error, isPending } = useCaseGraphQuery(caseId, true, (graph) =>
+  const { data, isPending } = useCaseGraphQuery(caseId, true, (graph) =>
     isGraphBuilding(graphProgress(documents, graph).stage) ? GRAPH_PROGRESS_POLL_MS : false,
   );
+  // The case map adds missing items and dates, and each item's status; without it the graph shows as before.
+  const mapQuery = useCaseMapQuery(caseId);
+  const map = mapQuery.data ?? null;
+  const shown = useMemo(() => (map ? withMapItems(data ?? null, map) : (data ?? null)), [data, map]);
   const [localId, setLocalId] = useState<string | null>(null);
   const groupMode = useGroupMode();
   // "Open document" shows the file over the graph, in the same viewer as the Documents tab.
@@ -457,17 +465,20 @@ export function CaseGraph({
       </>
     );
   }
-  if (progress.stage === "empty" && !data?.nodes.length) return <GraphEmpty onUpload={onUpload} />;
-  if (isPending) return <GraphBuilding progress={progress} />;
-  if (error || !data) return <p role="alert">{t("Could not load the graph. Try again later.")}</p>;
+  if (progress.stage === "empty" && !shown?.nodes.length && !mapQuery.isPending) return <GraphEmpty onUpload={onUpload} />;
+  // The map is waited for (unless it fails), so the statuses and the visit come with the first draw.
+  if (isPending || mapQuery.isPending) return <GraphBuilding progress={progress} />;
+  // A graph that fails still leaves the map's own items and links to draw.
+  if (!shown) return <p role="alert">{t("Could not load the graph. Try again later.")}</p>;
   // Nothing to draw yet: the whole tab is the loading screen.
-  if (!data.nodes.length) return building ? <GraphBuilding progress={progress} /> : <GraphEmpty onUpload={onUpload} />;
+  if (!shown.nodes.length) return building ? <GraphBuilding progress={progress} /> : <GraphEmpty onUpload={onUpload} />;
 
   return (
     <>
       <GraphView
         caseId={caseId}
-        graph={data}
+        graph={shown}
+        map={map}
         opener={opener}
         onShowLocal={setLocalId}
         groupMode={groupMode}
