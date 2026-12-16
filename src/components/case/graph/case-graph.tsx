@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
-import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters } from "@/lib/cases/case-map";
+import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters, type MapMarks } from "@/lib/cases/case-map";
 import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
 import { useCaseMapQuery, useMarkMapVisit } from "@/lib/cases/case-map-query";
 import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
@@ -81,6 +81,25 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 export const isDocumentNode = (attributes: GraphNodeAttributes | undefined): boolean =>
   !!attributes && (!attributes.item || attributes.item.kind === "doc" || attributes.item.kind === "photo");
 
+/** The map's marks on the drawn graph, with this visit's new items kept new until the tab is left: the visit
+ * is stored once, when the map first draws, so a later read calls them seen. Lives in CaseGraph, so a look at a
+ * local graph and back keeps them. */
+function useMapMarks(caseId: string, graph: DocumentGraph | null, map: CaseMap | null): MapMarks | null {
+  const [sticky, setSticky] = useState<ReadonlySet<string>>(NO_KEYS);
+  const read = useMemo(() => (map && graph ? mapMarks(graph) : null), [graph, map]);
+  if (read && [...read.fresh].some((key) => !sticky.has(key))) setSticky(new Set([...sticky, ...read.fresh]));
+  const marks = useMemo(() => (read ? keepFresh(sticky, read) : null), [read, sticky]);
+  const { mutate: markVisit } = useMarkMapVisit(caseId);
+  const visitMarked = useRef(false);
+  const drawn = !!read;
+  useEffect(() => {
+    if (!drawn || visitMarked.current) return;
+    visitMarked.current = true;
+    markVisit();
+  }, [drawn, markVisit]);
+  return marks;
+}
+
 /** The canvas with its details card laid over it. */
 function GraphView({
   caseId,
@@ -93,12 +112,15 @@ function GraphView({
   groupMode,
   main = false,
   map = null,
+  marks = null,
   onItemAction,
 }: {
   caseId: string;
   graph: DocumentGraph;
   /** The case map the graph was merged with (withMapItems): statuses, and what's new since the last visit. */
   map?: CaseMap | null;
+  /** The map's marks (useMapMarks): what's new, what needs the client, each item's status. */
+  marks?: MapMarks | null;
   /** A missing item's Upload it, or a date's Confirm the date, from the selection pill. */
   onItemAction?: (kind: Exclude<CardActionKind, "open">) => void;
   centerId?: string;
@@ -152,10 +174,6 @@ function GraphView({
   const chosenMode = groupMode?.[0] ?? "links";
   const mode = !map && MAP_GROUP_MODES.includes(chosenMode) ? "date" : chosenMode;
   // New since the last visit, kept new for the rest of this one (the visit is stored once the map is drawn).
-  const [sticky, setSticky] = useState<ReadonlySet<string>>(NO_KEYS);
-  const read = useMemo(() => (map ? mapMarks(graph) : null), [graph, map]);
-  if (read && [...read.fresh].some((key) => !sticky.has(key))) setSticky(new Set([...sticky, ...read.fresh]));
-  const marks = useMemo(() => (read ? keepFresh(sticky, read) : null), [read, sticky]);
   const fresh = marks?.fresh ?? NO_KEYS;
   const [mapFilters, setMapFilters] = useState<MapFilters>(NO_MAP_FILTERS);
   const filteredOut = useMemo(() => (map ? applyMapFilters(map.items, mapFilters, new Date(), localTimeZone()) : NO_KEYS), [map, mapFilters]);
@@ -163,13 +181,6 @@ function GraphView({
   // The cards count days from when the page opened.
   const [openedAt] = useState(() => Date.now());
   const statuses = useMemo(() => new Set<CaseMapStatus>(marks?.statusOf.values() ?? []), [marks]);
-  const { mutate: markVisit } = useMarkMapVisit(caseId);
-  const visitMarked = useRef(false);
-  useEffect(() => {
-    if (!main || !map || visitMarked.current) return;
-    visitMarked.current = true;
-    markVisit();
-  }, [main, map, markVisit]);
   const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
@@ -235,7 +246,9 @@ function GraphView({
 
   // A dot that left the graph (a removed document, a filtered-out name) closes its card.
   const current = selected && canvas.nodes.some((n) => n.key === selected) ? selected : null;
-  const { documentCount, linkCount } = graph.attributes;
+  // Files only: dates and missing items are on the map but aren't documents.
+  const documentCount = useMemo(() => graph.nodes.filter((n) => isDocumentNode(n.attributes)).length, [graph]);
+  const { linkCount } = graph.attributes;
   const currentIsDocument = !!current && isDocumentNode(attributesOf.get(current));
   const showPanel = !!current && panelOpen && currentIsDocument;
 
@@ -485,6 +498,7 @@ export function CaseGraph({
   const mapQuery = useCaseMapQuery(caseId);
   const map = mapQuery.data ?? null;
   const shown = useMemo(() => (map ? withMapItems(data ?? null, map) : (data ?? null)), [data, map]);
+  const marks = useMapMarks(caseId, shown, map);
   const [localId, setLocalId] = useState<string | null>(null);
   const groupMode = useGroupMode();
   // "Open document" shows the file over the graph, in the same viewer as the Documents tab.
@@ -514,6 +528,7 @@ export function CaseGraph({
         caseId={caseId}
         graph={shown}
         map={map}
+        marks={marks}
         opener={opener}
         onShowLocal={setLocalId}
         groupMode={groupMode}
