@@ -9,7 +9,6 @@ import type { EntityType } from "@/lib/documents/graph";
 import type { CaseMapItem } from "@/lib/cases/case-map";
 import { NEED_COLOR, SEEN_COLOR } from "@/lib/cases/case-map";
 import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
-import { useMarkMapStale } from "@/lib/cases/case-map-query";
 import { useDismissSuggestionMutation, useEvidenceStatusQuery, type EvidenceSource } from "@/lib/cases/evidence";
 import { itemDetails, sourceIdOf, type ItemDetails, type ItemFact } from "@/lib/cases/item-details";
 import { getTimeline, timelineEventsKey } from "@/lib/cases/timeline-events";
@@ -166,7 +165,6 @@ export function MapItemBody({
   linked: ReactNode;
 }) {
   const t = useT();
-  const markMapStale = useMarkMapStale(caseId);
   const dismiss = useDismissSuggestionMutation(caseId);
   const card = cardContent(item, new Date(now));
   const action = card.action && card.action.kind !== "open" ? card.action.kind : null;
@@ -186,12 +184,7 @@ export function MapItemBody({
             <button
               type="button"
               disabled={dismiss.isPending}
-              onClick={() =>
-                dismiss.mutate(
-                  { suggestionId: sourceIdOf(item.id), dismissed: true },
-                  { onSuccess: () => markMapStale() },
-                )
-              }
+              onClick={() => dismiss.mutate({ suggestionId: sourceIdOf(item.id), dismissed: true })}
               className={`${BUTTON} border border-line-input bg-surface hover:bg-subtle`}
             >
               {dismiss.isPending ? <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" /> : <XCircle aria-hidden className="size-4" />}

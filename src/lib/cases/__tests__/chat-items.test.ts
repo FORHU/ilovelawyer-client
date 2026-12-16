@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askAbout, itemChips, withoutAbout, type AskTarget } from "../chat-items";
+import { aboutOf, askAbout, documentsToSend, itemChips, unreadTarget, withoutAbout, type AskTarget } from "../chat-items";
 
 const lease: AskTarget = { key: "doc-1", title: "Signed lease 2024.pdf", documentId: "doc-1" };
 const deposit: AskTarget = { key: "missing:m1", title: "Deposit receipt" };
@@ -61,5 +61,54 @@ describe("withoutAbout", () => {
 
   it("leaves any other text as it is", () => {
     expect(withoutAbout("What about [About: x] here?")).toBe("What about [About: x] here?");
+  });
+});
+
+describe("review fixes", () => {
+  it("keeps a closing bracket in a title from ending the mark", () => {
+    const odd: AskTarget = { key: "missing:m2", title: "Bill [March] copy" };
+    const { text } = askAbout(odd, "Where is it?");
+    expect(aboutOf(text)).toBe("Bill (March) copy");
+    expect(withoutAbout(text)).toBe("Where is it?");
+  });
+
+  it("reads the item a question was about", () => {
+    expect(aboutOf("[About: Rent] When is this due?")).toBe("Rent");
+    expect(aboutOf("When is this due?")).toBeNull();
+  });
+
+  it("gives a chip for the item a question was about, however short its title", () => {
+    const rent: AskTarget = { key: "date:e2", title: "Rent" };
+    expect(itemChips({ text: "[About: Rent] When is this due?", documentIds: [] }, [rent])).toEqual([rent]);
+  });
+
+  it("gives no chip for the asked-about title when two items share it", () => {
+    const a: AskTarget = { key: "missing:a", title: "Bank statement" };
+    const b: AskTarget = { key: "missing:b", title: "Bank statement" };
+    expect(itemChips({ text: "[About: Bank statement] Which one?", documentIds: [] }, [a, b])).toEqual([]);
+  });
+
+  it("matches a title only as whole words", () => {
+    const landlord: AskTarget = { key: "entity:landlord", title: "Landlord" };
+    const kim: AskTarget = { key: "entity:kim", title: "Kim Min" };
+    expect(itemChips({ text: "Most landlords do this. Kim Minjun agreed.", documentIds: [] }, [landlord, kim])).toEqual([]);
+    expect(itemChips({ text: "Your landlord, Kim Min, agreed.", documentIds: [] }, [landlord, kim])).toEqual([landlord, kim]);
+  });
+
+  it("says when the document asked about is not read yet", () => {
+    const statusOf = new Map([["doc-1", "PENDING" as const], ["doc-2", "FAILED" as const], ["doc-3", "READY" as const]]);
+    expect(unreadTarget(lease, statusOf)).toBe("PENDING");
+    expect(unreadTarget({ ...lease, documentId: "doc-2" }, statusOf)).toBe("FAILED");
+    expect(unreadTarget({ ...lease, documentId: "doc-3" }, statusOf)).toBeNull();
+    expect(unreadTarget(deposit, statusOf)).toBeNull();
+    expect(unreadTarget(null, statusOf)).toBeNull();
+  });
+
+  it("sends the asked document first, with the attached ones, up to the cap", () => {
+    expect(documentsToSend(["a"], ["b", "a", "c"], 5)).toEqual(["a", "b", "c"]);
+  });
+
+  it("refuses rather than drop a file over the cap", () => {
+    expect(documentsToSend(["a"], ["b", "c", "d", "e", "f"], 5)).toBeNull();
   });
 });
