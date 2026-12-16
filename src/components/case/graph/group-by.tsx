@@ -5,13 +5,14 @@ import { Check, ChevronDown, ListFilter } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import type { T } from "@/lib/i18n/translate";
 import { currentLocale } from "@/lib/i18n/translate";
-import { formatDay } from "@/lib/format";
-import { GROUP_MODES, type FileKind, type GroupMode, type GroupName } from "@/lib/documents/graph-groups";
+import { GROUP_MODES, MAIN_GROUP_MODES, MORE_GROUP_MODES, type FileKind, type GroupMode, type GroupName } from "@/lib/documents/graph-groups";
 import { groupLabel } from "./labels";
 
 // "Group by" over the case graph: the menu, the choice kept in this browser, and each group's name.
 
-const STORAGE_KEY = "ilovelawyer.graph-group-by.v1";
+// v2: the design's modes, opening By date. A choice kept under v1 is left behind on purpose.
+const STORAGE_KEY = "ilovelawyer.graph-group-by.v2";
+const DEFAULT_MODE: GroupMode = "date";
 const EVENT = "ilovelawyer:graph-group-by";
 let unsaved: GroupMode | null = null;
 
@@ -35,12 +36,12 @@ function read(): GroupMode {
   } catch {
     // Storage blocked: the choice lasts for this page only.
   }
-  return unsaved ?? "links";
+  return unsaved ?? DEFAULT_MODE;
 }
 
 /** The case graph's grouping, kept in this browser like the display settings. */
 export function useGroupMode(): [GroupMode, (mode: GroupMode) => void] {
-  const mode = useSyncExternalStore(subscribe, read, () => "links" as GroupMode);
+  const mode = useSyncExternalStore(subscribe, read, () => DEFAULT_MODE);
   const set = useCallback((next: GroupMode) => {
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
@@ -54,16 +55,18 @@ export function useGroupMode(): [GroupMode, (mode: GroupMode) => void] {
 
 export function groupModeLabel(t: T, mode: GroupMode): string {
   switch (mode) {
+    case "all":
+      return t("All together");
+    case "type":
+      return t("By type");
+    case "date":
+      return t("By date");
+    case "person":
+      return t("By people");
     case "links":
       return t("Connections");
     case "topic":
       return t("Topic");
-    case "type":
-      return t("File type");
-    case "date":
-      return t("Upload date");
-    case "person":
-      return t("Person");
   }
 }
 
@@ -90,20 +93,26 @@ function fileKindLabel(t: T, file: FileKind): string {
   }
 }
 
+function monthLabel(start: string): string {
+  return new Date(`${start}T00:00:00.000Z`).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export function groupNameLabel(t: T, name: GroupName): string {
   switch (name.kind) {
+    case "all":
+      return t("Everything in your case");
     case "topic":
       return groupLabel(t, name.label, name.index);
     case "noTopic":
       return t("Not in a group");
     case "file":
       return fileKindLabel(t, name.file);
-    case "date": {
-      const at = `${name.start}T00:00:00.000Z`;
-      if (name.unit === "day") return formatDay(at);
-      if (name.unit === "year") return name.start.slice(0, 4);
-      return new Date(at).toLocaleDateString(currentLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
-    }
+    case "month":
+      return monthLabel(name.start);
+    case "thisWeek":
+      return t("This week");
+    case "before":
+      return t("Before {month}", { month: monthLabel(name.start) });
     case "person":
       return name.name;
     case "otherPeople":
@@ -139,6 +148,24 @@ export function GroupByMenu({ mode, onChange }: { mode: GroupMode; onChange: (mo
     };
   }, [open]);
 
+  const item = (m: GroupMode) => (
+    <button
+      key={m}
+      type="button"
+      role="menuitemradio"
+      aria-checked={m === mode}
+      onClick={() => {
+        onChange(m);
+        setOpen(false);
+        button.current?.focus();
+      }}
+      className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left hover:bg-subtle ${m === mode ? "bg-subtle font-semibold" : ""}`}
+    >
+      {groupModeLabel(t, m)}
+      {m === mode && <Check aria-hidden className="size-4 text-gold" />}
+    </button>
+  );
+
   return (
     <div ref={root} className="relative w-fit">
       <button
@@ -159,23 +186,11 @@ export function GroupByMenu({ mode, onChange }: { mode: GroupMode; onChange: (mo
       </button>
       {open && (
         <div role="menu" aria-label={t("Group by")} className="absolute left-0 top-full z-20 mt-2 min-w-56 rounded-2xl border border-line bg-surface p-1.5 text-sm shadow-lg">
-          {GROUP_MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="menuitemradio"
-              aria-checked={m === mode}
-              onClick={() => {
-                onChange(m);
-                setOpen(false);
-                button.current?.focus();
-              }}
-              className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left hover:bg-subtle ${m === mode ? "bg-subtle font-semibold" : ""}`}
-            >
-              {groupModeLabel(t, m)}
-              {m === mode && <Check aria-hidden className="size-4 text-gold" />}
-            </button>
-          ))}
+          {MAIN_GROUP_MODES.map(item)}
+          <p role="presentation" className="mt-1 border-t border-line px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-2">
+            {t("More")}
+          </p>
+          {MORE_GROUP_MODES.map(item)}
         </div>
       )}
     </div>

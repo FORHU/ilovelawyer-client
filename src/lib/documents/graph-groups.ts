@@ -1,12 +1,16 @@
 import type { DocumentGraph } from "./graph";
 
-// "Group by" for the case graph: the documents sorted into groups (by topic, file type, upload date or
-// the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
+// "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
+// upload month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
-export type GroupMode = "links" | "topic" | "type" | "date" | "person";
-export const GROUP_MODES: GroupMode[] = ["links", "topic", "type", "date", "person"];
+export type GroupMode = "all" | "type" | "date" | "person" | "links" | "topic";
+/** The menu's first choices, as the design lists them. */
+export const MAIN_GROUP_MODES: GroupMode[] = ["all", "type", "date", "person"];
+/** Under "More" in the menu. */
+export const MORE_GROUP_MODES: GroupMode[] = ["links", "topic"];
+export const GROUP_MODES: GroupMode[] = [...MAIN_GROUP_MODES, ...MORE_GROUP_MODES];
 
 export type FileKind = "pdf" | "word" | "sheet" | "image" | "email" | "audio" | "video" | "text" | "other";
 const FILE_KINDS: FileKind[] = ["pdf", "word", "sheet", "image", "email", "audio", "video", "text", "other"];
@@ -27,15 +31,17 @@ export function fileKind(mimeType: string | null, name: string): FileKind {
 
 /** What a group is, for its label; the words are the client's (case-graph.tsx). */
 export type GroupName =
+  | { kind: "all" }
   | { kind: "topic"; label: string | null; index: number }
   | { kind: "noTopic" }
   | { kind: "file"; file: FileKind }
-  | { kind: "date"; start: string; unit: DateUnit }
+  | { kind: "month"; start: string }
+  | { kind: "thisWeek" }
+  /** The oldest months together: everything uploaded before `start` (a month's first day). */
+  | { kind: "before"; start: string }
   | { kind: "person"; name: string }
   | { kind: "noPerson" }
   | { kind: "otherPeople" };
-
-export type DateUnit = "day" | "month" | "year";
 
 export interface DocumentGroup {
   key: string;
@@ -51,15 +57,18 @@ type Node = DocumentGraph["nodes"][number];
 const byImportance = (a: Node, b: Node) => b.attributes.pageRank - a.attributes.pageRank || a.attributes.name.localeCompare(b.attributes.name);
 const byUpload = (a: Node, b: Node) => a.attributes.uploadedAt.localeCompare(b.attributes.uploadedAt) || a.attributes.name.localeCompare(b.attributes.name);
 
-/** No more date groups than this: days, else months, else years. */
+/** No more date groups than this: the oldest months share one "Before" group. */
 export const MAX_DATE_GROUPS = 12;
 /** People with a group of their own; the rest share "Other people". */
 export const MAX_PERSON_GROUPS = 8;
 
-function dateStart(iso: string, unit: DateUnit): string {
-  const day = iso.slice(0, 10);
-  return unit === "day" ? day : unit === "month" ? `${day.slice(0, 7)}-01` : `${day.slice(0, 4)}-01-01`;
+/** The Monday (UTC) of the week `now` falls in, as YYYY-MM-DD. */
+export function weekStart(now: Date): string {
+  const day = (now.getUTCDay() + 6) % 7; // Monday 0 … Sunday 6
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day)).toISOString().slice(0, 10);
 }
+
+const monthOf = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 function byTopic(graph: DocumentGraph, nodes: Node[]): DocumentGroup[] {
   const groups: DocumentGroup[] = graph.attributes.communities.map((c, index) => ({
@@ -83,15 +92,28 @@ function byType(nodes: Node[]): DocumentGroup[] {
   }));
 }
 
-function byDate(nodes: Node[]): DocumentGroup[] {
-  const unit = (["day", "month", "year"] as const).find((u) => new Set(nodes.map((n) => dateStart(n.attributes.uploadedAt, u))).size <= MAX_DATE_GROUPS) ?? "year";
-  const starts = [...new Set(nodes.map((n) => dateStart(n.attributes.uploadedAt, unit)))].sort();
-  return starts.map((start, i) => ({
-    key: `date:${start}`,
-    name: { kind: "date" as const, start, unit },
-    color: i,
-    documentIds: nodes.filter((n) => dateStart(n.attributes.uploadedAt, unit) === start).sort(byUpload).map((n) => n.key),
-  }));
+/** By upload month, oldest first, with this week's uploads last. Past 12 groups the oldest months
+ * share a "Before" group. A document with no upload date goes in the oldest group. */
+function byDate(nodes: Node[], now: Date): DocumentGroup[] {
+  const monday = weekStart(now);
+  const undated = nodes.filter((n) => !n.attributes.uploadedAt);
+  const dated = nodes.filter((n) => n.attributes.uploadedAt);
+  const thisWeek = dated.filter((n) => n.attributes.uploadedAt.slice(0, 10) >= monday);
+  const earlier = dated.filter((n) => n.attributes.uploadedAt.slice(0, 10) < monday);
+  const months = [...new Set(earlier.map((n) => monthOf(n.attributes.uploadedAt)))].sort();
+  const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0);
+  const kept = months.length > room ? months.slice(months.length - (room - 1)) : months;
+  const groups: { key: string; name: GroupName; members: Node[] }[] = [];
+  if (kept.length < months.length) {
+    groups.push({ key: "date:before", name: { kind: "before", start: kept[0] }, members: earlier.filter((n) => monthOf(n.attributes.uploadedAt) < kept[0]) });
+  }
+  for (const start of kept) groups.push({ key: `date:${start}`, name: { kind: "month", start }, members: earlier.filter((n) => monthOf(n.attributes.uploadedAt) === start) });
+  if (thisWeek.length) groups.push({ key: "date:thisWeek", name: { kind: "thisWeek" }, members: thisWeek });
+  if (undated.length) {
+    if (groups.length) groups[0].members.push(...undated);
+    else groups.push({ key: "date:none", name: { kind: "all" }, members: undated });
+  }
+  return groups.map((g, i) => ({ key: g.key, name: g.name, color: i, documentIds: g.members.sort(byUpload).map((n) => n.key) }));
 }
 
 /** Each document goes with the person it names who appears across the case the most, leaving out
@@ -146,9 +168,18 @@ function byPerson(nodes: Node[]): DocumentGroup[] {
 }
 
 /** The graph's documents in groups, empty groups left out. */
-export function groupDocuments(graph: DocumentGraph, mode: Exclude<GroupMode, "links">): DocumentGroup[] {
+export function groupDocuments(graph: DocumentGraph, mode: Exclude<GroupMode, "links">, now: Date = new Date()): DocumentGroup[] {
   const nodes = graph.nodes;
-  const groups = mode === "topic" ? byTopic(graph, nodes) : mode === "type" ? byType(nodes) : mode === "date" ? byDate(nodes) : byPerson(nodes);
+  const groups =
+    mode === "all"
+      ? [{ key: "all", name: { kind: "all" } as GroupName, color: 0, documentIds: [...nodes].sort(byImportance).map((n) => n.key) }]
+      : mode === "topic"
+        ? byTopic(graph, nodes)
+        : mode === "type"
+          ? byType(nodes)
+          : mode === "date"
+            ? byDate(nodes, now)
+            : byPerson(nodes);
   return groups.filter((g) => g.documentIds.length > 0);
 }
 
