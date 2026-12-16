@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, Tag, Waypoints, X } from "lucide-react";
+import { Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, MessageCircle, Tag, Waypoints, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Responsive } from "@/components/device/responsive";
 import { useT } from "@/components/site/language-provider";
@@ -45,6 +45,8 @@ export interface ItemPanelProps {
   openingId?: string | null;
   /** Why this document couldn't be opened. */
   openError?: string;
+  /** "Ask about this": puts the item in the chat box. Without it there is no chat here. */
+  onAsk?: () => void;
 }
 
 export function FileIcon({ mimeType, name }: { mimeType: string | null; name: string }) {
@@ -288,7 +290,7 @@ function EntityDetails({ graph, nodeKey, onSelect }: { graph: DocumentGraph; nod
 const mapOnly = (item: CaseMapItem | null | undefined): item is CaseMapItem => !!item && item.kind !== "doc" && item.kind !== "photo";
 
 /** The card's title: the document's file name, the item's title, or the name a name dot stands for. */
-function cardTitle(graph: DocumentGraph, key: string, item?: CaseMapItem | null): string {
+export function cardTitle(graph: DocumentGraph, key: string, item?: CaseMapItem | null): string {
   if (mapOnly(item)) return item.title;
   if (isEntityKey(key)) return entitiesOf(graph).get(key.slice(ENTITY_KEY_PREFIX.length))?.name ?? "";
   return graph.nodes.find((n) => n.key === key)?.attributes.name ?? "";
@@ -309,6 +311,21 @@ function CardBody(props: ItemPanelProps) {
     <EntityDetails graph={props.graph} nodeKey={props.documentId} onSelect={props.onSelect} />
   ) : (
     <NodeDetails {...props} />
+  );
+}
+
+function AskButton({ onAsk }: { onAsk?: () => void }) {
+  const t = useT();
+  if (!onAsk) return null;
+  return (
+    <button
+      type="button"
+      onClick={onAsk}
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold hover:border-gold"
+    >
+      <MessageCircle aria-hidden className="size-4" />
+      {t("Ask about this")}
+    </button>
   );
 }
 
@@ -347,6 +364,11 @@ function NodePanel(props: ItemPanelProps) {
       <div key={documentId} className="min-h-0 flex-1 overflow-y-auto p-4">
         <CardBody {...props} />
       </div>
+      {props.onAsk && (
+        <div className="border-t border-line p-3">
+          <AskButton onAsk={props.onAsk} />
+        </div>
+      )}
     </aside>
   );
 }
@@ -361,6 +383,7 @@ export function ItemPanel(props: ItemPanelProps) {
           <div className="space-y-5">
             <CardHeader {...props} />
             <CardBody {...props} />
+            <AskButton onAsk={props.onAsk} />
           </div>
         </Modal>
       }

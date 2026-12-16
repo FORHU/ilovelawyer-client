@@ -18,7 +18,9 @@ import { useOpenDocument } from "../document-row";
 type DocumentOpener = Pick<ReturnType<typeof useOpenDocument>, "open" | "openingId" | "errorFor">;
 import { useGraphTheme, useGroupPalette } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
-import { ItemPanel } from "./node-card";
+import { cardTitle, ItemPanel } from "./node-card";
+import { GraphChat } from "./graph-chat";
+import type { AskTarget } from "@/lib/cases/chat-items";
 import { DocumentGlance, GLANCE_SIZE, type CardLook } from "./graph-glance";
 import { documentTypeLabel } from "./labels";
 import { formatDay } from "@/lib/format";
@@ -30,7 +32,7 @@ import { GraphLegend } from "./graph-legend";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
-import type { CaseDocument } from "@/lib/types";
+import type { Case, CaseDocument } from "@/lib/types";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
@@ -116,8 +118,11 @@ function GraphView({
   marks = null,
   onItemAction,
   documents,
+  chat,
 }: {
   caseId: string;
+  /** The case, for the chat bar and assistant panel; without it the map has no chat. */
+  chat?: Case;
   graph: DocumentGraph;
   /** The case's own documents, for each one's note. */
   documents?: readonly CaseDocument[];
@@ -151,10 +156,18 @@ function GraphView({
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
+  // The assistant panel and the item panel share the right edge: one at a time.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [askTarget, setAskTarget] = useState<AskTarget | null>(null);
   // Clicking a dot or card on the canvas picks it and opens its panel; the camera stays where it is.
   const select = useCallback((key: string | null) => {
     setSelected(key);
     setPanelOpen(!!key);
+    if (key) setAssistantOpen(false);
+  }, []);
+  const openAssistant = useCallback((open: boolean) => {
+    setAssistantOpen(open);
+    if (open) setPanelOpen(false);
   }, []);
   // Picking one from elsewhere (the search, a group, the panel's lists) also pans to it, at the same zoom.
   const pick = useCallback(
@@ -247,6 +260,14 @@ function GraphView({
   );
 
   const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
+  // What the chat can name: every item on the canvas; a document goes with a question by its id.
+  const askTargets = useMemo<AskTarget[]>(
+    () =>
+      canvas.nodes
+        .filter((n) => n.label)
+        .map((n) => ({ key: n.key, title: n.label, ...(isDocumentNode(attributesOf.get(n.key)) ? { documentId: n.key } : {}) })),
+    [canvas, attributesOf],
+  );
 
   // A dot that left the graph (a removed document, a filtered-out name) closes its card.
   const current = selected && canvas.nodes.some((n) => n.key === selected) ? selected : null;
@@ -389,7 +410,7 @@ function GraphView({
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <GraphLegend statuses={statuses} />
+        <GraphLegend statuses={statuses} raised={!!chat} />
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
@@ -410,6 +431,26 @@ function GraphView({
               onShowLocal(id);
             }}
             onSelect={pick}
+            onAsk={
+              chat
+                ? () => {
+                    setAskTarget({ key: current, title: cardTitle(graph, current, itemOf.get(current)), ...(currentIsDocument ? { documentId: current } : {}) });
+                    openAssistant(true);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {chat && (
+          <GraphChat
+            c={chat}
+            items={askTargets}
+            target={askTarget}
+            onTargetChange={setAskTarget}
+            open={assistantOpen}
+            onOpenChange={openAssistant}
+            onPick={pick}
+            shifted={showPanel}
           />
         )}
       </div>
@@ -494,8 +535,11 @@ export function CaseGraph({
   documents,
   onUpload,
   onConfirmDate,
+  chat,
 }: {
   caseId: string;
+  /** The case, for the map's chat bar. */
+  chat?: Case;
   documents: readonly CaseDocument[];
   /** Goes to the upload (the Documents tab), from the empty state and a missing item's Upload it. */
   onUpload?: () => void;
@@ -551,6 +595,7 @@ export function CaseGraph({
         onShowLocal={setLocalId}
         groupMode={groupMode}
         main
+        chat={chat}
         onItemAction={(kind) => {
           // Both leave the tab to change the case: read the map again on the way back.
           markMapStale();
