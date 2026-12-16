@@ -141,5 +141,9 @@
   "Coming up": "예정",
   "Show only what needs you": "확인이 필요한 항목만 보기",
   "Show only what's dated this week": "이번 주 날짜 항목만 보기",
-  "Today": "이번 주"
+  "Today": "이번 주",
+  "Upload it": "올리기",
+  "Confirm the date": "날짜 확인",
+  "1 day left": "1일 남음",
+  "{count} days left": "{count}일 남음"
 }

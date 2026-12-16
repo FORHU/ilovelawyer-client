@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
-import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters } from "@/lib/cases/case-map";
+import { applyMapFilters, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters } from "@/lib/cases/case-map";
+import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
 import { useCaseMapQuery, useMarkMapVisit } from "@/lib/cases/case-map-query";
 import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
 import { arrangeGroups, groupDocuments, localTimeZone, MAP_GROUP_MODES, type GroupMode } from "@/lib/documents/graph-groups";
@@ -27,6 +28,7 @@ import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
 import { MapFilterToggles } from "./map-filters";
+import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
@@ -91,11 +93,14 @@ function GraphView({
   groupMode,
   main = false,
   map = null,
+  onItemAction,
 }: {
   caseId: string;
   graph: DocumentGraph;
   /** The case map the graph was merged with (withMapItems): statuses, and what's new since the last visit. */
   map?: CaseMap | null;
+  /** A missing item's Upload it, or a date's Confirm the date, from the selection pill. */
+  onItemAction?: (kind: Exclude<CardActionKind, "open">) => void;
   centerId?: string;
   /** "Group by" and its setter; without it the graph is always laid out by its links. */
   groupMode?: [GroupMode, (mode: GroupMode) => void];
@@ -154,6 +159,9 @@ function GraphView({
   const fresh = marks?.fresh ?? NO_KEYS;
   const [mapFilters, setMapFilters] = useState<MapFilters>(NO_MAP_FILTERS);
   const filteredOut = useMemo(() => (map ? applyMapFilters(map.items, mapFilters, new Date(), localTimeZone()) : NO_KEYS), [map, mapFilters]);
+  const itemOf = useMemo(() => new Map((map?.items ?? []).map((item) => [nodeKeyOf(item), item])), [map]);
+  // The cards count days from when the page opened.
+  const [openedAt] = useState(() => Date.now());
   const statuses = useMemo(() => new Set<CaseMapStatus>(marks?.statusOf.values() ?? []), [marks]);
   const { mutate: markVisit } = useMarkMapVisit(caseId);
   const visitMarked = useRef(false);
@@ -205,20 +213,22 @@ function GraphView({
   const renderCard = useCallback(
     (key: string, look: CardLook) => {
       const attributes = attributesOf.get(key);
-      return attributes && isDocumentNode(attributes) ? (
-        <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} look={look} />
-      ) : null;
+      if (!attributes) return null;
+      if (isDocumentNode(attributes)) return <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} look={look} />;
+      const item = itemOf.get(key);
+      return item ? <ItemCard item={item} look={look} now={openedAt} /> : null;
     },
-    [attributesOf, caseId, colorOf, palette],
+    [attributesOf, caseId, colorOf, itemOf, openedAt, palette],
   );
   const renderFocus = useCallback(
     (key: string) => {
       const attributes = attributesOf.get(key);
-      return attributes && isDocumentNode(attributes) ? (
-        <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} />
-      ) : null;
+      if (!attributes) return null;
+      if (isDocumentNode(attributes)) return <DocumentGlance caseId={caseId} documentId={key} attributes={attributes} color={colorAt(palette, colorOf.get(key) ?? -1)} />;
+      const item = itemOf.get(key);
+      return item ? <ItemCard item={item} now={openedAt} /> : null;
     },
-    [attributesOf, caseId, colorOf, palette],
+    [attributesOf, caseId, colorOf, itemOf, openedAt, palette],
   );
 
   const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
@@ -231,22 +241,29 @@ function GraphView({
 
   // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
   useEffect(() => {
-    if (!current || panelOpen) return;
+    if (!current || showPanel) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) pick(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [current, panelOpen, pick]);
+  }, [current, showPanel, pick]);
 
   // The selection pill under the bar while the panel is closed: what's picked.
   const selection = (() => {
-    if (!current || panelOpen) return null;
+    if (!current || showPanel) return null;
     const node = canvas.nodes.find((n) => n.key === current);
     if (!node) return null;
     const attributes = attributesOf.get(current);
-    const detail =
-      node.kind === "document" && attributes
+    const item = currentIsDocument ? undefined : itemOf.get(current);
+    const action = item ? cardContent(item, new Date(openedAt)).action : null;
+    const detail = item
+      ? item.kind === "missing"
+        ? t("Missing")
+        : item.date
+          ? formatDay(item.date)
+          : null
+      : node.kind === "document" && attributes
         ? [documentTypeLabel(t, attributes.mimeType, attributes.name), attributes.uploadedAt ? formatDay(attributes.uploadedAt) : null].filter(Boolean).join(" · ")
         : t("{count} documents", { count: String(canvas.edges.filter((e) => e.source === current || e.target === current).length) });
     const pillButton = "h-8 shrink-0 rounded-full border border-line px-3 text-xs font-semibold hover:border-gold focus-visible:outline-2";
@@ -259,6 +276,11 @@ function GraphView({
         {node.kind === "document" && currentIsDocument && (
           <button type="button" onClick={() => opener.open(current)} className={`${pillButton} bg-ink text-surface hover:bg-ink-soft`}>
             {t("Open")}
+          </button>
+        )}
+        {action && action.kind !== "open" && onItemAction && (
+          <button type="button" onClick={() => onItemAction(action.kind as Exclude<CardActionKind, "open">)} className={`${pillButton} bg-ink text-surface hover:bg-ink-soft`}>
+            {action.kind === "upload" ? t("Upload it") : t("Confirm the date")}
           </button>
         )}
         <button
@@ -446,11 +468,14 @@ export function CaseGraph({
   caseId,
   documents,
   onUpload,
+  onConfirmDate,
 }: {
   caseId: string;
   documents: readonly { id: string; name: string; status: string; uploadedAt: string }[];
-  /** Goes to the upload (the Documents tab), from the empty state. */
+  /** Goes to the upload (the Documents tab), from the empty state and a missing item's Upload it. */
   onUpload?: () => void;
+  /** Goes to where the client checks their dates (the Overview tab's timeline), from a date's Confirm the date. */
+  onConfirmDate?: () => void;
 }) {
   const t = useT();
   const { data, isPending } = useCaseGraphQuery(caseId, true, (graph) =>
@@ -493,6 +518,7 @@ export function CaseGraph({
         onShowLocal={setLocalId}
         groupMode={groupMode}
         main
+        onItemAction={(kind) => (kind === "upload" ? onUpload?.() : onConfirmDate?.())}
         overlay={building ? <GraphBuildingBadge progress={progress} /> : null}
       />
       {opener.modal}
