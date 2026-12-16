@@ -114,3 +114,17 @@ export function clusterBoxes(
     return [{ key: g.key, x: (box.left + box.right) / 2, y: (box.bottom + box.top) / 2, width: box.right - box.left, height: box.top - box.bottom }];
   });
 }
+
+/** Where a document's card is drawn: where the viewer dragged it, else its place in its cluster. */
+export function cardPosition(
+  id: string,
+  layout: { positions: ReadonlyMap<string, Point> },
+  dragged: ReadonlyMap<string, Point>,
+): Point | undefined {
+  return dragged.get(id) ?? layout.positions.get(id);
+}
+
+/** The frame to zoom to for a group: its card cluster while cards show (cardBoxes given), else its dots. */
+export function groupFrame(key: string, dotBoxes: readonly GroupBox[], cardBoxes: readonly GroupBox[] | null): GroupBox | undefined {
+  return (cardBoxes ?? dotBoxes).find((b) => b.key === key);
+}

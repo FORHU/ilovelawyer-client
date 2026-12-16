@@ -15,6 +15,8 @@ import type { GraphZoom } from "./graph-toolbar";
 import { useGroupPalette, type GraphTheme } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
 import { subDotOffsets } from "@/lib/documents/sub-dots";
+import { cardPosition, groupFrame } from "@/lib/documents/card-cluster";
+import { watchContextLoss } from "@/lib/documents/webgl";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -339,6 +341,8 @@ export default function GraphCanvas({
   const cardLayoutRef = useRef(cardLayout);
   /** Cards the pointer has dragged, where they were let go (graph units). Cleared by a new layout. */
   const draggedRef = useRef(new Map<string, Point>());
+  // Whether the cards show in their own clusters right now (set by the overlay, read by the camera moves).
+  const clusteredRef = useRef(false);
   /** Starts dragging a card from a press; false when the card can't be dragged. Set while a canvas exists. */
   const startDragRef = useRef<((key: string, clientX: number, clientY: number) => boolean) | null>(null);
   /** Re-places the HTML over the canvas on the next frame. Set while a canvas exists. */
@@ -591,6 +595,7 @@ export default function GraphCanvas({
       if (nowCarded !== carded || nowClustered !== clustered) {
         carded = nowCarded;
         clustered = nowClustered;
+        clusteredRef.current = nowClustered;
         // Under a card, a press pans the canvas; dragging a hidden dot would only move the card.
         sigma.setSetting("enableNodeDrag", !carded);
         sigma.refresh({ skipIndexation: true });
@@ -1022,12 +1027,11 @@ export default function GraphCanvas({
 
     const resize = new ResizeObserver(() => sigma.resize());
     resize.observe(element);
-    // The event doesn't bubble, so the container listens in the capture phase.
-    const onLost = () => onContextLostRef.current?.();
-    element.addEventListener("webglcontextlost", onLost, true);
+    // A lost WebGL context switches to the list only if the browser doesn't give it back soon.
+    const stopWatchingContext = watchContextLoss(element, () => onContextLostRef.current?.());
 
     return () => {
-      element.removeEventListener("webglcontextlost", onLost, true);
+      stopWatchingContext();
       resize.disconnect();
       sigma.getCamera().removeListener("updated", onCamera);
       if (overlayFrame) cancelAnimationFrame(overlayFrame);
@@ -1105,7 +1109,10 @@ export default function GraphCanvas({
   useEffect(() => {
     const sigma = sigmaRef.current;
     if (!sigma || !focus) return;
-    const target = sigma.getNodeDisplayData(focus.id);
+    // With the cards in clusters, the picked card isn't where its (hidden) dot is.
+    const layout = cardLayoutRef.current;
+    const card = clusteredRef.current && layout ? cardPosition(focus.id, layout, draggedRef.current) : undefined;
+    const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(focus.id);
     if (!target) return;
     void sigma.getCamera().animate({ x: target.x, y: target.y }, { duration: prefersReducedMotion() ? 0 : 450 });
   }, [focus]);
@@ -1186,15 +1193,20 @@ export default function GraphCanvas({
   /** Frames one group's block. */
   const zoomToGroup = (key: string) => {
     const sigma = sigmaRef.current;
-    const box = arrangement?.boxes.find((b) => b.key === key);
-    if (!sigma || !box) return;
+    if (!sigma || !arrangement) return;
+    // While the cards show in clusters, the pill sits on the cluster, so that's what to frame.
+    const clustered = clusteredRef.current && !!cardLayoutRef.current;
+    const box = groupFrame(key, arrangement.boxes, clustered ? cardLayoutRef.current!.boxes : null);
+    if (!box) return;
     const a = sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 });
     const b = sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 });
     const centre = sigma.viewportToFramedGraph({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     const { width: W, height: H } = sigma.getDimensions();
     const camera = sigma.getCamera();
     const fit = Math.max(Math.abs(b.x - a.x) / (W * 0.85), Math.abs(b.y - a.y) / (H * 0.75));
-    void camera.animate({ x: centre.x, y: centre.y, ratio: Math.min(MAX_RATIO, Math.max(MIN_RATIO, camera.getState().ratio * fit)) }, { duration: prefersReducedMotion() ? 0 : 450 });
+    // Framing a cluster never zooms out so far that its cards turn back into dots.
+    const widest = clustered ? Math.min(MAX_RATIO, 100 / CARDS_FROM_PERCENT) : MAX_RATIO;
+    void camera.animate({ x: centre.x, y: centre.y, ratio: Math.min(widest, Math.max(MIN_RATIO, camera.getState().ratio * fit)) }, { duration: prefersReducedMotion() ? 0 : 450 });
   };
 
   const labelsByKey = new Map(groupLabels.map((g) => [g.key, g]));

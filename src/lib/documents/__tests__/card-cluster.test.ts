@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusterBoxes, clusterCards, clusterColumns } from "../card-cluster";
+import { cardPosition, clusterBoxes, clusterCards, clusterColumns, groupFrame } from "../card-cluster";
 
 const card = { width: 1, height: 1.2 };
 const gaps = { card: 0.1, group: 0.25 };
@@ -90,5 +90,38 @@ describe("clusterBoxes", () => {
     expect(clusterBoxes([{ key: "g", ids: ["a", "b"] }, { key: "empty", ids: ["zz"] }], at, card)).toEqual([
       { key: "g", x: expect.closeTo(0.55), y: expect.closeTo(-0.3), width: expect.closeTo(2.1), height: expect.closeTo(1.8) },
     ]);
+  });
+});
+
+describe("cardPosition", () => {
+  const layout = { positions: new Map([["a", { x: 1, y: 2 }]]), boxes: [] };
+
+  it("uses where the viewer dragged the card", () => {
+    expect(cardPosition("a", layout, new Map([["a", { x: 5, y: 6 }]]))).toEqual({ x: 5, y: 6 });
+  });
+
+  it("else the card's place in its cluster", () => {
+    expect(cardPosition("a", layout, new Map())).toEqual({ x: 1, y: 2 });
+  });
+
+  it("is undefined for a document with no card", () => {
+    expect(cardPosition("z", layout, new Map())).toBeUndefined();
+  });
+});
+
+describe("groupFrame", () => {
+  const dots = [{ key: "g", x: 0, y: 0, width: 2, height: 2 }];
+  const cards = [{ key: "g", x: 10, y: 4, width: 6, height: 3 }];
+
+  it("frames the card cluster while cards show", () => {
+    expect(groupFrame("g", dots, cards)).toEqual(cards[0]);
+  });
+
+  it("frames the dots otherwise", () => {
+    expect(groupFrame("g", dots, null)).toEqual(dots[0]);
+  });
+
+  it("is undefined for an unknown group", () => {
+    expect(groupFrame("x", dots, cards)).toBeUndefined();
   });
 });
