@@ -279,15 +279,15 @@ function GraphView({
   const showPanel = !!current && panelOpen;
   const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
 
-  // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
+  // Esc lets go of the selection (when a panel is open, the panel takes Esc first).
   useEffect(() => {
-    if (!current || showPanel) return;
+    if (!current || showPanel || assistantOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) pick(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [current, showPanel, pick]);
+  }, [current, showPanel, assistantOpen, pick]);
 
   // The selection pill under the bar while the panel is closed: what's picked.
   const selection = (() => {
@@ -406,7 +406,7 @@ function GraphView({
             zoomOut: () => zoomActions.current?.zoomOut(),
             fit: () => zoomActions.current?.fit(),
           }}
-          shifted={showPanel}
+          shifted={showPanel || assistantOpen}
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />

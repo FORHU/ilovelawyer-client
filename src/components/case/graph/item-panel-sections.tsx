@@ -176,7 +176,7 @@ export function MapItemBody({
       {item.kind === "missing" ? (
         <div className="grid place-items-center gap-3 rounded-xl border-2 border-dashed border-line-input bg-subtle p-5 text-center">
           <FileQuestion aria-hidden className="size-8 text-ink-2" />
-          <div className="grid w-full grid-cols-2 gap-2">
+          <div className={`grid w-full gap-2 ${action === "upload" && onItemAction ? "grid-cols-2" : "grid-cols-1"}`}>
             {action === "upload" && onItemAction && (
               <button type="button" onClick={() => onItemAction("upload")} className={`${BUTTON} bg-gold text-surface hover:opacity-90`}>
                 <Upload aria-hidden className="size-4" />
