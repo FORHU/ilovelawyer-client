@@ -8,7 +8,6 @@ import { isLanding } from "@/lib/landing";
 import { parseNotes } from "@/lib/cases/notes";
 import { useArchivedCasesQuery, useCasesQuery, useUnarchiveCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
-import { usePricingQuery } from "@/lib/pricing";
 import { toast } from "@/lib/toast";
 import { areasLabel, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
@@ -62,7 +61,6 @@ export function useCasesList() {
   const archived = useArchivedCasesQuery(status === "ARCHIVED");
   const list = status === "ACTIVE" ? active : archived;
   const { data: openRequests } = useOpenLawyerRequestsQuery();
-  const { data: pricing } = usePricingQuery();
   const restore = useUnarchiveCaseMutation();
   const { archiveBeforeDelete } = useSite();
 
@@ -76,7 +74,6 @@ export function useCasesList() {
   }, [landing, noCases, router]);
   const hidden = landing && (active.isPending || noCases);
 
-  const included = pricing?.case.credits ?? "…";
   const total = active.data?.length ?? 0;
   const count = active.isPending ? t("Loading your cases…") : total === 1 ? t("{n} case", { n: total }) : t("{n} cases", { n: total });
 
@@ -151,7 +148,6 @@ export function useCasesList() {
     restore,
     openRequests,
     hidden,
-    included,
     total,
     count,
     rows,

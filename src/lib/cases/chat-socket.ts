@@ -38,7 +38,7 @@ export function refreshAllChats(queryClient: QueryClient, userId: string | undef
 }
 
 /** Refetches what an AI reply's end changes: the chat, after a failed or stopped reply also the
- * case (its credit was given back), and after a finished reply also the Overview (the API
+ * case and the case list, and after a finished reply also the Overview (the API
  * refreshes it after each reply) and the lawyer check (asked after each answer). */
 export function refreshForChatEvent(
   queryClient: QueryClient,
@@ -50,7 +50,6 @@ export function refreshForChatEvent(
   if (!caseId) return refreshAllChats(queryClient, userId);
   const refreshes = [queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) })];
   if (event === "chat:error" || event === "chat:cancelled") {
-    // A failed or stopped answer has had its credit given back: the case holds the balance.
     refreshes.push(
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) }),
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),

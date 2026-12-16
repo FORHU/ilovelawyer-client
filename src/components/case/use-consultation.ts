@@ -33,9 +33,8 @@ export const PROMPTS = [
 const MAX_ATTACHED_DOCUMENTS = 5;
 
 /** Everything the Interview chat does, shared by its desktop and mobile views: messages, sending,
- * attachments, voice messages and credits. The views only decide how it is laid out. */
+ * attachments and voice messages. The views only decide how it is laid out. */
 export function useConsultation(c: Case) {
-  const credits = c.credits;
   const { data: openRequest } = useOpenLawyerRequestQuery(c.id);
   const { data, error: loadError } = useMessagesQuery(c.id);
   const { data: intake } = useIntakeQuery(c.id, c.documents.some((d) => d.status === "PENDING"));
@@ -66,8 +65,6 @@ export function useConsultation(c: Case) {
   const messages = data?.messages ?? [];
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
   const thinking = sendMessage.isPending || !!data?.replying;
-  // KR clients don't pay, so their chat has no credit limit (#291).
-  const out = useSite().code !== "KR" && credits <= 0;
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
   const latestAnswer = messages.findLast((m) => m.role === "ai");
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
@@ -123,7 +120,7 @@ export function useConsultation(c: Case) {
 
   const send = async (raw: string) => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || out || attachmentPending || asking.current) return;
+    if ((!text && sendableAttachedIds.length === 0) || thinking || attachmentPending || asking.current) return;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
@@ -164,7 +161,7 @@ export function useConsultation(c: Case) {
             setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
             return;
           }
-          // KR's chat has no credits, so the API bounds it by a rate limit instead (#291).
+          // The chat is free, so the API bounds it by a rate limit instead (#291).
           if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
             setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
             return;
@@ -175,7 +172,7 @@ export function useConsultation(c: Case) {
     );
   };
 
-  /** The Stop button: the API keeps what was written and gives the credit back. */
+  /** The Stop button: the API keeps what was written so far. */
   const stop = () => {
     if (!pendingId || cancel.isPending) return;
     setNotice("");
@@ -224,13 +221,12 @@ export function useConsultation(c: Case) {
     e.preventDefault();
     dragCounter.current = 0;
     setDragging(false);
-    if (out) return;
     attach(Array.from(e.dataTransfer.files ?? []));
   };
 
   const onDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
-    if (out || !e.dataTransfer.types.includes("Files")) return;
+    if (!e.dataTransfer.types.includes("Files")) return;
     dragCounter.current += 1;
     setDragging(true);
   };
@@ -246,15 +242,15 @@ export function useConsultation(c: Case) {
       .filter((item) => item.kind === "file")
       .map((item) => item.getAsFile())
       .filter((f): f is File => f !== null);
-    if (!files.length || out) return;
+    if (!files.length) return;
     e.preventDefault();
     attach(files);
   };
 
   return {
-    credits, openRequest, loadError, sendMessage, upload, connected,
+    openRequest, loadError, sendMessage, upload, connected,
     input, setInput, notice, attachedIds, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, out, lastFailed, latestAnswer, missing, missingGaps, suggestions,
+    messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions,
     attachmentPending, failedAttachedIds, sendableAttachedIds,
     removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop,

@@ -3,8 +3,8 @@
 // launch (FORHU/ilovelawyer-app#798, #846). [Square brackets] are facts or decisions still to come;
 // they show as dashed chips and must all be gone before the page goes public.
 //
-// Pricing follows the app and API, not the design's draft. Creating a case is free and credits are
-// paid (lib/auth/terms.ts). Hiring a lawyer means paying their fee plus a platform fee through
+// Pricing follows the app and API, not the design's draft. Creating a case and the AI chat are free
+// (lib/auth/terms.ts). Hiring a lawyer means paying their fee plus a platform fee through
 // ilovelawyer, and what lawyers see follows the consent text (client-request.constants.ts in
 // ilovelawyer-api). The draft described a fee to open a case and a referral fee paid by the solicitor.
 
@@ -37,7 +37,7 @@ export const TRUST_CARDS = [
   },
   {
     title: "How ilovelawyer is paid",
-    body: "You can buy chat credits for your case. If you hire a solicitor, you pay the solicitor directly. ilovelawyer takes no part of their fee.",
+    body: "Solicitors pay ilovelawyer to use its software. You don't pay us anything. If you hire a solicitor, you pay the solicitor directly. ilovelawyer takes no part of their fee.",
   },
   {
     title: "Your data and AI",
@@ -68,15 +68,15 @@ export const FAQS = [
   },
   {
     q: "How much does it cost?",
-    a: "Creating a case is free, and each new case includes chat credits. You can buy more at the price shown before you pay. Requesting a solicitor is free. If you hire one, you pay the solicitor directly.",
+    a: "Creating a case is free, and so is chatting with the AI. Requesting a solicitor is free. If you hire one, you pay the solicitor directly.",
   },
   {
     q: "How does ilovelawyer make money?",
-    a: "You can buy additional chat credits for your case. You agree legal fees with your solicitor and pay them directly. See How ilovelawyer is paid above.",
+    a: "Solicitors pay ilovelawyer to use its software. You agree legal fees with your solicitor and pay them directly. See How ilovelawyer is paid above.",
   },
   {
     q: "Can I get a refund?",
-    a: "Our Refunds Policy explains refunds for AI credit purchases, including your right to cancel within 14 days. For a refund of legal fees, contact the solicitor you paid.",
+    a: "Our Refunds Policy explains how to ask about a past purchase. For a refund of legal fees, contact the solicitor you paid.",
   },
   {
     q: "What if my solicitor cannot take my case?",
@@ -143,7 +143,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
 export const REFUNDS_SECTIONS: LegalSection[] = [
   {
     title: "1. Who this covers",
-    blocks: ["Creating a case and requesting a solicitor are free. This policy covers AI credit purchases. You pay your solicitor directly for their services."],
+    blocks: ["Creating a case and requesting a solicitor are free. ilovelawyer no longer sells AI credits: this policy covers AI credits bought in the past. You pay your solicitor directly for their services."],
   },
   {
     title: "2. Your right to cancel (14 days)",
@@ -151,10 +151,10 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   },
   {
     title: "3. If you have already started using the service",
-    blocks: ["You can ask us to start the service straight away. If you then cancel within the 14 days, we may keep a fair amount for what you have already used, and we will refund the rest. [DECISION: define the amount. Typical option: refund the top-up minus the value of AI credits already used.]"],
+    blocks: ["You can ask us to start the service straight away. If you then cancel within the 14 days, we may keep a fair amount for what you have already used, and we will refund the rest. [DECISION: define the amount. Typical option: refund the amount paid minus the value of AI credits already used.]"],
   },
   {
-    title: "4. AI credit top-ups",
+    title: "4. AI credits bought in the past",
     blocks: ["Unused credits can be refunded within 14 days of purchase. Credits that have been used cannot be refunded. [DECISION: whether credits expire and when.]"],
   },
   {

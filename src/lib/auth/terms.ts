@@ -6,7 +6,7 @@ import { KO_BASE_SECTIONS, KO_EFFECTIVE, KO_GOVERNING_LAW } from "./terms-ko";
 // DRAFT pending legal review. Whenever this text materially changes, bump CLIENT_TERMS_VERSION in
 // ilovelawyer-api/src/constants/auth.constants.ts (and the copy below): the API records which
 // version each client account agreed to at signup.
-export const CLIENT_TERMS_VERSION = "client-2026-12-direct-pay";
+export const CLIENT_TERMS_VERSION = "client-2026-12-free-ai-chat";
 
 export interface TermsSection {
   number: string;
@@ -86,11 +86,10 @@ const BASE_SECTIONS: TermsSection[] = [
   },
   {
     number: "Section 04",
-    title: "Cases, Payment and Credits",
+    title: "Cases and Payment",
     paragraphs: [
-      "Creating a case is free, and each new case includes a number of chat credits, shown before you create it. Each question you ask the AI uses one credit. You can buy more credits for a case at any time, at the price shown before you pay. Prices may change, but never for a payment you have already made.",
-      "Credits belong to the case they were bought for and can't be moved to another case or exchanged for cash. Attaching documents and requesting a lawyer don't use credits.",
-      "Refunds follow the refund policy shown at checkout and any rights you have under consumer law.",
+      "Creating a case is free, and so is asking the AI about it. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Attaching documents and requesting a lawyer are free too.",
+      "If you bought chat credits in the past, the Refunds Policy and your rights under consumer law continue to apply to that purchase.",
     ],
   },
   {
@@ -134,7 +133,7 @@ const BASE_SECTIONS: TermsSection[] = [
     title: "Suspension and Closing Your Account",
     paragraphs: [
       "You can close your account at any time from your account settings. We may suspend or close an account that breaks these Terms. Where we can, we will tell you why first.",
-      "When an account closes, we delete its cases and documents after the grace period described in the Privacy Notice, except for records the law requires us to keep. Credits that haven't been used don't carry over.",
+      "When an account closes, we delete its cases and documents after the grace period described in the Privacy Notice, except for records the law requires us to keep.",
     ],
   },
 ];
@@ -147,7 +146,7 @@ const BASE_SECTIONS: TermsSection[] = [
 const KR_EN_PARAGRAPHS: Record<string, string[]> = {
   "Section 06": ["Requesting a lawyer is free. Only the lawyer you choose receives your consultation area. The lawyer may see the names you provide for a conflict check with your agreement. The lawyer receives the agreed case materials only after approving the request.", "Lawyers are independent professionals. You agree the scope and fees directly with your lawyer."],
   "Section 04": [
-    "Creating a case is free. Asking the AI about your case is also free and doesn't use credits. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Paid client credit packs are unavailable in Korea. Attaching documents and requesting a lawyer are free.",
+    "Creating a case is free. Asking the AI about your case is also free. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Attaching documents and requesting a lawyer are free.",
     "Previously purchased credits remain tied to the case they were bought for. The Refunds Policy, Section 09 and your rights under consumer law continue to apply to those purchases.",
   ],
   "Section 07": [

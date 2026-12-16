@@ -27,11 +27,11 @@ export function termsSeo(site: TenantCode, lang: Lang): LegalPageSeo {
     return lang === "ko"
       ? {
           title: "이용약관 | ilovelawyer 대한민국",
-          description: "ilovelawyer 대한민국 서비스를 이용할 때 적용되는 약관입니다. 계정, AI 크레딧, 변호사 요청과 준거법을 확인하세요.",
+          description: "ilovelawyer 대한민국 서비스를 이용할 때 적용되는 약관입니다. 계정, 사건, 변호사 요청과 준거법을 확인하세요.",
         }
       : {
           title: "Terms of Service | ilovelawyer Korea",
-          description: "The terms you agree to when you use ilovelawyer Korea: your account, AI credits, requesting a lawyer and Korean governing law.",
+          description: "The terms you agree to when you use ilovelawyer Korea: your account, your cases, requesting a lawyer and Korean governing law.",
         };
   }
   if (site === "PH") {
@@ -42,14 +42,14 @@ export function termsSeo(site: TenantCode, lang: Lang): LegalPageSeo {
   }
   return {
     title: "Terms of Service | ilovelawyer UK",
-    description: "The terms you agree to when you use ilovelawyer in the UK: your account, chat credits, the AI chat and asking a solicitor.",
+    description: "The terms you agree to when you use ilovelawyer in the UK: your account, the AI chat and asking a solicitor.",
   };
 }
 
 const UK_REFUNDS: LegalPageCopy = {
   title: "Refunds Policy",
   updated: "Last updated: [date]",
-  description: "When and how ilovelawyer refunds chat credit top-ups.",
+  description: "When and how ilovelawyer refunds chat credits bought in the past.",
   sections: REFUNDS_SECTIONS,
 };
 

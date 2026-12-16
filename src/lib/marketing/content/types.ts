@@ -40,10 +40,6 @@ export interface MockText {
   city: string;
   clientName: string;
   clientFirst: string;
-  /** The case header's credits and Top up. Left out where the client's AI takes no credits (KR,
-   * SiteConfig.aiUnlimited), as the real header leaves them out there. */
-  credits?: string;
-  topUp?: string;
   getLawyer: string;
   tabs: { interview: string; overview: string; documents: string; lawyer: string };
   composerPlaceholder: string;

@@ -6,7 +6,7 @@ import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage
 // a client account, and always work in that client's personal workspace, so no organization
 // header is needed.
 
-/** A new case is free: it starts with the chat credits GET /api/client/pricing names. */
+/** A new case is free, and so is its AI chat. */
 export interface NewCase {
   title: string;
   /** Case area codes, one or more. */
@@ -96,8 +96,7 @@ export interface StoryStarted {
   intake: CaseIntake;
 }
 
-/** The story-first way in: makes a case from what the client told us and starts reading it. No
- * chat credit is spent. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
+/** The story-first way in: makes a case from what the client told us and starts reading it. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
 export function startStory(text: string) {
   return post<StoryStarted>("/api/client/cases/story", { text });
 }
@@ -129,8 +128,7 @@ export function refreshIntake(caseId: string) {
 }
 
 /** The case summary PDF, or (format: "zip") that same PDF plus every file the client uploaded to the
- * case ("Download case files"): built by the API from the stored intake — never an AI refresh, never
- * a credit. The response is the file itself (nothing is stored), its labels in `lang`; the filename
+ * case ("Download case files"): built by the API from the stored intake — never an AI refresh. The response is the file itself (nothing is stored), its labels in `lang`; the filename
  * comes from Content-Disposition. An empty intake is 409 INTAKE_EMPTY, one still being prepared 409
  * INTAKE_RUNNING. */
 export function exportCaseSummary(caseId: string, lang: "en" | "ko" | "tl" | "story", format: "pdf" | "zip" = "pdf") {
@@ -145,14 +143,14 @@ export function sendMessage(caseId: string, text: string, documentIds?: string[]
 }
 
 /** The Stop button. `messageId` is the client's own message whose answer is being written. Keeps
- * what was written so far and gives the credit back, once. An answer that already ended comes back
+ * what was written so far, once. An answer that already ended comes back
  * with its current replyStatus and nothing changes. */
 export function cancelMessage(caseId: string, messageId: string) {
   return post<CancelMessageResponse>(`/api/client/cases/${caseId}/messages/${messageId}/cancel`, {});
 }
 
 /** Deletes a message (a question takes its answer with it). 409 TURN_IN_PROGRESS while its answer
- * is being written. No credit back. */
+ * is being written. */
 export function deleteMessage(caseId: string, messageId: string) {
   return apiFetch<void>(`/api/client/cases/${caseId}/messages/${messageId}`, { method: "DELETE" });
 }

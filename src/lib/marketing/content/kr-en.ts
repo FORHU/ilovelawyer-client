@@ -258,7 +258,7 @@ export const KR_EN_CONTENT: LandingContent = {
     cards: [
       {
         title: "Creating a case is free",
-        body: "Asking the AI about your case is free too, with no credits to buy.",
+        body: "Asking the AI about your case is free too.",
       },
       {
         title: "The lawyer's fee",
@@ -311,7 +311,7 @@ export const KR_EN_CONTENT: LandingContent = {
       },
       {
         q: "Can I get a refund?",
-        a: "Our Refunds Policy explains how to ask about a past purchase. Paid credit packs are closed in Korea.",
+        a: "Our Refunds Policy explains how to ask about a past purchase.",
       },
       {
         q: "What kinds of cases do you cover?",

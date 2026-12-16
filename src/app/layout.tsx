@@ -40,7 +40,7 @@ const caslon = localFont({
 export const metadata: Metadata = {
   title: "ilovelawyer",
   description:
-    "Free cases, pay only for the chat credits you use. Chat with the AI, bring in a lawyer when it matters.",
+    "Free cases and a free AI chat. Bring in a lawyer when it matters.",
   icons: { icon: "/brand/mark-light.png" },
 };
 

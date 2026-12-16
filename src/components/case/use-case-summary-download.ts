@@ -26,7 +26,7 @@ import { useLanguage, useT } from "@/components/site/language-provider";
  *
  * Reads the intake already cached rather than fetching it, so the header doesn't poll the intake on
  * every tab; with nothing cached the API's 409 INTAKE_EMPTY / INTAKE_RUNNING say the same. Never
- * refreshes the intake: a download costs no AI work and no credits.
+ * refreshes the intake: a download costs no AI work.
  *
  * `inline`: the Overview shows a problem under its button; the header menu, with nowhere to put one,
  * shows a toast. The pending state is shared through the mutation key (which includes `format`), so

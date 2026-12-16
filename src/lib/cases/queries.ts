@@ -230,12 +230,12 @@ export function useSendMessageMutation(caseId: string) {
   const userId = useUserId();
   return useMutation({
     mutationFn: ({ text, documentIds }: { text: string; documentIds?: string[] }) => sendMessage(caseId, text, documentIds),
-    // The case too: sending used a credit.
+    // The case too: sending a message updates it.
     onSettled: () => queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) }),
   });
 }
 
-/** The Stop button. A stopped answer is refunded, so the case (its credits) is refetched too. */
+/** The Stop button. The case is refetched too. */
 export function useCancelMessageMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
