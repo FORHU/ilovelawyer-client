@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph } from "@/lib/documents/graph";
@@ -21,11 +21,16 @@ import { documentTypeLabel } from "./labels";
 import { formatDay } from "@/lib/format";
 import { GroupByMenu, groupNameLabel, useGroupMode } from "./group-by";
 import { GraphIntro } from "./graph-intro";
+import { GraphErrorBoundary } from "./graph-error-boundary";
+import { GraphFallback } from "./graph-fallback";
+import { GraphLegend } from "./graph-legend";
+import { canUseWebGL } from "@/lib/documents/webgl";
+import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
 export const GraphCanvas = dynamic(() => import("./graph-canvas"), {
   ssr: false,
-  loading: () => <div className="size-full animate-pulse bg-subtle" />,
+  loading: () => <div className="size-full animate-pulse bg-graph-stage" />,
 });
 
 export function DepthControl({ depth, onChange }: { depth: number; onChange: (depth: number) => void }) {
@@ -47,6 +52,16 @@ export function DepthControl({ depth, onChange }: { depth: number; onChange: (de
     </label>
   );
 }
+
+let webglChecked: boolean | null = null;
+/** Asked once per page: making a WebGL context is not free. */
+const webglOnce = () => (webglChecked ??= canUseWebGL());
+const subscribeNever = () => () => {};
+
+/** A card in the cluster layout: 1 unit across, as tall as the card is, with the design's gaps
+ * (24px between cards, 64px between groups) in the same units. */
+const CARD_UNITS = { width: 1, height: GLANCE_SIZE.height / GLANCE_SIZE.width };
+const CARD_GAPS = { card: 24 / GLANCE_SIZE.width, group: 64 / GLANCE_SIZE.width };
 
 /** Cases whose graph has played its intro on this page: once is enough. */
 const introPlayed = new Set<string>();
@@ -145,6 +160,11 @@ function GraphView({
   const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
+  // Checked after hydration (the server assumes WebGL), and again if the browser takes it away later.
+  const webglReady = useSyncExternalStore(subscribeNever, webglOnce, () => true);
+  const [drawFailed, setDrawFailed] = useState(false);
+  const showFallback = !webglReady || drawFailed;
+  const markDrawFailed = useCallback(() => setDrawFailed(true), []);
   const endIntro = useCallback(() => {
     introPlayed.add(caseId);
     setIntro(false);
@@ -158,10 +178,15 @@ function GraphView({
       .map((g) => ({ ...g, documentIds: g.documentIds.filter((id) => shown.has(id)) }))
       .filter((g) => g.documentIds.length > 0);
     const colorOf = new Map(groups.flatMap((g) => g.documentIds.map((id) => [id, g.color] as const)));
+    const arrangement = arrangeGroups(groups);
+    const centreOf = new Map(arrangement.boxes.map((b) => [b.key, { x: b.x, y: b.y }]));
+    const clusters = groups.map((g) => ({ key: g.key, ids: g.documentIds, centre: centreOf.get(g.key) ?? { x: 0, y: 0 } }));
+    const positions = clusterCards(clusters, CARD_UNITS, CARD_GAPS);
     return {
       groups,
       colorOf,
-      arrangement: arrangeGroups(groups),
+      arrangement,
+      cardLayout: { positions, boxes: clusterBoxes(clusters, positions, CARD_UNITS) },
       canvas: { ...canvas, nodes: canvas.nodes.map((n) => (n.kind === "document" ? { ...n, group: colorOf.get(n.key) ?? -1 } : n)) },
     };
   }, [canvas, graph, mode]);
@@ -214,41 +239,76 @@ function GraphView({
       node.kind === "document" && attributes
         ? [documentTypeLabel(t, attributes.mimeType, attributes.name), attributes.uploadedAt ? formatDay(attributes.uploadedAt) : null].filter(Boolean).join(" · ")
         : t("{count} documents", { count: String(canvas.edges.filter((e) => e.source === current || e.target === current).length) });
+    const pillButton = "h-8 shrink-0 rounded-full border border-line px-3 text-xs font-semibold hover:border-gold focus-visible:outline-2";
     return (
-      <div className="motion-rise flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-sm shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]">
+      <div className="motion-rise flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-4 pr-1.5 text-sm shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]">
         <span className="min-w-0 truncate">
           <span className="font-semibold">{node.label}</span>
           {detail && <span className="text-ink-2"> · {detail}</span>}
         </span>
+        {node.kind === "document" && (
+          <button type="button" onClick={() => opener.open(current)} className={`${pillButton} bg-ink text-surface hover:bg-ink-soft`}>
+            {t("Open")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            pick(null);
+            zoomActions.current?.fit();
+          }}
+          className={pillButton}
+        >
+          {t("Whole case")}
+        </button>
       </div>
     );
   })();
 
+  if (showFallback) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {lead && <div className="flex items-center gap-0.5 border-t border-line bg-surface p-1.5">{lead}</div>}
+        <GraphFallback
+          caseId={caseId}
+          graph={graph}
+          groups={grouping ? grouping.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), documentIds: g.documentIds })) : null}
+          onOpenDocument={opener.open}
+        />
+        {overlay}
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-subtle">
-        <GraphCanvas
-          graph={drawn}
-          theme={theme}
-          selectedId={current}
-          centerId={centerId}
-          matches={matches}
-          focus={focus}
-          settings={settings}
-          rearrange={rearrange}
-          zoomRef={zoomActions}
-          onZoomChange={setZoomPercent}
-          arrangement={grouping?.arrangement ?? null}
-          groupLabels={groupLabels}
-          renderCard={renderCard}
-          renderFocus={renderFocus}
-          focusSize={GLANCE_SIZE}
-          freshIds={fresh}
-          intro={intro}
-          onSelect={select}
-          label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
-          className="size-full"
-        />
+      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-graph-stage">
+        <GraphErrorBoundary fallback={null} onError={markDrawFailed}>
+          <GraphCanvas
+            graph={drawn}
+            theme={theme}
+            selectedId={current}
+            centerId={centerId}
+            matches={matches}
+            focus={focus}
+            settings={settings}
+            rearrange={rearrange}
+            zoomRef={zoomActions}
+            onZoomChange={setZoomPercent}
+            arrangement={grouping?.arrangement ?? null}
+          cardLayout={grouping?.cardLayout ?? null}
+            groupLabels={groupLabels}
+            renderCard={renderCard}
+            renderFocus={renderFocus}
+            focusSize={GLANCE_SIZE}
+            freshIds={fresh}
+            intro={intro}
+            onSelect={select}
+            onContextLost={markDrawFailed}
+            label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
+            className="size-full"
+          />
+        </GraphErrorBoundary>
         <GraphToolbar
           graph={graph}
           state={toolbar}
@@ -274,9 +334,7 @@ function GraphView({
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <p aria-hidden className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-surface px-2 py-0.5 text-xs text-ink-2">
-          {t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
-        </p>
+        <GraphLegend hasNew={fresh.size > 0} />
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
@@ -351,7 +409,7 @@ function LocalGraph({
 
   if (isPending || error || !data) {
     return (
-      <div className="relative flex min-h-105 flex-1 flex-col border-t border-line bg-subtle">
+      <div className="relative flex min-h-105 flex-1 flex-col border-t border-line bg-graph-stage">
         <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">{lead}</div>
         {isPending ? (
           <div className="flex-1 motion-safe:animate-pulse" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes } from "../graph";
-import { arrangeGroups, discPoints, fileKind, groupDocuments, SPACING } from "../graph-groups";
+import { arrangeGroups, discPoints, fileKind, groupDocuments, MAIN_GROUP_MODES, MORE_GROUP_MODES, SPACING, weekStart } from "../graph-groups";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -48,14 +48,84 @@ describe("group by", () => {
     ]);
   });
 
-  it("groups by upload day, earliest first, and by month once there are too many days", () => {
-    const days = graphOf([node("b", "B", { uploadedAt: "2026-12-03T10:00:00Z" }), node("a", "A", { uploadedAt: "2026-12-01T10:00:00Z" })]);
-    expect(groupDocuments(days, "date").map((g) => [g.name, g.documentIds])).toEqual([
-      [{ kind: "date", start: "2026-12-01", unit: "day" }, ["a"]],
-      [{ kind: "date", start: "2026-12-03", unit: "day" }, ["b"]],
+  it("groups by upload month, earliest first, with this week's uploads last", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    const graph = graphOf([
+      node("w", "W", { uploadedAt: "2026-12-15T10:00:00Z" }),
+      node("d", "D", { uploadedAt: "2026-12-03T10:00:00Z" }),
+      node("n", "N", { uploadedAt: "2026-11-20T10:00:00Z" }),
+      node("m", "M", { uploadedAt: "2026-12-14T00:00:00Z" }),
     ]);
-    const spread = graphOf(Array.from({ length: 14 }, (_, i) => node(`n${i}`, `N${i}`, { uploadedAt: `2026-${i < 7 ? "11" : "12"}-${String(i + 1).padStart(2, "0")}T00:00:00Z` })));
-    expect(groupDocuments(spread, "date").map((g) => g.key)).toEqual(["date:2026-11-01", "date:2026-12-01"]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.name, g.documentIds])).toEqual([
+      ["date:2026-11-01", { kind: "month", start: "2026-11-01" }, ["n"]],
+      ["date:2026-12-01", { kind: "month", start: "2026-12-01" }, ["d"]],
+      ["date:thisWeek", { kind: "thisWeek" }, ["m", "w"]],
+    ]);
+  });
+
+  it("merges the oldest months into one Before group, 12 groups at most", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    // 14 months, Nov 2025 to Dec 2026 (the 1st, so not this week), plus one upload this week.
+    const months = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(Date.UTC(2025, 10 + i, 1));
+      return node(`m${i}`, `M${i}`, { uploadedAt: d.toISOString() });
+    });
+    const groups = groupDocuments(graphOf([...months, node("w", "W", { uploadedAt: "2026-12-15T00:00:00Z" })]), "date", now, "UTC");
+    expect(groups).toHaveLength(12);
+    expect(groups[0].key).toBe("date:before");
+    expect(groups[0].name).toEqual({ kind: "before", start: "2026-03-01" });
+    expect(groups[0].documentIds).toEqual(["m0", "m1", "m2", "m3"]);
+    expect(groups[1].key).toBe("date:2026-03-01");
+    expect(groups.at(-1)!.key).toBe("date:thisWeek");
+  });
+
+  it("puts a document with no upload date in the oldest group", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    const graph = graphOf([node("x", "X", { uploadedAt: "" }), node("a", "A", { uploadedAt: "2026-10-05T00:00:00Z" }), node("b", "B", { uploadedAt: "2026-11-05T00:00:00Z" })]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2026-10-01", ["x", "a"]],
+      ["date:2026-11-01", ["b"]],
+    ]);
+  });
+
+  it("puts every document in one group for All together", () => {
+    const graph = graphOf([node("a", "A", { pageRank: 0.1 }), node("b", "B", { pageRank: 0.9 })]);
+    expect(groupDocuments(graph, "all").map((g) => [g.key, g.name, g.documentIds])).toEqual([["all", { kind: "all" }, ["b", "a"]]]);
+  });
+
+  it("starts the week on Monday", () => {
+    expect(weekStart(new Date("2026-12-16T12:00:00Z"), "UTC")).toBe("2026-12-14");
+    expect(weekStart(new Date("2026-12-14T00:00:00Z"), "UTC")).toBe("2026-12-14");
+    expect(weekStart(new Date("2026-12-20T23:59:00Z"), "UTC")).toBe("2026-12-14");
+  });
+
+  it("starts the week on the viewer's own Monday", () => {
+    // 23:00 UTC on Sunday is already 08:00 on Monday in Seoul.
+    expect(weekStart(new Date("2026-12-13T23:00:00Z"), "Asia/Seoul")).toBe("2026-12-14");
+    expect(weekStart(new Date("2026-12-13T23:00:00Z"), "UTC")).toBe("2026-12-07");
+  });
+
+  it("files an upload by the viewer's own day and month", () => {
+    const now = new Date("2026-12-16T03:00:00Z");
+    const graph = graphOf([
+      // Monday 08:00 in Seoul, still Sunday in UTC: this week in Seoul.
+      node("mon", "Mon", { uploadedAt: "2026-12-13T23:00:00Z" }),
+      // 1 December 02:00 in Seoul, still 30 November in UTC: December in Seoul.
+      node("dec", "Dec", { uploadedAt: "2026-11-30T17:00:00Z" }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "Asia/Seoul").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2026-12-01", ["dec"]],
+      ["date:thisWeek", ["mon"]],
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2026-11-01", ["dec"]],
+      ["date:2026-12-01", ["mon"]],
+    ]);
+  });
+
+  it("splits the menu into the main modes and More", () => {
+    expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person"]);
+    expect(MORE_GROUP_MODES).toEqual(["links", "topic"]);
   });
 
   it("groups by the person a document names who is most common, skipping one named nearly everywhere", () => {

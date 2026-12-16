@@ -37,6 +37,11 @@ describe("graph view", () => {
     expect(canvas.edges.map((e) => e.key)).toEqual(["a|b", "b|c"]);
   });
 
+  it("carries each document's page count, for its small dots", () => {
+    const paged = { ...graph, nodes: [node("a", "Lease.pdf", { pageCount: 9 }), node("b", "Note.txt", { pageCount: null })], edges: [] };
+    expect(toCanvasGraph(paged, options()).nodes.map((n) => [n.key, n.pages])).toEqual([["a", 9], ["b", 0]]);
+  });
+
   it("hides a kind of link, and then the documents left with no link when asked", () => {
     const noThreads = options({ kinds: new Set<LinkKind>(["SHARES_ENTITY"]) });
     expect(toCanvasGraph(graph, noThreads).edges.map((e) => e.key)).toEqual(["a|b"]);

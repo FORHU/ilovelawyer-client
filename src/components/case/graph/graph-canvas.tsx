@@ -8,12 +8,15 @@ import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
 import type { CanvasGraph } from "@/lib/documents/graph-view";
-import { SPACING, type Arrangement } from "@/lib/documents/graph-groups";
+import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
 import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
 import type { GraphZoom } from "./graph-toolbar";
 import { useGroupPalette, type GraphTheme } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
+import { subDotOffsets } from "@/lib/documents/sub-dots";
+import { cardPosition, groupFrame } from "@/lib/documents/card-cluster";
+import { watchContextLoss } from "@/lib/documents/webgl";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -35,6 +38,13 @@ export interface ViewportPoint {
   y: number;
 }
 
+/** Zoomed in and grouped, where each document's card goes: one cluster per group, and each cluster's
+ * frame for the group's name. Graph units, with a full-size card 1 unit across. */
+export interface CardLayout {
+  positions: ReadonlyMap<string, Point>;
+  boxes: GroupBox[];
+}
+
 /** A group's name over its block of cells. */
 export interface GroupLabel {
   key: string;
@@ -52,6 +62,8 @@ interface NodeAttrs {
   /** The document's group colour's place; -1 for none. */
   group: number;
   kind: string;
+  /** A document's pages, for its small dots; 0 when unknown. */
+  pages: number;
   fixed?: boolean;
   [key: string]: unknown;
 }
@@ -64,8 +76,21 @@ interface EdgeAttrs {
 
 /** Room around a card in its cell, in screen pixels at full size. */
 const CARD_GAP = 24;
-/** Grouped, cards (previews of the files) replace the dots from this zoom on, at whatever size fits. */
-const CARDS_FROM_PERCENT = 150;
+/** Cards (previews of the files) replace the dots from this zoom on. */
+const CARDS_FROM_PERCENT = 180;
+/** Clustered cards grow from CARD_MIN_SCALE at CARDS_FROM_PERCENT to full size here. */
+const CARDS_FULL_PERCENT = 300;
+const CARD_MIN_SCALE = 0.55;
+/** Below this zoom, each page past a document's first shows as a small dot beside it. */
+const SUB_DOTS_BELOW_PERCENT = 180;
+/** A small dot's radius in pixels, and how strongly it shows against its document's colour. */
+const SUB_DOT_RADIUS = 1.4;
+const SUB_DOT_ALPHA = 0.5;
+/** Clustered cards smaller than this (a big case, little room) stay dots: they couldn't be read. */
+const CARD_READABLE_SCALE = 0.3;
+/** The hover line from a card to the cards it's linked to: the design's gold, dashed. */
+const LINK_DASH = "6 6";
+const LINK_GOLD = "#c48a00";
 /** Without groups the dots can sit close together: their cards never shrink below this. */
 const FREE_CARD_MIN_SCALE = 0.4;
 /** Most cards drawn at once; past it the dots stay (a very big case zoomed out a little). */
@@ -149,6 +174,7 @@ function buildGraph(data: CanvasGraph, previous: Map<string, ViewportPoint>, pal
       color: dotColor(node.kind, node.group, palette),
       group: node.group,
       kind: node.kind,
+      pages: node.pages ?? 0,
     });
   });
   for (const edge of data.edges) {
@@ -229,6 +255,7 @@ export default function GraphCanvas({
   zoomRef,
   onZoomChange,
   arrangement = null,
+  cardLayout = null,
   groupLabels = [],
   renderCard,
   renderFocus,
@@ -237,6 +264,7 @@ export default function GraphCanvas({
   intro = false,
   onSelect,
   onSelectedPosition,
+  onContextLost,
   label,
   className,
 }: {
@@ -259,6 +287,8 @@ export default function GraphCanvas({
   onZoomChange?: (percent: number) => void;
   /** Where each document goes when grouped; null for the free, force-directed layout. */
   arrangement?: Arrangement | null;
+  /** Grouped, where the cards cluster when zoomed in; without it they sit on their dots. */
+  cardLayout?: CardLayout | null;
   /** The groups' names, drawn over their blocks while grouped. */
   groupLabels?: GroupLabel[];
   /** A document's card, shown in place of its dot when grouped and zoomed in. */
@@ -274,6 +304,8 @@ export default function GraphCanvas({
   onSelect: (key: string | null) => void;
   /** Where the selected dot is on screen, as the camera and layout move it; null when off. */
   onSelectedPosition?: (point: ViewportPoint | null) => void;
+  /** The browser took WebGL away after the map had drawn (a GPU reset, too many tabs). */
+  onContextLost?: () => void;
   /** What the canvas shows, for screen readers. */
   label: string;
   className?: string;
@@ -306,6 +338,16 @@ export default function GraphCanvas({
   const matchesRef = useRef(matches);
   const settingsRef = useRef(settings);
   const arrangementRef = useRef(arrangement);
+  const cardLayoutRef = useRef(cardLayout);
+  /** Cards the pointer has dragged, where they were let go (graph units). Cleared by a new layout. */
+  const draggedRef = useRef(new Map<string, Point>());
+  // Whether the cards show in their own clusters right now (set by the overlay, read by the camera moves).
+  const clusteredRef = useRef(false);
+  /** Starts dragging a card from a press; false when the card can't be dragged. Set while a canvas exists. */
+  const startDragRef = useRef<((key: string, clientX: number, clientY: number) => boolean) | null>(null);
+  /** Re-places the HTML over the canvas on the next frame. Set while a canvas exists. */
+  const overlayRef = useRef<(() => void) | null>(null);
+  const linkPath = useRef<SVGPathElement>(null);
   /** The arrangement the dots were last moved to, so a new one moves them once. */
   const appliedRef = useRef<Arrangement | null | undefined>(undefined);
   const hasCardsRef = useRef(!!renderCard);
@@ -315,6 +357,7 @@ export default function GraphCanvas({
   const onSelectRef = useRef(onSelect);
   const onPositionRef = useRef(onSelectedPosition);
   const onZoomRef = useRef(onZoomChange);
+  const onContextLostRef = useRef(onContextLost);
   const lastPoint = useRef<string>("");
   useLayoutEffect(() => {
     themeRef.current = theme;
@@ -323,6 +366,7 @@ export default function GraphCanvas({
     matchesRef.current = matches;
     settingsRef.current = settings;
     arrangementRef.current = arrangement;
+    cardLayoutRef.current = cardLayout;
     hasCardsRef.current = !!renderCard;
     focusSizeRef.current = focusSize;
     groupLabelsRef.current = groupLabels;
@@ -330,6 +374,7 @@ export default function GraphCanvas({
     onSelectRef.current = onSelect;
     onPositionRef.current = onSelectedPosition;
     onZoomRef.current = onZoomChange;
+    onContextLostRef.current = onContextLost;
   });
 
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
@@ -337,7 +382,7 @@ export default function GraphCanvas({
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
 
   // Only what's drawn: a refetch that changes nothing visible (a new build stamp) keeps the layout.
-  const shape = useMemo(() => JSON.stringify([data.nodes.map((n) => [n.key, n.label, n.group, n.size]), data.edges.map((e) => [e.key, e.weight])]), [data]);
+  const shape = useMemo(() => JSON.stringify([data.nodes.map((n) => [n.key, n.label, n.group, n.size, n.pages ?? 0]), data.edges.map((e) => [e.key, e.weight])]), [data]);
   const labelOf = useMemo(() => new Map(data.nodes.map((n) => [n.key, n.label])), [data]);
 
   useEffect(() => {
@@ -375,6 +420,8 @@ export default function GraphCanvas({
     let focusKey: string | null = null;
     // Whether cards stand in for the document dots (grouped and zoomed in).
     let carded = false;
+    // Carded with the cards in their own clusters, away from the dots: sigma's links would point at the dots.
+    let clustered = false;
     // Grouped, the 2D layer draws the dots so they can move; the reducer leaves their look here.
     const paint = new Map<string, { color: string; z: number }>();
     // When the camera last moved: the pointer pushes dots only while it's still.
@@ -423,7 +470,8 @@ export default function GraphCanvas({
       edgeReducer: (_key, display, _attrs, state) => {
         const th = themeRef.current;
         const width = display.size * settingsRef.current.linkThickness;
-        // Links show only for the dot hovered, clicked or dragged.
+        // Links show only for the dot hovered, clicked or dragged; over clustered cards, the dashed lines show them.
+        if (clustered) return { visibility: "hidden" };
         if (state.isHighlighted) return { color: th.gold, size: width + 0.4, zIndex: 1 };
         return { visibility: "hidden" };
       },
@@ -445,6 +493,7 @@ export default function GraphCanvas({
       }
       setLook({ focus: node, linked: new Set(linked) });
       sigma.refresh({ skipIndexation: true });
+      overlayRef.current?.();
     };
     lightRef.current = light;
     hoverRef.current = (key) => {
@@ -462,16 +511,36 @@ export default function GraphCanvas({
       let scale = 0;
       const cards: { key: string; x: number; y: number }[] = [];
       const pills: { key: string; x: number; y: number; compact: boolean }[] = [];
-      if (W && H && hasCardsRef.current && 100 / sigma.getCamera().getState().ratio >= CARDS_FROM_PERCENT - 0.5) {
+      const zoomPercent = 100 / sigma.getCamera().getState().ratio;
+      const layout = arrangement ? cardLayoutRef.current : null;
+      if (W && H && hasCardsRef.current && zoomPercent >= CARDS_FROM_PERCENT - 0.5) {
         const margin = Math.max(CARD_SIZE.width, CARD_SIZE.height);
-        graph.forEachNode((key, attrs) => {
-          if (attrs.kind !== "document") return;
-          const p = sigma.graphToViewport(attrs);
+        const inView = (key: string, at: { x: number; y: number }) => {
+          const p = sigma.graphToViewport(at);
           if (p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin) return;
           cards.push({ key, x: Math.round(p.x), y: Math.round(p.y) });
-        });
+        };
+        if (layout) {
+          for (const [key, at] of layout.positions) if (graph.hasNode(key)) inView(key, draggedRef.current.get(key) ?? at);
+        } else {
+          graph.forEachNode((key, attrs) => {
+            if (attrs.kind === "document") inView(key, attrs);
+          });
+        }
         if (cards.length > MAX_CARDS) cards.length = 0;
-        else if (cards.length) {
+        else if (cards.length && layout) {
+          // The design's growth, 0.55 at 180% to full at 300%, but never past what fits: a card is
+          // one graph unit across in the layout, so that's how wide it may be on screen.
+          const origin = sigma.graphToViewport({ x: 0, y: 0 });
+          const across = sigma.graphToViewport({ x: 1, y: 0 });
+          const fit = Math.hypot(across.x - origin.x, across.y - origin.y) / CARD_SIZE.width;
+          const grown = Math.min(1, Math.max(0, (zoomPercent - CARDS_FROM_PERCENT) / (CARDS_FULL_PERCENT - CARDS_FROM_PERCENT)));
+          scale = Math.min(CARD_MIN_SCALE + (1 - CARD_MIN_SCALE) * grown, fit);
+          if (scale < CARD_READABLE_SCALE) {
+            scale = 0;
+            cards.length = 0;
+          }
+        } else if (cards.length) {
           // Grouped, neighbours are one spacing apart across and 0.87 of it between rows (a
           // hexagonal grid). Free, the typical gap is the median distance to each card's nearest
           // neighbour. A card fits when both its width and its height do.
@@ -495,7 +564,8 @@ export default function GraphCanvas({
         // count, else none, so no two ever overlap however far out the view is zoomed.
         const labels = new Map(groupLabelsRef.current.map((g) => [g.key, g]));
         const placed: { left: number; right: number; top: number; bottom: number }[] = [];
-        const candidates = arrangement.boxes
+        const frames = scale > 0 && layout ? layout.boxes : arrangement.boxes;
+        const candidates = frames
           .map((box) => {
             const top = sigma.graphToViewport({ x: box.x, y: box.y + box.height / 2 });
             const bottom = sigma.graphToViewport({ x: box.x, y: box.y - box.height / 2 });
@@ -521,8 +591,11 @@ export default function GraphCanvas({
         }
       }
       const nowCarded = scale > 0;
-      if (nowCarded !== carded) {
+      const nowClustered = nowCarded && !!layout;
+      if (nowCarded !== carded || nowClustered !== clustered) {
         carded = nowCarded;
+        clustered = nowClustered;
+        clusteredRef.current = nowClustered;
         // Under a card, a press pans the canvas; dragging a hidden dot would only move the card.
         sigma.setSetting("enableNodeDrag", !carded);
         sigma.refresh({ skipIndexation: true });
@@ -544,6 +617,18 @@ export default function GraphCanvas({
       const transforms = new Map<string, string>();
       const cardScale = Math.round(scale * 1000) / 1000;
       for (const c of shown) transforms.set(`card:${c.key}`, `translate(${c.x - CARD_SIZE.width / 2}px, ${c.y - CARD_SIZE.height / 2}px) scale(${cardScale})`);
+      // Over clustered cards, the hovered (or picked) card's links as dashed lines, centre to centre.
+      const path = linkPath.current;
+      if (path) {
+        const from = clustered && focusKey ? shown.find((c) => c.key === focusKey) : undefined;
+        const d = from
+          ? shown
+              .filter((c) => c.key !== from.key && graph.hasNode(c.key) && graph.areNeighbors(from.key, c.key))
+              .map((c) => `M${from.x} ${from.y}L${c.x} ${c.y}`)
+              .join("")
+          : "";
+        if (path.getAttribute("d") !== d) path.setAttribute("d", d);
+      }
       for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y - 10}px) translate(-50%, -100%)`);
       if (focus) {
         const size = focusSizeRef.current;
@@ -567,6 +652,36 @@ export default function GraphCanvas({
           syncOverlay();
         });
       }
+    };
+    overlayRef.current = scheduleOverlay;
+
+    // Dragging a clustered card: it follows the pointer and stays where it's let go, until the layout changes.
+    let stopCardDrag: (() => void) | null = null;
+    startDragRef.current = (key, clientX, clientY) => {
+      const layout = cardLayoutRef.current;
+      const start = clustered && layout ? (draggedRef.current.get(key) ?? layout.positions.get(key)) : undefined;
+      if (!start) return false;
+      const box = element.getBoundingClientRect();
+      const grab = sigma.viewportToGraph({ x: clientX - box.left, y: clientY - box.top });
+      const offset = { x: start.x - grab.x, y: start.y - grab.y };
+      const move = (event: PointerEvent) => {
+        const rect = element.getBoundingClientRect();
+        const at = sigma.viewportToGraph({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+        draggedRef.current.set(key, { x: at.x + offset.x, y: at.y + offset.y });
+        scheduleOverlay();
+      };
+      const stop = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", stop);
+        window.removeEventListener("pointercancel", stop);
+        stopCardDrag = null;
+      };
+      stopCardDrag?.();
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", stop);
+      window.addEventListener("pointercancel", stop);
+      stopCardDrag = stop;
+      return true;
     };
 
     // ---- The ambient layer ----------------------------------------------------------------
@@ -598,6 +713,7 @@ export default function GraphCanvas({
       const time = now / 1000;
       const at = now - cameraMovedAt > 350 ? pointer.current : null;
       let again = false;
+      const subDots = 100 / sigma.getCamera().getState().ratio < SUB_DOTS_BELOW_PERCENT;
       const dimmedNode = (key: string) => (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key));
       const offscreen = (p: ViewportPoint, margin: number) => p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin;
       /** Steps one dot's offset; `push` scales how far the pointer moves it, (wx, wy) is the wave's pull. */
@@ -709,6 +825,18 @@ export default function GraphCanvas({
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // A long document's pages: small dots around it, in its colour, softer.
+          const pages = subDots ? graph.getNodeAttribute(key, "pages") : 0;
+          if (pages > 1) {
+            ctx.globalAlpha = SUB_DOT_ALPHA * (dimmedNode(key) ? 0.3 : 1);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (const o of subDotOffsets(pages, radius + 2)) {
+              ctx.moveTo(x + o.x + SUB_DOT_RADIUS, y + o.y);
+              ctx.arc(x + o.x, y + o.y, SUB_DOT_RADIUS, 0, Math.PI * 2);
+            }
             ctx.fill();
           }
           ctx.globalAlpha = 1;
@@ -899,11 +1027,17 @@ export default function GraphCanvas({
 
     const resize = new ResizeObserver(() => sigma.resize());
     resize.observe(element);
+    // A lost WebGL context switches to the list only if the browser doesn't give it back soon.
+    const stopWatchingContext = watchContextLoss(element, () => onContextLostRef.current?.());
 
     return () => {
+      stopWatchingContext();
       resize.disconnect();
       sigma.getCamera().removeListener("updated", onCamera);
       if (overlayFrame) cancelAnimationFrame(overlayFrame);
+      overlayRef.current = null;
+      stopCardDrag?.();
+      startDragRef.current = null;
       if (zoomFrame) cancelAnimationFrame(zoomFrame);
       if (ambientFrame) cancelAnimationFrame(ambientFrame);
       ambientRef.current = null;
@@ -975,10 +1109,19 @@ export default function GraphCanvas({
   useEffect(() => {
     const sigma = sigmaRef.current;
     if (!sigma || !focus) return;
-    const target = sigma.getNodeDisplayData(focus.id);
+    // With the cards in clusters, the picked card isn't where its (hidden) dot is.
+    const layout = cardLayoutRef.current;
+    const card = clusteredRef.current && layout ? cardPosition(focus.id, layout, draggedRef.current) : undefined;
+    const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(focus.id);
     if (!target) return;
     void sigma.getCamera().animate({ x: target.x, y: target.y }, { duration: prefersReducedMotion() ? 0 : 450 });
   }, [focus]);
+
+  // A new card layout (another grouping, a new document) puts every card back in its place.
+  useEffect(() => {
+    draggedRef.current.clear();
+    overlayRef.current?.();
+  }, [cardLayout]);
 
   // The cards sit over sigma's own layer, so they hand it the wheel (zoom) and a press (pan) as if
   // the pointer were on the canvas. A press that doesn't move is still a click on the card.
@@ -997,6 +1140,10 @@ export default function GraphCanvas({
       press.current = { x: event.clientX, y: event.clientY };
       // Touch goes through sigma's touch handling (below), not its pointer handling.
       if (event.pointerType === "touch" || event.button !== 0) return;
+      // A mouse press on a clustered card drags that card; elsewhere it pans. Touch always pans,
+      // so a finger on a crowded cluster can still move the view.
+      const key = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-card]")?.dataset.card : undefined;
+      if (key && startDragRef.current?.(key, event.clientX, event.clientY)) return;
       target()?.dispatchEvent(new PointerEvent("pointerdown", event));
     };
     const onTouchStart = (event: TouchEvent) => {
@@ -1046,15 +1193,20 @@ export default function GraphCanvas({
   /** Frames one group's block. */
   const zoomToGroup = (key: string) => {
     const sigma = sigmaRef.current;
-    const box = arrangement?.boxes.find((b) => b.key === key);
-    if (!sigma || !box) return;
+    if (!sigma || !arrangement) return;
+    // While the cards show in clusters, the pill sits on the cluster, so that's what to frame.
+    const clustered = clusteredRef.current && !!cardLayoutRef.current;
+    const box = groupFrame(key, arrangement.boxes, clustered ? cardLayoutRef.current!.boxes : null);
+    if (!box) return;
     const a = sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 });
     const b = sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 });
     const centre = sigma.viewportToFramedGraph({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     const { width: W, height: H } = sigma.getDimensions();
     const camera = sigma.getCamera();
     const fit = Math.max(Math.abs(b.x - a.x) / (W * 0.85), Math.abs(b.y - a.y) / (H * 0.75));
-    void camera.animate({ x: centre.x, y: centre.y, ratio: Math.min(MAX_RATIO, Math.max(MIN_RATIO, camera.getState().ratio * fit)) }, { duration: prefersReducedMotion() ? 0 : 450 });
+    // Framing a cluster never zooms out so far that its cards turn back into dots.
+    const widest = clustered ? Math.min(MAX_RATIO, 100 / CARDS_FROM_PERCENT) : MAX_RATIO;
+    void camera.animate({ x: centre.x, y: centre.y, ratio: Math.min(widest, Math.max(MIN_RATIO, camera.getState().ratio * fit)) }, { duration: prefersReducedMotion() ? 0 : 450 });
   };
 
   const labelsByKey = new Map(groupLabels.map((g) => [g.key, g]));
@@ -1078,6 +1230,9 @@ export default function GraphCanvas({
         <canvas ref={ambientCanvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
       </div>
       <div ref={cardLayer} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
+        <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
+          <path ref={linkPath} fill="none" stroke={LINK_GOLD} strokeWidth={1.5} strokeDasharray={LINK_DASH} strokeLinecap="round" />
+        </svg>
         {shownCards.map((key) => {
           const selected = key === selectedId;
           const focused = key === look.focus;
@@ -1092,6 +1247,7 @@ export default function GraphCanvas({
             <button
               key={key}
               ref={placer.ref(`card:${key}`)}
+              data-card={key}
               type="button"
               aria-label={labelOf.get(key)}
               aria-pressed={selected}

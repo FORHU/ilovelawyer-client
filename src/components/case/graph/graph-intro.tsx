@@ -43,31 +43,49 @@ export function CaseOrb({ live, size = 176 }: { live: boolean; size?: number }) 
   );
 }
 
-const INTRO_MS = 1500;
+/** How long the intro holds before it lifts away, as the design times it. */
+const INTRO_MS = 3600;
 const OUT_MS = 450;
 
 /** Laid over the canvas the first time a case's graph opens: the orb reading the documents, then
- * gone. Never in the way: it takes no clicks, and it ends on its own. */
+ * gone. It ends on its own; Skip ends it at once. */
 export function GraphIntro({ count, onDone }: { count: number; onDone: () => void }) {
   const t = useT();
   const [leaving, setLeaving] = useState(false);
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
+    if (skipped) {
+      const done = setTimeout(onDone, OUT_MS);
+      return () => clearTimeout(done);
+    }
     const out = setTimeout(() => setLeaving(true), INTRO_MS);
     const done = setTimeout(onDone, INTRO_MS + OUT_MS);
     return () => {
       clearTimeout(out);
       clearTimeout(done);
     };
-  }, [onDone]);
+  }, [onDone, skipped]);
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-30 grid place-items-center">
-      <div className={`flex flex-col items-center gap-5 ${leaving ? "graph-intro-out" : ""}`}>
+    <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center">
+      <div aria-hidden className={`flex flex-col items-center gap-5 ${leaving ? "graph-intro-out" : ""}`}>
         <CaseOrb live size={220} />
         <div className="motion-rise flex flex-col items-center gap-1 rounded-xl bg-subtle/70 px-4 py-2 backdrop-blur-sm">
-          <span className="text-xl font-semibold">{t("Reading your case")}</span>
-          <span className="text-sm text-ink-2">{count === 1 ? t("1 document") : t("{count} documents", { count: String(count) })}</span>
+          <span className="font-display text-2xl">{t("Reading your case")}</span>
+          <span className="text-sm text-ink-2">{count === 1 ? t("1 item") : t("{count} items", { count: String(count) })}</span>
         </div>
       </div>
+      {!leaving && (
+        <button
+          type="button"
+          onClick={() => {
+            setSkipped(true);
+            setLeaving(true);
+          }}
+          className="pointer-events-auto absolute bottom-6 right-6 h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink-2 shadow-sm hover:border-gold hover:text-ink focus-visible:outline-2"
+        >
+          {t("Skip")}
+        </button>
+      )}
     </div>
   );
 }
