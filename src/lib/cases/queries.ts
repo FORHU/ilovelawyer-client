@@ -52,6 +52,8 @@ export const caseKeys = {
   detail: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "detail", id] as const,
   messages: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "messages", id] as const,
   intake: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "intake", id] as const,
+  evidence: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "evidence", id] as const,
+  evidenceStatus: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "evidence-status", id] as const,
   /** The lawyer check; each answer adds its own entry beneath this one (see readiness.ts). */
   lawyerReadiness: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "lawyer-readiness", id] as const,
 };
@@ -288,6 +290,8 @@ export function useUploadingFiles(caseId: string): File[] {
 }
 
 export function invalidateUploadedDocuments(queryClient: QueryClient, userId: string | undefined, caseId: string) {
+  void queryClient.invalidateQueries({ queryKey: caseKeys.evidence(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.evidenceStatus(userId, caseId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
@@ -329,7 +333,7 @@ export function useUploadForGapMutation(caseId: string) {
   return useMutation({
     mutationFn: ({ file, missingEvidenceId }: { file: File; missingEvidenceId: string }) => uploadDocument(caseId, file, missingEvidenceId),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+      invalidateUploadedDocuments(queryClient, userId, caseId);
       queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "missing-evidence", caseId] });
     },
   });
@@ -342,11 +346,7 @@ export function useDeleteDocumentMutation(caseId: string) {
   const userId = useUserId();
   return useMutation({
     mutationFn: (documentId: string) => deleteDocument(caseId, documentId),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
-    },
+    onSettled: () => invalidateUploadedDocuments(queryClient, userId, caseId),
   });
 }
 
