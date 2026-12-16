@@ -61,7 +61,6 @@
   "Mentioned in": "언급된 문서",
   "Zoom in": "확대",
   "Zoom out": "축소",
-  "Fit to screen": "화면에 맞추기",
   "Open graph settings": "관계도 설정 열기",
   "Close graph settings": "관계도 설정 닫기",
   "Graph settings": "관계도 설정",
@@ -122,5 +121,9 @@
   "Everything in your case": "사건의 모든 자료",
   "This week": "이번 주",
   "Before {month}": "{month} 이전",
-  "More": "더 보기"
+  "More": "더 보기",
+  "Fit whole case": "사건 전체 보기",
+  "New since your last visit": "지난 방문 이후 새로 추가됨",
+  "Small dots are a document's pages": "작은 점은 문서의 페이지입니다",
+  "Whole case": "사건 전체"
 }

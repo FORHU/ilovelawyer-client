@@ -23,13 +23,14 @@ import { GroupByMenu, groupNameLabel, useGroupMode } from "./group-by";
 import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
+import { GraphLegend } from "./graph-legend";
 import { canUseWebGL } from "@/lib/documents/webgl";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
 export const GraphCanvas = dynamic(() => import("./graph-canvas"), {
   ssr: false,
-  loading: () => <div className="size-full animate-pulse bg-subtle" />,
+  loading: () => <div className="size-full animate-pulse bg-graph-stage" />,
 });
 
 export function DepthControl({ depth, onChange }: { depth: number; onChange: (depth: number) => void }) {
@@ -238,12 +239,28 @@ function GraphView({
       node.kind === "document" && attributes
         ? [documentTypeLabel(t, attributes.mimeType, attributes.name), attributes.uploadedAt ? formatDay(attributes.uploadedAt) : null].filter(Boolean).join(" · ")
         : t("{count} documents", { count: String(canvas.edges.filter((e) => e.source === current || e.target === current).length) });
+    const pillButton = "h-8 shrink-0 rounded-full border border-line px-3 text-xs font-semibold hover:border-gold focus-visible:outline-2";
     return (
-      <div className="motion-rise flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-sm shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]">
+      <div className="motion-rise flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-4 pr-1.5 text-sm shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]">
         <span className="min-w-0 truncate">
           <span className="font-semibold">{node.label}</span>
           {detail && <span className="text-ink-2"> · {detail}</span>}
         </span>
+        {node.kind === "document" && (
+          <button type="button" onClick={() => opener.open(current)} className={`${pillButton} bg-ink text-surface hover:bg-ink-soft`}>
+            {t("Open")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            pick(null);
+            zoomActions.current?.fit();
+          }}
+          className={pillButton}
+        >
+          {t("Whole case")}
+        </button>
       </div>
     );
   })();
@@ -265,7 +282,7 @@ function GraphView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-subtle">
+      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-graph-stage">
         <GraphErrorBoundary fallback={null} onError={markDrawFailed}>
           <GraphCanvas
             graph={drawn}
@@ -317,9 +334,7 @@ function GraphView({
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <p aria-hidden className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-surface px-2 py-0.5 text-xs text-ink-2">
-          {t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
-        </p>
+        <GraphLegend hasNew={fresh.size > 0} />
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
@@ -394,7 +409,7 @@ function LocalGraph({
 
   if (isPending || error || !data) {
     return (
-      <div className="relative flex min-h-105 flex-1 flex-col border-t border-line bg-subtle">
+      <div className="relative flex min-h-105 flex-1 flex-col border-t border-line bg-graph-stage">
         <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">{lead}</div>
         {isPending ? (
           <div className="flex-1 motion-safe:animate-pulse" />

@@ -67,14 +67,14 @@ export function GraphFallback({
   const sections = useMemo(() => fallbackSections(graph, groups), [graph, groups]);
   const names = useMemo(() => new Map(graph.nodes.map((n) => [n.key, n.attributes.name])), [graph]);
   return (
-    <div className="min-h-105 flex-1 overflow-y-auto border-t border-line bg-subtle px-4 py-5">
+    <div className="min-h-105 flex-1 overflow-y-auto border-t border-line bg-graph-stage px-4 py-5">
       <p role="status" className="mx-auto mb-4 max-w-2xl text-sm text-ink-2">
         {t("The map can't be drawn in this browser, so here are your documents and how they connect.")}
       </p>
       <div className="mx-auto max-w-2xl space-y-5">
         {sections.map((section) => (
           <section key={section.key} aria-label={section.label ?? undefined}>
-            {section.label && <h3 className="mb-2 text-sm font-semibold">{section.label}</h3>}
+            {section.label && <h3 className="mb-2 font-display text-base">{section.label}</h3>}
             <ul className="space-y-2">
               {section.ids.map((id) => (
                 <FallbackItem key={id} caseId={caseId} documentId={id} name={names.get(id) ?? ""} onOpenDocument={onOpenDocument} />

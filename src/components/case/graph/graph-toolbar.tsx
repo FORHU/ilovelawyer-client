@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, Maximize, Minus, Plus, RotateCcw, Search, Settings2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronRight, Maximize, Minus, MoreHorizontal, Plus, RotateCcw, Search, Settings2, Shuffle, X } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import type { DocumentGraph, EntityType, LinkKind } from "@/lib/documents/graph";
 import { entityTypesIn, kindsIn } from "@/lib/documents/graph-view";
@@ -26,9 +26,10 @@ import { entityTypeLabel, groupLabel, linkKindLabel } from "./labels";
 import { useGraphColors } from "./palette";
 import { useStoredSetting } from "./stored-setting";
 
-// Every control of the graph in one floating bar, top centre: a local graph's way back and depth, Group by, the search, zoom (out, the
-// level, in, fit) and the settings gear, which opens a panel of folding sections under the bar
-// (Filters, Groups, Colors, Display, Forces).
+// Every control of the graph in one floating pill, top centre: a local graph's way back and depth,
+// Group by, zoom (out, the level, in, fit the whole case) and More, which holds the search, the
+// settings (a panel of folding sections under the bar: Filters, Groups, Colors, Display, Forces) and
+// Rearrange.
 
 /** What the viewer has chosen. Kinds are kept as the hidden ones, so a kind that appears later shows. */
 export interface ToolbarState {
@@ -202,6 +203,28 @@ export function GraphToolbar({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const more = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  // More closes on a press outside it or Esc; a search being typed keeps it open.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const away = (event: PointerEvent) => {
+      if (!more.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setMoreOpen(false);
+        moreButton.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [moreOpen]);
   const [sections, setSections] = useState<Set<SectionName>>(new Set(["filters"]));
   const flip = (name: SectionName) => setSections((current) => toggled(current, name));
   const kinds = kindsIn(graph);
@@ -222,7 +245,7 @@ export function GraphToolbar({
 
   // One field in the bar, no border of its own: a search icon, the input, and a clear button once something is typed.
   const search = (
-    <div className="relative flex h-11 w-36 min-w-0 shrink items-center rounded-full transition-colors focus-within:bg-subtle hover:bg-subtle sm:w-72">
+    <div className="relative flex h-11 w-full min-w-0 items-center rounded-full bg-subtle transition-colors focus-within:ring-2 focus-within:ring-gold/40">
       <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-ink-2" />
       <input
         type="search"
@@ -276,10 +299,8 @@ export function GraphToolbar({
             <Divider />
           </>
         )}
-        {search}
         {zoom && (
           <>
-            <Divider className="hidden sm:block" />
             <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden sm:grid`}>
               <Minus aria-hidden className="size-4" />
             </button>
@@ -289,23 +310,67 @@ export function GraphToolbar({
             <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden sm:grid`}>
               <Plus aria-hidden className="size-4" />
             </button>
-            <button type="button" onClick={zoom.fit} aria-label={t("Fit to screen")} title={t("Fit to screen")} className={`${ROUND} hidden sm:grid`}>
+            <button
+              type="button"
+              onClick={zoom.fit}
+              title={t("Fit whole case")}
+              className="flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 hover:bg-subtle hover:text-ink focus-visible:outline-2"
+            >
               <Maximize aria-hidden className="size-4" />
+              <span className="hidden md:inline">{t("Fit whole case")}</span>
+              <span className="sr-only md:hidden">{t("Fit whole case")}</span>
             </button>
+            <Divider />
           </>
         )}
-        <Divider />
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-label={open ? t("Close graph settings") : t("Open graph settings")}
-          title={open ? t("Close graph settings") : t("Open graph settings")}
-          className={`${ROUND} relative ${open ? "bg-subtle text-ink" : ""}`}
-        >
-          <Settings2 aria-hidden className="size-5" />
-          {filtering && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-gold" />}
-        </button>
+        <div ref={more} className="relative">
+          <button
+            ref={moreButton}
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            aria-label={t("More")}
+            title={t("More")}
+            className={`${ROUND} relative ${moreOpen ? "bg-subtle text-ink" : ""}`}
+          >
+            <MoreHorizontal aria-hidden className="size-5" />
+            {(filtering || state.query) && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-gold" />}
+          </button>
+          {moreOpen && (
+            <div
+              role="dialog"
+              aria-label={t("More")}
+              className="absolute right-0 top-full z-20 mt-3 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-1 rounded-2xl border border-line bg-surface p-2 text-sm shadow-lg"
+            >
+              {search}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen((o) => !o);
+                  setMoreOpen(false);
+                }}
+                aria-expanded={open}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left hover:bg-subtle focus-visible:outline-2"
+              >
+                <Settings2 aria-hidden className="size-4 text-ink-2" />
+                <span className="flex-1">{open ? t("Close graph settings") : t("Open graph settings")}</span>
+                {filtering && <span aria-hidden className="size-2 rounded-full bg-gold" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRearrange();
+                  setMoreOpen(false);
+                }}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left hover:bg-subtle focus-visible:outline-2"
+              >
+                <Shuffle aria-hidden className="size-4 text-ink-2" />
+                {t("Rearrange")}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Under the bar: the selection's pill, then found counts, read out as they change. */}

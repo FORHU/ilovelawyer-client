@@ -3,6 +3,8 @@
 /* Design tokens: ilovelawyer consumer prototype v3 */
 @theme {
   --color-page: #ecebe6;
+  /* Behind the case map, as the design draws it. */
+  --color-graph-stage: #e9e8e4;
   --color-surface: #ffffff;
   --color-subtle: #fafaf8;
   --color-chip: #f2f1ec;
@@ -70,6 +72,7 @@
   color-scheme: dark;
 
   --color-page: #0e0e0d;
+  --color-graph-stage: #121211;
   --color-surface: #181817;
   --color-subtle: #131312;
   --color-chip: #262624;
