@@ -48,7 +48,7 @@ export function GraphChat(props: GraphChatProps) {
 
   // Beside the item panel, the bar centres on (and fits) what's left of the canvas.
   const place = props.shifted
-    ? "left-1/2 md:left-[calc((100%-460px)/2)] md:w-[min(560px,calc(100%-460px-1.5rem))]"
+    ? "left-1/2 min-[760px]:left-[calc((100%-460px)/2)] min-[760px]:w-[min(560px,calc(100%-460px-1.5rem))]"
     : "left-1/2";
   return (
     <>
@@ -195,7 +195,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
     <aside
       role="dialog"
       aria-label={t("Ask about your case")}
-      className="absolute inset-y-0 right-0 z-30 flex w-[min(380px,100%)] flex-col border-l border-line bg-surface shadow-2xl motion-safe:animate-[graph-panel-in_180ms_ease-out]"
+      className="absolute inset-x-0 bottom-0 z-30 flex h-[78%] w-full flex-col rounded-t-2xl border-t border-line bg-surface shadow-2xl motion-safe:animate-[graph-sheet-in_200ms_ease-out] min-[760px]:inset-x-auto min-[760px]:inset-y-0 min-[760px]:right-0 min-[760px]:h-auto min-[760px]:w-[380px] min-[760px]:rounded-none min-[760px]:border-l min-[760px]:border-t-0 min-[760px]:motion-safe:animate-[graph-panel-in_180ms_ease-out]"
     >
       <div className="flex items-center gap-2 border-b border-line p-4">
         <h2 className="min-w-0 flex-1 truncate font-display text-lg">{t("Ask about your case")}</h2>

@@ -97,6 +97,11 @@ const FREE_CARD_MIN_SCALE = 0.4;
 /** Most cards drawn at once; past it the dots stay (a very big case zoomed out a little). */
 const MAX_CARDS = 120;
 const ARRANGE_MS = 650;
+/** On a phone (under 640px) the cards draw at 0.84 of their size, as in the design. */
+const PHONE_QUERY = "(max-width: 639px)";
+const PHONE_CARD_SCALE = 0.84;
+/** A flight to one item (the briefing, a chip): the design's 0.8 s. */
+const FLY_MS = 800;
 /** Past this many dots they stay still: the drift would cost more than it gives. */
 const MAX_MOVING = 400;
 /** How long one spark (a dot swelling and its ring spreading) lasts, in seconds. */
@@ -393,6 +398,20 @@ export default function GraphCanvas({
     onContextLostRef.current = onContextLost;
   });
 
+  // Whether the screen is phone-sized now: the cards shrink, and are placed again when it changes (a rotation).
+  const phoneRef = useRef(false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE_QUERY);
+    if (!query) return;
+    const update = () => {
+      phoneRef.current = query.matches;
+      overlayRef.current?.();
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
   const [placer] = useState(() => new Placer());
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
@@ -633,7 +652,7 @@ export default function GraphCanvas({
       }
       const shown = scale > 0 ? cards : [];
       const transforms = new Map<string, string>();
-      const cardScale = Math.round(scale * 1000) / 1000;
+      const cardScale = Math.round(scale * (phoneRef.current ? PHONE_CARD_SCALE : 1) * 1000) / 1000;
       for (const c of shown) transforms.set(`card:${c.key}`, `translate(${c.x - CARD_SIZE.width / 2}px, ${c.y - CARD_SIZE.height / 2}px) scale(${cardScale})`);
       // Over clustered cards, the hovered (or picked) card's links as dashed lines, centre to centre.
       const path = linkPath.current;
@@ -1217,9 +1236,41 @@ export default function GraphCanvas({
     else void camera.reset({ duration });
   };
 
+  /** Flies to one item at `percent` zoom: to its card where the cards sit in clusters at that zoom. Whether
+   * they do is known only once there (too many in view, or too small to read, and the dots stay), so if they
+   * don't, it settles on the item's dot instead. */
+  const flyTo = (key: string, percent: number = CARDS_FROM_PERCENT) => {
+    const sigma = sigmaRef.current;
+    if (!sigma || !sigma.getGraph().hasNode(key)) return;
+    const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, 100 / percent));
+    const layout = cardLayoutRef.current;
+    const carded = hasCardsRef.current && !!layout && !!arrangement && percent >= CARDS_FROM_PERCENT;
+    const card = carded ? cardPosition(key, layout, draggedRef.current) : undefined;
+    const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(key);
+    if (!target) return;
+    const camera = sigma.getCamera();
+    const reduced = prefersReducedMotion();
+    const settle = () => {
+      if (!card || clusteredRef.current || sigmaRef.current !== sigma || !sigma.getGraph().hasNode(key)) return;
+      // Only if the camera is still where this flight left it (no later flight, no pan or zoom since).
+      const at = camera.getState();
+      if (Math.abs(at.x - target.x) > 1e-6 || Math.abs(at.y - target.y) > 1e-6 || Math.abs(at.ratio - ratio) > 1e-6) return;
+      const dot = sigma.getNodeDisplayData(key);
+      if (!dot) return;
+      if (reduced) camera.setState({ x: dot.x, y: dot.y });
+      else void camera.animate({ x: dot.x, y: dot.y }, { duration: 250 });
+    };
+    // The overlay works out the cards on the frame after the camera stops.
+    const afterOverlay = () => window.requestAnimationFrame(() => window.requestAnimationFrame(settle));
+    if (reduced) {
+      camera.setState({ x: target.x, y: target.y, ratio });
+      afterOverlay();
+    } else void camera.animate({ x: target.x, y: target.y, ratio }, { duration: FLY_MS }).then(afterOverlay);
+  };
+
   useLayoutEffect(() => {
     if (!zoomRef) return;
-    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit") };
+    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit"), flyTo };
     return () => {
       zoomRef.current = null;
     };

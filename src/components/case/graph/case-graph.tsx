@@ -29,6 +29,10 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
+import { GreetingHeader } from "./greeting-header";
+import { BriefingBar, useBriefingPlayer } from "./briefing-bar";
+import { buildBriefing, BRIEFING_MAX_STEPS, needsYouCount } from "@/lib/cases/briefing";
+import { useSession } from "@/lib/auth/session";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
@@ -104,6 +108,17 @@ function useMapMarks(caseId: string, graph: DocumentGraph | null, map: CaseMap |
 }
 
 /** The canvas with its details card laid over it. */
+/** Now, read again each minute while `on`, so the greeting and the briefing's days move past midnight. */
+function useMinuteClock(on: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!on) return;
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
 function GraphView({
   caseId,
   graph,
@@ -153,6 +168,7 @@ function GraphView({
   const [settings, setSettings] = useGraphSettings();
   const [rearrange, setRearrange] = useState(0);
   const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
@@ -177,6 +193,15 @@ function GraphView({
     },
     [select],
   );
+  // A chip (the chat's, the panel's Connected to): picks the item and flies to it at the card zoom.
+  const flyPick = useCallback(
+    (key: string) => {
+      select(key);
+      zoomActions.current?.flyTo?.(key);
+    },
+    [select],
+  );
+  const userName = useSession((s) => s.user?.name ?? null);
 
   const canvas = useMemo(
     () =>
@@ -198,7 +223,6 @@ function GraphView({
   // The cards count days from when the page opened.
   const [openedAt] = useState(() => Date.now());
   const statuses = useMemo(() => new Set<CaseMapStatus>(marks?.statusOf.values() ?? []), [marks]);
-  const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
   // Checked after hydration (the server assumes WebGL), and again if the browser takes it away later.
@@ -278,6 +302,44 @@ function GraphView({
   // Every item opens the panel: a document, a name dot, a date or a missing item.
   const showPanel = !!current && panelOpen;
   const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
+
+  // The greeting and today's briefing: the case's whole map only, never a local graph.
+  const greeting = main && !!map;
+  const sidePanelOpen = showPanel || assistantOpen;
+  const onCanvas = useMemo(() => new Set(canvas.nodes.map((n) => n.key)), [canvas]);
+  // One clock for the greeting and the briefing, read again each minute (a page left open past midnight).
+  const now = useMinuteClock(greeting);
+  // The steps from the map's own marks (new stays new for the visit), for items drawn on the canvas only:
+  // Play shows only when there's something to play, and plays exactly these.
+  const statusOf = marks?.statusOf;
+  const briefingSteps = useMemo(() => {
+    if (!map) return [];
+    return buildBriefing(
+      map.items.filter((item) => onCanvas.has(nodeKeyOf(item))),
+      now,
+      BRIEFING_MAX_STEPS,
+      localTimeZone(),
+      statusOf,
+    );
+  }, [map, onCanvas, now, statusOf]);
+  const needsYou = useMemo(() => (map ? needsYouCount(map.items, now, localTimeZone(), statusOf) : 0), [map, now, statusOf]);
+  // Each step picks its item without opening its panel, and flies to it at the card zoom.
+  const showStep = useCallback((key: string) => {
+    setSelected(key);
+    setPanelOpen(false);
+    zoomActions.current?.flyTo?.(key);
+  }, []);
+  // Ending it lets go of the last step's item, unless the client opened an item's panel along the way.
+  const endBriefing = useCallback(() => {
+    if (!showPanel) setSelected(null);
+  }, [showPanel]);
+  const briefing = useBriefingPlayer({ isOnMap: (key) => onCanvas.has(key), onShow: showStep, onEnd: endBriefing, hold: sidePanelOpen });
+  const { play: startBriefing } = briefing;
+  const playBriefing = useCallback(() => {
+    setPanelOpen(false);
+    setAssistantOpen(false);
+    startBriefing(briefingSteps);
+  }, [briefingSteps, startBriefing]);
 
   // Esc lets go of the selection (when a panel is open, the panel takes Esc first).
   useEffect(() => {
@@ -407,10 +469,30 @@ function GraphView({
             fit: () => zoomActions.current?.fit(),
           }}
           shifted={assistantOpen ? "assistant" : showPanel}
-          selection={selection}
+          selection={briefing.state ? null : selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <GraphLegend statuses={statuses} raised={!!chat} />
+        {greeting && (
+          <GreetingHeader name={userName} now={now} needsYou={needsYou} canPlay={briefingSteps.length > 0} onPlay={playBriefing} className={sidePanelOpen ? "hidden" : "absolute left-3 top-3 hidden xl:flex"} />
+        )}
+        {/* Bottom left: the folded greeting (small screens, or beside a side panel) over what the marks mean. */}
+        <div
+          className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""} ${briefing.state ? "hidden" : ""}`}
+        >
+          {greeting && <GreetingHeader variant="pill" name={userName} now={now} needsYou={needsYou} canPlay={briefingSteps.length > 0} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}
+          <GraphLegend statuses={statuses} />
+        </div>
+        {briefing.state && (
+          <BriefingBar
+            state={briefing.state}
+            barRef={briefing.bar}
+            onNext={briefing.next}
+            onTogglePause={briefing.togglePause}
+            onClose={briefing.close}
+            held={sidePanelOpen}
+            className={`absolute bottom-3 left-3 sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "right-[4.5rem] sm:bottom-[5.25rem]" : "right-3"} ${assistantOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-380px)/2)]" : showPanel ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
+          />
+        )}
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
@@ -430,7 +512,7 @@ function GraphView({
               pick(null);
               onShowLocal(id);
             }}
-            onSelect={pick}
+            onSelect={flyPick}
             onAsk={
               chat
                 ? () => {
@@ -449,7 +531,7 @@ function GraphView({
             onTargetChange={setAskTarget}
             open={assistantOpen}
             onOpenChange={openAssistant}
-            onPick={pick}
+            onPick={flyPick}
             shifted={showPanel}
           />
         )}
