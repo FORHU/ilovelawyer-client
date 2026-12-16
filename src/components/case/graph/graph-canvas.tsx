@@ -97,6 +97,8 @@ const FREE_CARD_MIN_SCALE = 0.4;
 /** Most cards drawn at once; past it the dots stay (a very big case zoomed out a little). */
 const MAX_CARDS = 120;
 const ARRANGE_MS = 650;
+/** A flight to one item (the briefing, a chip): the design's 0.8 s. */
+const FLY_MS = 800;
 /** Past this many dots they stay still: the drift would cost more than it gives. */
 const MAX_MOVING = 400;
 /** How long one spark (a dot swelling and its ring spreading) lasts, in seconds. */
@@ -1217,9 +1219,24 @@ export default function GraphCanvas({
     else void camera.reset({ duration });
   };
 
+  /** Flies to one item at `percent` zoom: to its card where the cards sit in clusters at that zoom. */
+  const flyTo = (key: string, percent: number = CARDS_FROM_PERCENT) => {
+    const sigma = sigmaRef.current;
+    if (!sigma || !sigma.getGraph().hasNode(key)) return;
+    const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, 100 / percent));
+    const layout = cardLayoutRef.current;
+    const carded = !!layout && !!arrangement && percent >= CARDS_FROM_PERCENT;
+    const card = carded ? cardPosition(key, layout, draggedRef.current) : undefined;
+    const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(key);
+    if (!target) return;
+    const camera = sigma.getCamera();
+    if (prefersReducedMotion()) camera.setState({ x: target.x, y: target.y, ratio });
+    else void camera.animate({ x: target.x, y: target.y, ratio }, { duration: FLY_MS });
+  };
+
   useLayoutEffect(() => {
     if (!zoomRef) return;
-    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit") };
+    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit"), flyTo };
     return () => {
       zoomRef.current = null;
     };

@@ -29,6 +29,8 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
+import { GreetingHeader } from "./greeting-header";
+import { useSession } from "@/lib/auth/session";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
@@ -153,6 +155,7 @@ function GraphView({
   const [settings, setSettings] = useGraphSettings();
   const [rearrange, setRearrange] = useState(0);
   const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
@@ -177,6 +180,15 @@ function GraphView({
     },
     [select],
   );
+  // A chip (the chat's, the panel's Connected to): picks the item and flies to it at the card zoom.
+  const flyPick = useCallback(
+    (key: string) => {
+      select(key);
+      zoomActions.current?.flyTo?.(key);
+    },
+    [select],
+  );
+  const userName = useSession((s) => s.user?.name ?? null);
 
   const canvas = useMemo(
     () =>
@@ -198,7 +210,6 @@ function GraphView({
   // The cards count days from when the page opened.
   const [openedAt] = useState(() => Date.now());
   const statuses = useMemo(() => new Set<CaseMapStatus>(marks?.statusOf.values() ?? []), [marks]);
-  const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
   // Checked after hydration (the server assumes WebGL), and again if the browser takes it away later.
@@ -278,6 +289,11 @@ function GraphView({
   // Every item opens the panel: a document, a name dot, a date or a missing item.
   const showPanel = !!current && panelOpen;
   const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
+
+  // The greeting and today's briefing: the case's whole map only, never a local graph.
+  const greeting = main && !!map;
+  const sidePanelOpen = showPanel || assistantOpen;
+  const playBriefing = useCallback(() => {}, []);
 
   // Esc lets go of the selection (when a panel is open, the panel takes Esc first).
   useEffect(() => {
@@ -410,7 +426,14 @@ function GraphView({
           selection={selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
-        <GraphLegend statuses={statuses} raised={!!chat} />
+        {greeting && (
+          <GreetingHeader name={userName} items={map!.items} onPlay={playBriefing} className={sidePanelOpen ? "hidden" : "absolute left-3 top-3 hidden xl:flex"} />
+        )}
+        {/* Bottom left: the folded greeting (small screens, or beside a side panel) over what the marks mean. */}
+        <div className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""}`}>
+          {greeting && <GreetingHeader variant="pill" name={userName} items={map!.items} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}
+          <GraphLegend statuses={statuses} />
+        </div>
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
@@ -430,7 +453,7 @@ function GraphView({
               pick(null);
               onShowLocal(id);
             }}
-            onSelect={pick}
+            onSelect={flyPick}
             onAsk={
               chat
                 ? () => {
@@ -449,7 +472,7 @@ function GraphView({
             onTargetChange={setAskTarget}
             open={assistantOpen}
             onOpenChange={openAssistant}
-            onPick={pick}
+            onPick={flyPick}
             shifted={showPanel}
           />
         )}

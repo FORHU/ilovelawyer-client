@@ -151,6 +151,8 @@ export interface GraphZoom {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  /** Flies the camera to one item, at the card zoom (180%) unless `percent` says otherwise. */
+  flyTo?: (key: string, percent?: number) => void;
 }
 
 function Divider({ className = "" }: { className?: string }) {
