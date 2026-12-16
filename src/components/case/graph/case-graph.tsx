@@ -18,7 +18,7 @@ import { useOpenDocument } from "../document-row";
 type DocumentOpener = Pick<ReturnType<typeof useOpenDocument>, "open" | "openingId" | "errorFor">;
 import { useGraphTheme, useGroupPalette } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
-import { NodeCard } from "./node-card";
+import { ItemPanel } from "./node-card";
 import { DocumentGlance, GLANCE_SIZE, type CardLook } from "./graph-glance";
 import { documentTypeLabel } from "./labels";
 import { formatDay } from "@/lib/format";
@@ -30,6 +30,7 @@ import { GraphLegend } from "./graph-legend";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
 import { canUseWebGL } from "@/lib/documents/webgl";
+import type { CaseDocument } from "@/lib/types";
 import { clusterBoxes, clusterCards } from "@/lib/documents/card-cluster";
 
 // sigma needs WebGL and a window: never rendered on the server.
@@ -114,9 +115,12 @@ function GraphView({
   map = null,
   marks = null,
   onItemAction,
+  documents,
 }: {
   caseId: string;
   graph: DocumentGraph;
+  /** The case's own documents, for each one's note. */
+  documents?: readonly CaseDocument[];
   /** The case map the graph was merged with (withMapItems): statuses, and what's new since the last visit. */
   map?: CaseMap | null;
   /** The map's marks (useMapMarks): what's new, what needs the client, each item's status. */
@@ -250,7 +254,9 @@ function GraphView({
   const documentCount = useMemo(() => graph.nodes.filter((n) => isDocumentNode(n.attributes)).length, [graph]);
   const { linkCount } = graph.attributes;
   const currentIsDocument = !!current && isDocumentNode(attributesOf.get(current));
-  const showPanel = !!current && panelOpen && currentIsDocument;
+  // Every item opens the panel: a document, a name dot, a date or a missing item.
+  const showPanel = !!current && panelOpen;
+  const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
 
   // Esc lets go of the selection (when the panel is open, the panel takes Esc first).
   useEffect(() => {
@@ -387,10 +393,14 @@ function GraphView({
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
-          <NodeCard
+          <ItemPanel
             caseId={caseId}
             graph={graph}
             documentId={current}
+            item={itemOf.get(current)}
+            document={documentOf.get(current)}
+            now={openedAt}
+            onItemAction={onItemAction}
             onClose={close}
             onOpenDocument={opener.open}
             openingId={opener.openingId}
@@ -410,12 +420,14 @@ function GraphView({
 function LocalGraph({
   caseId,
   documentId,
+  documents,
   onBack,
   opener,
   onShowLocal,
 }: {
   caseId: string;
   documentId: string;
+  documents: readonly CaseDocument[];
   onBack: () => void;
   opener: DocumentOpener;
   onShowLocal: (documentId: string) => void;
@@ -471,7 +483,7 @@ function LocalGraph({
     );
   }
   // Keyed by its centre: "Show local graph" from inside it starts afresh around the new document.
-  return <GraphView key={documentId} caseId={caseId} graph={data} centerId={documentId} opener={opener} onShowLocal={onShowLocal} lead={lead} groupMode={groupMode} />;
+  return <GraphView key={documentId} caseId={caseId} graph={data} documents={documents} centerId={documentId} opener={opener} onShowLocal={onShowLocal} lead={lead} groupMode={groupMode} />;
 }
 
 /** The Graph tab: every document in the case as a dot, linked to the documents it belongs with.
@@ -484,7 +496,7 @@ export function CaseGraph({
   onConfirmDate,
 }: {
   caseId: string;
-  documents: readonly { id: string; name: string; status: string; uploadedAt: string }[];
+  documents: readonly CaseDocument[];
   /** Goes to the upload (the Documents tab), from the empty state and a missing item's Upload it. */
   onUpload?: () => void;
   /** Goes to where the client checks their dates (the Overview tab's timeline), from a date's Confirm the date. */
@@ -514,7 +526,7 @@ export function CaseGraph({
   if (localId) {
     return (
       <>
-        <LocalGraph caseId={caseId} documentId={localId} onBack={() => setLocalId(null)} opener={opener} onShowLocal={setLocalId} />
+        <LocalGraph caseId={caseId} documentId={localId} documents={documents} onBack={() => setLocalId(null)} opener={opener} onShowLocal={setLocalId} />
         {opener.modal}
       </>
     );
@@ -532,6 +544,7 @@ export function CaseGraph({
       <GraphView
         caseId={caseId}
         graph={shown}
+        documents={documents}
         map={map}
         marks={marks}
         opener={opener}

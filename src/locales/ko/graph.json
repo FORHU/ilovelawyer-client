@@ -50,7 +50,6 @@
   "Open document": "문서 열기",
   "Show local graph": "주변 관계도 보기",
   "Connections": "연결",
-  "Found in this document": "이 문서에서 찾은 내용",
   "Search documents and names": "문서와 이름 검색",
   "Nothing found": "찾은 항목 없음",
   "{count} found": "{count}개 찾음",
@@ -145,5 +144,16 @@
   "Upload it": "올리기",
   "Confirm the date": "날짜 확인",
   "1 day left": "1일 남음",
-  "{count} days left": "{count}일 남음"
+  "{count} days left": "{count}일 남음",
+  "In plain words": "쉽게 말하면",
+  "We're still reading this one": "아직 이 문서를 읽고 있어요",
+  "Key facts": "핵심 사실",
+  "Where to find it": "찾을 수 있는 곳",
+  "A photo": "사진",
+  "A file you have": "가지고 있는 파일",
+  "Your email": "이메일",
+  "A voice memo": "음성 메모",
+  "I don't have this": "없어요",
+  "Could not save that. Try again.": "저장하지 못했어요. 다시 시도해 주세요.",
+  "Connected to": "연결된 항목"
 }
