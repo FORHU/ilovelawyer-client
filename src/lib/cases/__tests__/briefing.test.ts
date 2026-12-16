@@ -82,6 +82,19 @@ describe("today's briefing", () => {
     expect(needsYouCount([date("a", "2026-12-18"), date("far", "2026-12-30"), missing("m", null), fresh("n", "2026-12-15T00:00:00.000Z")], NOW, "UTC")).toBe(2);
   });
 
+  it("goes by the map's own marks when given: an item kept new for this visit stays a new step", () => {
+    const reloaded = item({ id: "doc:up", title: "up", status: "seen", addedAt: "2026-12-16T08:00:00.000Z", documentId: "up" });
+    expect(buildBriefing([reloaded], NOW, 5, "UTC")).toEqual([]);
+    const statusOf = new Map([["up", "new" as const]]);
+    expect(buildBriefing([reloaded], NOW, 5, "UTC", statusOf)).toEqual([{ itemId: "up", kind: "new", title: "up", days: null }]);
+  });
+
+  it("a date counts as due only while it needs the client, as the map's Needs you filter has it", () => {
+    const settled = item({ id: "date:s", kind: "date", title: "s", date: "2026-12-18T00:00:00.000Z", status: "none" });
+    expect(buildBriefing([settled], NOW, 5, "UTC")).toEqual([]);
+    expect(needsYouCount([settled, missing("m", null)], NOW, "UTC")).toBe(1);
+  });
+
   it("greetingPart: 04:59 gives evening, 05:00 morning, 12:00 afternoon, 18:00 evening", () => {
     const at = (h: number, m: number) => new Date(2026, 11, 16, h, m);
     expect(greetingPart(at(4, 59))).toBe("evening");

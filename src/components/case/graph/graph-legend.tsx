@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import type { CaseMapStatus } from "@/lib/cases/case-map";
@@ -24,6 +24,26 @@ export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus>
   const shown = (["need", "new", "seen", "missing"] as const).filter((s) => statuses.has(s));
   // On a phone the legend folds behind an info button.
   const [open, setOpen] = useState(false);
+  const folded = useRef<HTMLDivElement>(null);
+  // The opened list closes on a press outside it or Esc (ahead of the map's own Esc, so the selection stays).
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!folded.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [open]);
   const entries = (
     <>
       {shown.map((status) => (
@@ -44,9 +64,10 @@ export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus>
   );
   return (
     <>
-      <div className="relative sm:hidden">
+      <div ref={folded} className="relative sm:hidden">
+        {/* Beside the button, not above it, so it never covers the greeting over it. */}
         {open && (
-          <div className="absolute bottom-full left-0 mb-2 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-1.5 rounded-2xl bg-surface px-3 py-2 text-xs text-ink-2 shadow-lg">{entries}</div>
+          <div className="pointer-events-auto absolute bottom-0 left-full ml-2 flex w-max max-w-[calc(100vw-4.5rem)] flex-col gap-1.5 rounded-2xl bg-surface px-3 py-2 text-xs text-ink-2 shadow-lg">{entries}</div>
         )}
         <button
           type="button"

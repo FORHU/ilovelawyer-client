@@ -1,6 +1,6 @@
 import { localTimeZone } from "../documents/graph-groups";
 import { cardContent } from "./card-content";
-import { nodeKeyOf, type CaseMapItem } from "./case-map";
+import { nodeKeyOf, type CaseMapItem, type CaseMapStatus } from "./case-map";
 
 // Today's briefing on the Graph tab: a short tour of what needs the client, built from the case map by
 // fixed rules (no AI). Dates due within a week come first, soonest first; then what's still missing,
@@ -24,9 +24,14 @@ const time = (iso: string | null): number | null => {
   return Number.isNaN(t) ? null : t;
 };
 
-/** A date due from today to DUE_WITHIN_DAYS days out: its days left, else null. */
-function dueIn(item: CaseMapItem, now: Date, timeZone: string): number | null {
-  if (item.kind !== "date") return null;
+/** The map's marks (keepFresh's statusOf, by node key), else the item's own status from the API. */
+export type StatusOf = ReadonlyMap<string, CaseMapStatus>;
+const statusIn = (item: CaseMapItem, statusOf?: StatusOf): CaseMapStatus => statusOf?.get(nodeKeyOf(item)) ?? item.status;
+
+/** A date that needs the client (as the Needs you filter has it) and falls from today to DUE_WITHIN_DAYS
+ * days out: its days left, else null. */
+function dueIn(item: CaseMapItem, now: Date, timeZone: string, statusOf?: StatusOf): number | null {
+  if (item.kind !== "date" || statusIn(item, statusOf) !== "need") return null;
   const left = cardContent(item, now, timeZone).daysLeft;
   return left != null && left <= DUE_WITHIN_DAYS ? left : null;
 }
@@ -41,26 +46,33 @@ function byAdded(newest: boolean) {
   };
 }
 
-export function buildBriefing(items: readonly CaseMapItem[], now: Date, max: number = BRIEFING_MAX_STEPS, timeZone: string = localTimeZone()): BriefingStep[] {
+/** `statusOf` is the map's own marks, so an item kept new for this visit (after a reload) stays new. */
+export function buildBriefing(
+  items: readonly CaseMapItem[],
+  now: Date,
+  max: number = BRIEFING_MAX_STEPS,
+  timeZone: string = localTimeZone(),
+  statusOf?: StatusOf,
+): BriefingStep[] {
   const due = items
-    .map((item) => ({ item, days: dueIn(item, now, timeZone) }))
+    .map((item) => ({ item, days: dueIn(item, now, timeZone, statusOf) }))
     .filter((d): d is { item: CaseMapItem; days: number } => d.days != null)
     .sort((a, b) => a.days - b.days)
     .map(({ item, days }): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "due", title: item.title, days }));
   const missing = items
-    .filter((item) => item.kind === "missing")
+    .filter((item) => statusIn(item, statusOf) === "missing")
     .sort(byAdded(false))
     .map((item): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "missing", title: item.title, days: null }));
   const fresh = items
-    .filter((item) => item.status === "new" && item.kind !== "missing" && dueIn(item, now, timeZone) == null)
+    .filter((item) => statusIn(item, statusOf) === "new")
     .sort(byAdded(true))
     .map((item): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "new", title: item.title, days: null }));
   return [...due, ...missing, ...fresh].slice(0, Math.max(0, max));
 }
 
 /** How many things need the client this week: dates due within a week and missing items. */
-export function needsYouCount(items: readonly CaseMapItem[], now: Date, timeZone: string = localTimeZone()): number {
-  return items.filter((item) => item.kind === "missing" || dueIn(item, now, timeZone) != null).length;
+export function needsYouCount(items: readonly CaseMapItem[], now: Date, timeZone: string = localTimeZone(), statusOf?: StatusOf): number {
+  return items.filter((item) => statusIn(item, statusOf) === "missing" || dueIn(item, now, timeZone, statusOf) != null).length;
 }
 
 /** The greeting by the viewer's own clock: morning from 05:00, afternoon from 12:00, evening from 18:00. */

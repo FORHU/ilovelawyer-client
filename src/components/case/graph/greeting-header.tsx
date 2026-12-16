@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
-import { buildBriefing, greetingPart, needsYouCount } from "@/lib/cases/briefing";
-import type { CaseMapItem } from "@/lib/cases/case-map";
+import { greetingPart } from "@/lib/cases/briefing";
 import { firstName, formatDayLocal } from "@/lib/format";
 
 /** "JR" from "Joel Ralph", "J" from "Joel"; null with no name. */
@@ -17,10 +16,8 @@ function initialsOf(name: string | null): string | null {
     .join("");
 }
 
-function useGreeting(name: string | null, items: readonly CaseMapItem[]) {
+function useGreeting(name: string | null, now: Date, count: number) {
   const t = useT();
-  // The page's own clock: read once, so the words don't change under the client while they read.
-  const [now] = useState(() => new Date());
   const first = firstName(name);
   const part = greetingPart(now);
   const hello =
@@ -35,10 +32,9 @@ function useGreeting(name: string | null, items: readonly CaseMapItem[]) {
         : first
           ? t("Good evening, {name}", { name: first })
           : t("Good evening");
-  const count = needsYouCount(items, now);
   const summary =
     count === 0 ? t("Nothing needs you this week") : count === 1 ? t("1 thing needs you this week") : t("{count} things need you this week", { count: String(count) });
-  return { hello, summary, day: formatDayLocal(now.toISOString()), initials: initialsOf(name), canPlay: buildBriefing(items, now).length > 0 };
+  return { hello, summary, day: formatDayLocal(now.toISOString()), initials: initialsOf(name) };
 }
 
 function PlayButton({ onPlay, label }: { onPlay: () => void; label: string }) {
@@ -70,20 +66,27 @@ function Avatar({ initials }: { initials: string | null }) {
  */
 export function GreetingHeader({
   name,
-  items,
+  now,
+  needsYou,
+  canPlay,
   onPlay,
   variant = "card",
   className = "",
 }: {
   /** The signed-in client's name; null shows the greeting without one. */
   name: string | null;
-  items: readonly CaseMapItem[];
+  /** The map's clock (case-graph reads it each minute). */
+  now: Date;
+  /** How many things need the client this week (needsYouCount). */
+  needsYou: number;
+  /** Whether today's briefing has a step to play on the canvas as drawn. */
+  canPlay: boolean;
   onPlay: () => void;
   variant?: "card" | "pill";
   className?: string;
 }) {
   const t = useT();
-  const { hello, summary, day, initials, canPlay } = useGreeting(name, items);
+  const { hello, summary, day, initials } = useGreeting(name, now, needsYou);
   const [expanded, setExpanded] = useState(false);
   const pill = useRef<HTMLDivElement>(null);
   // The opened pill closes on a press outside it or Esc.
@@ -99,10 +102,11 @@ export function GreetingHeader({
       }
     };
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", escape);
+    // In the capture phase, ahead of the map's own Esc (which would also let go of the selection).
+    document.addEventListener("keydown", escape, true);
     return () => {
       document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", escape, true);
     };
   }, [expanded]);
 

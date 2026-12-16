@@ -16,6 +16,18 @@ export interface BriefingState {
   steps: BriefingStep[];
   index: number;
   paused: boolean;
+  /** The step was reached by skipping past an item that left the map while paused: it isn't shown (the
+   * camera stays, an open panel stays) until the client resumes or presses Next. */
+  quiet?: boolean;
+}
+
+/** Past a step whose item has left the map, to the next one still on it (null past the end). Skipping while
+ * paused is quiet. The same state when the step's item is still there. */
+export function skipOffMap(state: BriefingState, isOnMap: (key: string) => boolean): BriefingState | null {
+  const key = state.steps[state.index]?.itemId;
+  if (!key || isOnMap(key)) return state;
+  const later = state.steps.findIndex((step, i) => i > state.index && isOnMap(step.itemId));
+  return later < 0 ? null : { ...state, index: later, quiet: state.paused };
 }
 
 /**
@@ -41,9 +53,10 @@ export function useBriefingPlayer({
   // Ending it (Close, Esc, Finish) calls onEnd once, from the effect below.
   const close = useCallback(() => setState(null), []);
   const next = useCallback(() => {
-    setState((s) => (s && s.index + 1 < s.steps.length ? { ...s, index: s.index + 1 } : null));
+    setState((s) => (s && s.index + 1 < s.steps.length ? { ...s, index: s.index + 1, quiet: false } : null));
   }, []);
-  const togglePause = useCallback(() => setState((s) => (s ? { ...s, paused: !s.paused } : s)), []);
+  // Resuming shows a step that was reached quietly.
+  const togglePause = useCallback(() => setState((s) => (s ? { ...s, paused: !s.paused, quiet: false } : s)), []);
 
   // The last step's Next (Finish), or skipping past the end, ends it as Close does.
   const wasPlaying = useRef(false);
@@ -56,18 +69,18 @@ export function useBriefingPlayer({
   }, [state, onEnd]);
 
   // A step whose item has left the map (removed, filtered out) is skipped, now or mid-step.
-  const key = state ? state.steps[state.index]?.itemId : undefined;
-  if (state && key && !isOnMap(key)) {
-    const later = state.steps.findIndex((step, i) => i > state.index && isOnMap(step.itemId));
-    setState(later < 0 ? null : { ...state, index: later });
+  if (state) {
+    const skipped = skipOffMap(state, isOnMap);
+    if (skipped !== state) setState(skipped);
   }
+  const key = state ? state.steps[state.index]?.itemId : undefined;
 
   // Each step shows its item.
   const onShowRef = useRef(onShow);
   useEffect(() => {
     onShowRef.current = onShow;
   });
-  const shown = key && isOnMap(key) ? key : null;
+  const shown = key && isOnMap(key) && !state?.quiet ? key : null;
   useEffect(() => {
     if (shown) onShowRef.current(shown);
   }, [shown, state?.index]);
@@ -85,6 +98,10 @@ export function useBriefingPlayer({
 
   // Focus moving into a dialog or a text box (the chat bar) outside the bar pauses it; Esc closes it.
   const open = !!state;
+  const holdRef = useRef(hold);
+  useEffect(() => {
+    holdRef.current = hold;
+  });
   useEffect(() => {
     if (!open) return;
     const onFocus = (event: FocusEvent) => {
@@ -94,9 +111,12 @@ export function useBriefingPlayer({
         setState((s) => (s && !s.paused ? { ...s, paused: true } : s));
       }
     };
-    // In the capture phase, ahead of the map's own Esc (which lets go of the selection).
+    // In the capture phase, ahead of the map's own Esc (which lets go of the selection). An open side panel
+    // or a dialog takes Esc first: the briefing stays, paused.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || holdRef.current) return;
+      const focused = document.activeElement;
+      if (focused instanceof Element && !bar.current?.contains(focused) && focused.closest("[role='dialog'], [role='alertdialog']")) return;
       event.preventDefault();
       close();
     };
@@ -118,9 +138,12 @@ export function BriefingBar({
   onTogglePause,
   onClose,
   barRef,
+  held = false,
   className = "",
 }: {
   state: BriefingState;
+  /** A side panel is open: the briefing stays paused until it closes. */
+  held?: boolean;
   onNext: () => void;
   onTogglePause: () => void;
   onClose: () => void;
@@ -142,7 +165,7 @@ export function BriefingBar({
       : step.kind === "missing"
         ? t("We still need {title}", { title: step.title })
         : t("{title} was added", { title: step.title });
-  const round = "grid size-9 shrink-0 place-items-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface focus-visible:outline-2 focus-visible:outline-surface";
+  const round = "grid size-9 shrink-0 place-items-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface focus-visible:outline-2 focus-visible:outline-surface disabled:pointer-events-none disabled:opacity-40";
 
   return (
     <div
@@ -166,7 +189,7 @@ export function BriefingBar({
           {line}
         </p>
       </div>
-      <button type="button" onClick={onTogglePause} aria-label={paused ? t("Resume briefing") : t("Pause briefing")} title={paused ? t("Resume briefing") : t("Pause briefing")} className={round}>
+      <button type="button" onClick={onTogglePause} disabled={held && paused} aria-label={paused ? t("Resume briefing") : t("Pause briefing")} title={paused ? t("Resume briefing") : t("Pause briefing")} className={round}>
         {paused ? <Play aria-hidden className="size-4 fill-current" /> : <Pause aria-hidden className="size-4 fill-current" />}
       </button>
       <button

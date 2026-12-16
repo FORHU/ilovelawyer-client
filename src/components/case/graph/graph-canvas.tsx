@@ -1236,19 +1236,36 @@ export default function GraphCanvas({
     else void camera.reset({ duration });
   };
 
-  /** Flies to one item at `percent` zoom: to its card where the cards sit in clusters at that zoom. */
+  /** Flies to one item at `percent` zoom: to its card where the cards sit in clusters at that zoom. Whether
+   * they do is known only once there (too many in view, or too small to read, and the dots stay), so if they
+   * don't, it settles on the item's dot instead. */
   const flyTo = (key: string, percent: number = CARDS_FROM_PERCENT) => {
     const sigma = sigmaRef.current;
     if (!sigma || !sigma.getGraph().hasNode(key)) return;
     const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, 100 / percent));
     const layout = cardLayoutRef.current;
-    const carded = !!layout && !!arrangement && percent >= CARDS_FROM_PERCENT;
+    const carded = hasCardsRef.current && !!layout && !!arrangement && percent >= CARDS_FROM_PERCENT;
     const card = carded ? cardPosition(key, layout, draggedRef.current) : undefined;
     const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(key);
     if (!target) return;
     const camera = sigma.getCamera();
-    if (prefersReducedMotion()) camera.setState({ x: target.x, y: target.y, ratio });
-    else void camera.animate({ x: target.x, y: target.y, ratio }, { duration: FLY_MS });
+    const reduced = prefersReducedMotion();
+    const settle = () => {
+      if (!card || clusteredRef.current || sigmaRef.current !== sigma || !sigma.getGraph().hasNode(key)) return;
+      // Only if the camera is still where this flight left it (no later flight, no pan or zoom since).
+      const at = camera.getState();
+      if (Math.abs(at.x - target.x) > 1e-6 || Math.abs(at.y - target.y) > 1e-6 || Math.abs(at.ratio - ratio) > 1e-6) return;
+      const dot = sigma.getNodeDisplayData(key);
+      if (!dot) return;
+      if (reduced) camera.setState({ x: dot.x, y: dot.y });
+      else void camera.animate({ x: dot.x, y: dot.y }, { duration: 250 });
+    };
+    // The overlay works out the cards on the frame after the camera stops.
+    const afterOverlay = () => window.requestAnimationFrame(() => window.requestAnimationFrame(settle));
+    if (reduced) {
+      camera.setState({ x: target.x, y: target.y, ratio });
+      afterOverlay();
+    } else void camera.animate({ x: target.x, y: target.y, ratio }, { duration: FLY_MS }).then(afterOverlay);
   };
 
   useLayoutEffect(() => {
