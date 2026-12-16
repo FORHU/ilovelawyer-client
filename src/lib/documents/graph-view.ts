@@ -21,6 +21,8 @@ export interface CanvasNode {
   /** The document's group, by its place in the legend; -1 for none (and for every name dot). */
   group: number;
   kind: "document" | "entity";
+  /** A document's pages (0 when unknown, and for a name dot): each past the first gets a small dot. */
+  pages?: number;
 }
 
 export interface CanvasEdge {
@@ -119,6 +121,7 @@ export function toCanvasGraph(graph: DocumentGraph, options: GraphViewOptions): 
       size: nodeSize(n.attributes.pageRank, n.attributes.degree),
       group: n.attributes.community != null ? (groupIndex.get(n.attributes.community) ?? -1) : -1,
       kind: "document" as const,
+      pages: n.attributes.pageCount ?? 0,
     }));
   return { nodes: [...documentNodes, ...entityNodes], edges };
 }

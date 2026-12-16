@@ -14,6 +14,7 @@ import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
 import type { GraphZoom } from "./graph-toolbar";
 import { useGroupPalette, type GraphTheme } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
+import { subDotOffsets } from "@/lib/documents/sub-dots";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -59,6 +60,8 @@ interface NodeAttrs {
   /** The document's group colour's place; -1 for none. */
   group: number;
   kind: string;
+  /** A document's pages, for its small dots; 0 when unknown. */
+  pages: number;
   fixed?: boolean;
   [key: string]: unknown;
 }
@@ -76,6 +79,11 @@ const CARDS_FROM_PERCENT = 180;
 /** Clustered cards grow from CARD_MIN_SCALE at CARDS_FROM_PERCENT to full size here. */
 const CARDS_FULL_PERCENT = 300;
 const CARD_MIN_SCALE = 0.55;
+/** Below this zoom, each page past a document's first shows as a small dot beside it. */
+const SUB_DOTS_BELOW_PERCENT = 180;
+/** A small dot's radius in pixels, and how strongly it shows against its document's colour. */
+const SUB_DOT_RADIUS = 1.4;
+const SUB_DOT_ALPHA = 0.5;
 /** Clustered cards smaller than this (a big case, little room) stay dots: they couldn't be read. */
 const CARD_READABLE_SCALE = 0.3;
 /** The hover line from a card to the cards it's linked to: the design's gold, dashed. */
@@ -164,6 +172,7 @@ function buildGraph(data: CanvasGraph, previous: Map<string, ViewportPoint>, pal
       color: dotColor(node.kind, node.group, palette),
       group: node.group,
       kind: node.kind,
+      pages: node.pages ?? 0,
     });
   });
   for (const edge of data.edges) {
@@ -369,7 +378,7 @@ export default function GraphCanvas({
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
 
   // Only what's drawn: a refetch that changes nothing visible (a new build stamp) keeps the layout.
-  const shape = useMemo(() => JSON.stringify([data.nodes.map((n) => [n.key, n.label, n.group, n.size]), data.edges.map((e) => [e.key, e.weight])]), [data]);
+  const shape = useMemo(() => JSON.stringify([data.nodes.map((n) => [n.key, n.label, n.group, n.size, n.pages ?? 0]), data.edges.map((e) => [e.key, e.weight])]), [data]);
   const labelOf = useMemo(() => new Map(data.nodes.map((n) => [n.key, n.label])), [data]);
 
   useEffect(() => {
@@ -699,6 +708,7 @@ export default function GraphCanvas({
       const time = now / 1000;
       const at = now - cameraMovedAt > 350 ? pointer.current : null;
       let again = false;
+      const subDots = 100 / sigma.getCamera().getState().ratio < SUB_DOTS_BELOW_PERCENT;
       const dimmedNode = (key: string) => (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key));
       const offscreen = (p: ViewportPoint, margin: number) => p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin;
       /** Steps one dot's offset; `push` scales how far the pointer moves it, (wx, wy) is the wave's pull. */
@@ -810,6 +820,18 @@ export default function GraphCanvas({
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // A long document's pages: small dots around it, in its colour, softer.
+          const pages = subDots ? graph.getNodeAttribute(key, "pages") : 0;
+          if (pages > 1) {
+            ctx.globalAlpha = SUB_DOT_ALPHA * (dimmedNode(key) ? 0.3 : 1);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (const o of subDotOffsets(pages, radius + 2)) {
+              ctx.moveTo(x + o.x + SUB_DOT_RADIUS, y + o.y);
+              ctx.arc(x + o.x, y + o.y, SUB_DOT_RADIUS, 0, Math.PI * 2);
+            }
             ctx.fill();
           }
           ctx.globalAlpha = 1;
