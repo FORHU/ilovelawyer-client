@@ -302,7 +302,10 @@ function GraphView({
     setPanelOpen(false);
     zoomActions.current?.flyTo?.(key);
   }, []);
-  const endBriefing = useCallback(() => setSelected(null), []);
+  // Ending it lets go of the last step's item, unless the client opened an item's panel along the way.
+  const endBriefing = useCallback(() => {
+    if (!showPanel) setSelected(null);
+  }, [showPanel]);
   const briefing = useBriefingPlayer({ isOnMap: (key) => onCanvas.has(key), onShow: showStep, onEnd: endBriefing, hold: sidePanelOpen });
   const { play: startBriefing } = briefing;
   const playBriefing = useCallback(() => {
@@ -460,7 +463,7 @@ function GraphView({
             onNext={briefing.next}
             onTogglePause={briefing.togglePause}
             onClose={briefing.close}
-            className={`absolute bottom-3 left-3 sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "right-[4.5rem] sm:bottom-[5.25rem]" : "right-3"} ${sidePanelOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
+            className={`absolute bottom-3 left-3 sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "right-[4.5rem] sm:bottom-[5.25rem]" : "right-3"} ${assistantOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-380px)/2)]" : showPanel ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
           />
         )}
         {overlay}
