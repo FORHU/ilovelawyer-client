@@ -6,6 +6,7 @@ import { ArrowUp, Loader2, Mic, Square, WifiOff, X } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ChatBar, ChatScreen, ComposerButton, ComposerPill, QuickReplies, ReplyChip } from "@/components/mobile/chat";
 import { TypingDots } from "@/components/ui/typing-dots";
+import { CitationText } from "@/components/case/citation-text";
 import { Waveform } from "@/components/voice/waveform";
 import { appendSpoken, clock } from "@/lib/voice/live-dictation";
 import { useDevice } from "@/components/device/device-provider";
@@ -109,10 +110,10 @@ function AiBubble({ text, why }: { text: string; why?: string }) {
       </span>
       <div className="min-w-0 pt-0.5 text-[15.5px] leading-normal text-ink">
         <span className="sr-only">{t("ilovelawyer AI:")} </span>
-        <span className="whitespace-pre-line">{text}</span>
+        <span className="whitespace-pre-line"><CitationText text={text} /></span>
         {why && (
           <span className="mt-1 block text-[13px] leading-[1.45] text-ink-2">
-            {t("Why we ask:")} {why}
+            {t("Why we ask:")} <CitationText text={why} />
           </span>
         )}
       </div>
