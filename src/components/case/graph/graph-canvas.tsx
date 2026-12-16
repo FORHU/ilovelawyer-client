@@ -237,6 +237,7 @@ export default function GraphCanvas({
   intro = false,
   onSelect,
   onSelectedPosition,
+  onContextLost,
   label,
   className,
 }: {
@@ -274,6 +275,8 @@ export default function GraphCanvas({
   onSelect: (key: string | null) => void;
   /** Where the selected dot is on screen, as the camera and layout move it; null when off. */
   onSelectedPosition?: (point: ViewportPoint | null) => void;
+  /** The browser took WebGL away after the map had drawn (a GPU reset, too many tabs). */
+  onContextLost?: () => void;
   /** What the canvas shows, for screen readers. */
   label: string;
   className?: string;
@@ -315,6 +318,7 @@ export default function GraphCanvas({
   const onSelectRef = useRef(onSelect);
   const onPositionRef = useRef(onSelectedPosition);
   const onZoomRef = useRef(onZoomChange);
+  const onContextLostRef = useRef(onContextLost);
   const lastPoint = useRef<string>("");
   useLayoutEffect(() => {
     themeRef.current = theme;
@@ -330,6 +334,7 @@ export default function GraphCanvas({
     onSelectRef.current = onSelect;
     onPositionRef.current = onSelectedPosition;
     onZoomRef.current = onZoomChange;
+    onContextLostRef.current = onContextLost;
   });
 
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
@@ -899,8 +904,12 @@ export default function GraphCanvas({
 
     const resize = new ResizeObserver(() => sigma.resize());
     resize.observe(element);
+    // The event doesn't bubble, so the container listens in the capture phase.
+    const onLost = () => onContextLostRef.current?.();
+    element.addEventListener("webglcontextlost", onLost, true);
 
     return () => {
+      element.removeEventListener("webglcontextlost", onLost, true);
       resize.disconnect();
       sigma.getCamera().removeListener("updated", onCamera);
       if (overlayFrame) cancelAnimationFrame(overlayFrame);

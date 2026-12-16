@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph } from "@/lib/documents/graph";
@@ -21,6 +21,9 @@ import { documentTypeLabel } from "./labels";
 import { formatDay } from "@/lib/format";
 import { GroupByMenu, groupNameLabel, useGroupMode } from "./group-by";
 import { GraphIntro } from "./graph-intro";
+import { GraphErrorBoundary } from "./graph-error-boundary";
+import { GraphFallback } from "./graph-fallback";
+import { canUseWebGL } from "@/lib/documents/webgl";
 
 // sigma needs WebGL and a window: never rendered on the server.
 export const GraphCanvas = dynamic(() => import("./graph-canvas"), {
@@ -47,6 +50,11 @@ export function DepthControl({ depth, onChange }: { depth: number; onChange: (de
     </label>
   );
 }
+
+let webglChecked: boolean | null = null;
+/** Asked once per page: making a WebGL context is not free. */
+const webglOnce = () => (webglChecked ??= canUseWebGL());
+const subscribeNever = () => () => {};
 
 /** Cases whose graph has played its intro on this page: once is enough. */
 const introPlayed = new Set<string>();
@@ -145,6 +153,11 @@ function GraphView({
   const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
+  // Checked after hydration (the server assumes WebGL), and again if the browser takes it away later.
+  const webglReady = useSyncExternalStore(subscribeNever, webglOnce, () => true);
+  const [drawFailed, setDrawFailed] = useState(false);
+  const showFallback = !webglReady || drawFailed;
+  const markDrawFailed = useCallback(() => setDrawFailed(true), []);
   const endIntro = useCallback(() => {
     introPlayed.add(caseId);
     setIntro(false);
@@ -224,31 +237,49 @@ function GraphView({
     );
   })();
 
+  if (showFallback) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {lead && <div className="flex items-center gap-0.5 border-t border-line bg-surface p-1.5">{lead}</div>}
+        <GraphFallback
+          caseId={caseId}
+          graph={graph}
+          groups={grouping ? grouping.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), documentIds: g.documentIds })) : null}
+          onOpenDocument={opener.open}
+        />
+        {overlay}
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-subtle">
-        <GraphCanvas
-          graph={drawn}
-          theme={theme}
-          selectedId={current}
-          centerId={centerId}
-          matches={matches}
-          focus={focus}
-          settings={settings}
-          rearrange={rearrange}
-          zoomRef={zoomActions}
-          onZoomChange={setZoomPercent}
-          arrangement={grouping?.arrangement ?? null}
-          groupLabels={groupLabels}
-          renderCard={renderCard}
-          renderFocus={renderFocus}
-          focusSize={GLANCE_SIZE}
-          freshIds={fresh}
-          intro={intro}
-          onSelect={select}
-          label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
-          className="size-full"
-        />
+        <GraphErrorBoundary fallback={null} onError={markDrawFailed}>
+          <GraphCanvas
+            graph={drawn}
+            theme={theme}
+            selectedId={current}
+            centerId={centerId}
+            matches={matches}
+            focus={focus}
+            settings={settings}
+            rearrange={rearrange}
+            zoomRef={zoomActions}
+            onZoomChange={setZoomPercent}
+            arrangement={grouping?.arrangement ?? null}
+            groupLabels={groupLabels}
+            renderCard={renderCard}
+            renderFocus={renderFocus}
+            focusSize={GLANCE_SIZE}
+            freshIds={fresh}
+            intro={intro}
+            onSelect={select}
+            onContextLost={markDrawFailed}
+            label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
+            className="size-full"
+          />
+        </GraphErrorBoundary>
         <GraphToolbar
           graph={graph}
           state={toolbar}

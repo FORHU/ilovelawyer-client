@@ -115,5 +115,6 @@
   "{count} links": "연결 {count}개",
   "Zoom to {name}": "{name} 확대",
   "Reading your case": "사건 자료를 읽는 중",
-  "Graph controls": "관계도 도구"
+  "Graph controls": "관계도 도구",
+  "The map can't be drawn in this browser, so here are your documents and how they connect.": "이 브라우저에서는 관계도를 그릴 수 없어, 문서와 문서 간의 연결을 목록으로 보여 드립니다."
 }
