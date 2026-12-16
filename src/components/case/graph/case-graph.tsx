@@ -30,6 +30,8 @@ import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
 import { GreetingHeader } from "./greeting-header";
+import { BriefingBar, useBriefingPlayer } from "./briefing-bar";
+import { buildBriefing } from "@/lib/cases/briefing";
 import { useSession } from "@/lib/auth/session";
 import { MapFilterToggles } from "./map-filters";
 import { ItemCard } from "./item-card";
@@ -293,7 +295,22 @@ function GraphView({
   // The greeting and today's briefing: the case's whole map only, never a local graph.
   const greeting = main && !!map;
   const sidePanelOpen = showPanel || assistantOpen;
-  const playBriefing = useCallback(() => {}, []);
+  const onCanvas = useMemo(() => new Set(canvas.nodes.map((n) => n.key)), [canvas]);
+  // Each step picks its item without opening its panel, and flies to it at the card zoom.
+  const showStep = useCallback((key: string) => {
+    setSelected(key);
+    setPanelOpen(false);
+    zoomActions.current?.flyTo?.(key);
+  }, []);
+  const endBriefing = useCallback(() => setSelected(null), []);
+  const briefing = useBriefingPlayer({ isOnMap: (key) => onCanvas.has(key), onShow: showStep, onEnd: endBriefing, hold: sidePanelOpen });
+  const { play: startBriefing } = briefing;
+  const playBriefing = useCallback(() => {
+    if (!map) return;
+    setPanelOpen(false);
+    setAssistantOpen(false);
+    startBriefing(buildBriefing(map.items, new Date()).filter((step) => onCanvas.has(step.itemId)));
+  }, [map, onCanvas, startBriefing]);
 
   // Esc lets go of the selection (when a panel is open, the panel takes Esc first).
   useEffect(() => {
@@ -423,17 +440,29 @@ function GraphView({
             fit: () => zoomActions.current?.fit(),
           }}
           shifted={assistantOpen ? "assistant" : showPanel}
-          selection={selection}
+          selection={briefing.state ? null : selection}
           colorGroups={grouping ? groupLabels : undefined}
         />
         {greeting && (
           <GreetingHeader name={userName} items={map!.items} onPlay={playBriefing} className={sidePanelOpen ? "hidden" : "absolute left-3 top-3 hidden xl:flex"} />
         )}
         {/* Bottom left: the folded greeting (small screens, or beside a side panel) over what the marks mean. */}
-        <div className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""}`}>
+        <div
+          className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""} ${briefing.state ? "hidden" : ""}`}
+        >
           {greeting && <GreetingHeader variant="pill" name={userName} items={map!.items} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}
           <GraphLegend statuses={statuses} />
         </div>
+        {briefing.state && (
+          <BriefingBar
+            state={briefing.state}
+            barRef={briefing.bar}
+            onNext={briefing.next}
+            onTogglePause={briefing.togglePause}
+            onClose={briefing.close}
+            className={`absolute bottom-3 left-3 right-[4.5rem] sm:right-auto sm:w-[min(560px,calc(100%-1.5rem))] sm:-translate-x-1/2 ${chat ? "sm:bottom-[5.25rem]" : "right-3"} ${sidePanelOpen ? "sm:left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "sm:left-1/2"}`}
+          />
+        )}
         {overlay}
         {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
         {showPanel && current && (
