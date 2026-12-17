@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type Dispatch, type SetStateAction } from "react";
 import { ArrowUp, MessageCircle, Plus, Square, X } from "lucide-react";
 import { AiMark } from "@/components/ui/misc";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -12,6 +12,11 @@ import { aboutOf, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/ch
 import { CHAT_DROP_ATTR } from "./chat-drop";
 import type { Case, ChatMessage } from "@/lib/types";
 import { useConsultation, type Consultation } from "../use-consultation";
+
+/** Set on the stage while the chat bar shows: how far up the bar reaches, plus the gap the legend keeps. */
+export const CHAT_REACH_VAR = "--graph-chat-reach";
+/** The bar's own 0.75rem from the bottom, and 1.75rem clear above it (5.25rem in all for an empty box). */
+const CHAT_REACH_GAP = 40;
 
 interface GraphChatProps {
   c: Case;
@@ -53,6 +58,23 @@ export function GraphChat(props: GraphChatProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onOpenChange]);
 
+  // How far the bar reaches up the stage, for the legend above it: a chip or a file in the box makes it
+  // taller, and the legend moves up with it rather than going under it.
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const stage = element?.parentElement;
+    if (!element || !stage) return;
+    const reach = () => stage.style.setProperty(CHAT_REACH_VAR, `${element.offsetHeight + CHAT_REACH_GAP}px`);
+    reach();
+    const observer = new ResizeObserver(reach);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      stage.style.removeProperty(CHAT_REACH_VAR);
+    };
+  }, [open]);
+
   if (open) return <AssistantPanel {...props} consultation={consultation} />;
 
   // Beside the item panel, the bar centres on (and fits) what's left of the canvas.
@@ -61,7 +83,7 @@ export function GraphChat(props: GraphChatProps) {
     : "left-1/2";
   return (
     <>
-      <div data-graph-chrome="bottom" className={`absolute bottom-3 z-10 hidden w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2 transition-[left] duration-500 sm:block ${place}`}>
+      <div ref={bar} data-graph-chrome="bottom" className={`absolute bottom-3 z-10 hidden w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2 transition-[left] duration-500 sm:block ${place}`}>
         <Composer {...props} consultation={consultation} />
       </div>
       <button

@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { getDocumentUrl } from "@/lib/cases/api";
 import { previewKind } from "@/lib/documents/preview-kind";
+import { coverRect } from "./thumb-crop";
 
 // Small previews of a case's files for the graph's cards. Every preview becomes one small picture
 // the size of the card's preview area, so a hundred cards on screen are a hundred cheap images:
-//  - an image, shrunk and cropped to fill it
+//  - an image, shrunk and cropped to fill it (a tall screenshot from its top)
 //  - a PDF, the top of its first page drawn by PDF.js
 //  - a Word file, the top of its first page drawn by docx-preview, then frozen into an SVG picture
 //  - a text file, its opening lines
@@ -23,7 +24,7 @@ const DOCX_PAGE_WIDTH = 816;
 const TEXT_CHARS = 1200;
 const AT_ONCE = 3;
 /** Bump to drop every stored preview, e.g. when the way they're drawn changes. */
-const CACHE_NAME = "ilovelawyer-graph-thumbs-v1";
+const CACHE_NAME = "ilovelawyer-graph-thumbs-v2";
 
 const made = new Map<string, Promise<Thumb>>();
 let running = 0;
@@ -46,9 +47,17 @@ function cacheRequest(caseId: string, documentId: string): Request {
   return new Request(new URL(`/__graph-thumbs/${encodeURIComponent(caseId)}/${encodeURIComponent(documentId)}`, window.location.origin));
 }
 
+/** Stores the earlier drawings were kept in, dropped once per visit so they don't take up room. */
+const OLD_CACHES = ["ilovelawyer-graph-thumbs-v1"];
+let oldDropped = false;
+
 async function readStored(caseId: string, documentId: string): Promise<Blob | null> {
   try {
     if (!("caches" in window)) return null;
+    if (!oldDropped) {
+      oldDropped = true;
+      for (const name of OLD_CACHES) void caches.delete(name).catch(() => undefined);
+    }
     const cache = await caches.open(CACHE_NAME);
     const hit = await cache.match(cacheRequest(caseId, documentId));
     return hit ? await hit.blob() : null;
@@ -85,17 +94,15 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/webp", 0.8));
 }
 
-/** An image, shrunk and cropped to fill the preview, from its middle. */
+/** An image, shrunk and cropped to fill the preview: a wide one from its middle, a tall one from its top. */
 async function shrinkImage(file: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.max(THUMB.width / bitmap.width, THUMB.height / bitmap.height);
-    const w = bitmap.width * scale;
-    const h = bitmap.height * scale;
+    const at = coverRect(bitmap, THUMB);
     const canvas = newCanvas(THUMB.width, THUMB.height);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("No 2D context");
-    ctx.drawImage(bitmap, (THUMB.width - w) / 2, (THUMB.height - h) / 2, w, h);
+    ctx.drawImage(bitmap, at.x, at.y, at.width, at.height);
     return await toBlob(canvas);
   } finally {
     bitmap.close();
