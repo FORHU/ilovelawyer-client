@@ -13,6 +13,7 @@ import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-ac
 import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
+import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { tr } from "@/lib/i18n/translate";
 import { ApiError } from "@/lib/api/fetch";
 import { useDictation } from "@/lib/voice/use-dictation";
@@ -49,6 +50,7 @@ export function useConsultation(c: Case) {
   const { data: intake } = useIntakeQuery(c.id, c.documents.some((d) => d.status === "PENDING"));
   const sendMessage = useSendMessageMutation(c.id);
   const upload = useUploadDocumentsMutation(c.id);
+  const limits = useLimitsQuery().data;
   const cancel = useCancelMessageMutation(c.id);
   const remove = useDeleteMessageMutation(c.id);
   // The reply arrives over the socket, so while it's down the wait is the connection's, not the AI's.
@@ -228,10 +230,17 @@ export function useConsultation(c: Case) {
   const attach = async (files: File[]) => {
     if (!files.length) return;
     setNotice("");
+    // The same file types as the intake form and the Documents tab: anything else is turned away
+    // here, before it uploads, whether it came from the paperclip, a drop or a paste.
+    const { accepted, rejected } = checkFiles(files, limits);
+    if (!accepted.length) {
+      setNotice(rejected.join(" "));
+      return;
+    }
     // Asked once, before the first file would reach the AI. Without agreeing the file is still added;
     // it waits, unread, until they do.
     await ensureAgreed();
-    upload.mutate(files, {
+    upload.mutate(accepted, {
       onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
@@ -240,6 +249,7 @@ export function useConsultation(c: Case) {
           // Attached and ready to send without an extra click — up to the existing cap.
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }
+        if (rejected.length) parts.push(rejected.join(" "));
         if (failed.length) parts.push(failed.map((f) => f.reason).join(" "));
         if (awaitingConfirmation?.length) parts.push(tr("Upload confirmation pending"));
         setNotice(parts.join(" "));
