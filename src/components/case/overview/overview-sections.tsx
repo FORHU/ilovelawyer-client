@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AsideCard, SectionCard, SectionSkeleton } from "@/components/case/overview/overview-section";
 import { SourceBadge } from "@/components/case/overview/source-badge";
 import { cn } from "@/lib/cn";
+import { withoutNearDuplicates } from "@/lib/cases/dedupe-intake";
 import { withoutDuplicateEntities } from "@/lib/cases/entity-names";
 import { deadlineStatus, urgentFirst } from "@/lib/cases/overview-urgency";
 import { useCaseQuery } from "@/lib/cases/queries";
@@ -43,9 +44,10 @@ const COMPACT_LIST_LIMIT = 5;
  * long timeline or fact list folds. */
 export function buildSections(rawIntake: CaseIntake, running: boolean, sourceProps: SourceProps, t: T, compact = false) {
   const { onOpenChat } = sourceProps;
+  // The AI sometimes words one fact twice; show it once, with every source on the one row.
   // The same company can arrive under two spellings ("X" from the chat, "X Co., Ltd." from the
   // contract); show it once, with its roles and sources together.
-  const intake = withoutDuplicateEntities(rawIntake);
+  const intake = withoutDuplicateEntities(withoutNearDuplicates(rawIntake));
   const empties: EmptySection[] = [];
   const section = (title: string, has: boolean, empty: ReactNode, card: () => ReactNode): ReactNode => {
     if (has) return card();
