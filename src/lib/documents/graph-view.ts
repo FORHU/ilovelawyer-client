@@ -171,17 +171,24 @@ export interface Rect {
   right: number;
 }
 
-/** How far the controls laid over the graph (the bar, the greeting, the chat bar) reach in from the
- * top and the bottom of the stage, in pixels, so a fit can keep the case clear of them. Hidden controls
- * (an empty rect) and anything that would take more than half the stage are left out. */
+/** How far the controls laid over the graph (the bar, the greeting, the chat bar) reach in over the stage,
+ * in pixels, so a fit can keep the case clear of them. A control counts from the top or the bottom, as it's
+ * marked; one that sits in a corner (as the greeting does, top left) counts from its side instead where that
+ * keeps more of the stage clear. Hidden controls (an empty rect) and anything that would take more than
+ * half the stage are left out. */
 export function chromeInsets(stage: Rect, chrome: { rect: Rect; edge: "top" | "bottom" }[]): Insets {
   const height = stage.bottom - stage.top;
+  const width = stage.right - stage.left;
   const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const { rect, edge } of chrome) {
     if (rect.bottom - rect.top <= 0 || rect.right - rect.left <= 0) continue;
     const reach = edge === "top" ? rect.bottom - stage.top : stage.bottom - rect.top;
     if (reach <= 0 || reach > height / 2) continue;
-    insets[edge] = Math.max(insets[edge], reach);
+    const nearLeft = rect.left - stage.left <= stage.right - rect.right;
+    const side = nearLeft ? ("left" as const) : ("right" as const);
+    const sideReach = nearLeft ? rect.right - stage.left : stage.right - rect.left;
+    if (width > 0 && sideReach <= width / 2 && sideReach / width < reach / height) insets[side] = Math.max(insets[side], sideReach);
+    else insets[edge] = Math.max(insets[edge], reach);
   }
   return insets;
 }
