@@ -406,10 +406,10 @@ export function GraphToolbar({
         </div>
       </div>
 
-      {/* Under the bar: the selection's pill. */}
+      {/* Under the bar: the selection's pill, beneath the bar's menus (More, Group by) where they open over it. */}
       {selection && (
         <div
-          className={`absolute top-[4.75rem] z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
+          className={`absolute top-[4.75rem] z-[9] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
         >
           {selection}
         </div>
