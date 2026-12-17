@@ -220,3 +220,62 @@ export function placeFocusCard(input: {
   const level = Math.max(input.top, Math.min(y - height / 2, floor - height));
   return right ? { side: "right", left: x + radius + gap, top: level } : { side: "left", left: x - radius - gap - width, top: level };
 }
+
+/** A group's name label to place: its on-screen block (where its dots draw) and the label's size. */
+export interface LabelCandidate {
+  key: string;
+  box: Rect;
+  width: number;
+  height: number;
+}
+
+/**
+ * Places each group's name label beside its block, never on a dot and never on another label. The
+ * groups sit around a ring, so a label goes on the side of its block facing away from the ring's middle
+ * (`centre`): out past the ring, where nothing else draws. `above` puts the label over the block first
+ * instead, as when the view is zoomed in on the cards. A label that can't go anywhere clear, or would
+ * leave the part of the stage the bars leave clear (`area`), is left out rather than squeezed in; the
+ * candidates come biggest group first, so the big groups keep their names.
+ */
+export function placeGroupLabels(input: {
+  candidates: readonly LabelCandidate[];
+  centre: { x: number; y: number };
+  area: Rect;
+  gap: number;
+  above?: boolean;
+}): { key: string; left: number; top: number }[] {
+  const { candidates, centre, area, gap } = input;
+  const overlaps = (a: Rect, b: Rect) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+  const dots = candidates.map((c) => c.box);
+  const placed: Rect[] = [];
+  const out: { key: string; left: number; top: number }[] = [];
+  for (const { key, box, width, height } of candidates) {
+    const midX = (box.left + box.right) / 2;
+    const midY = (box.top + box.bottom) / 2;
+    const at = {
+      above: { left: midX - width / 2, top: box.top - gap - height },
+      below: { left: midX - width / 2, top: box.bottom + gap },
+      right: { left: box.right + gap, top: midY - height / 2 },
+      left: { left: box.left - gap - width, top: midY - height / 2 },
+    } satisfies Record<FocusSide, { left: number; top: number }>;
+    const dx = midX - centre.x;
+    const dy = midY - centre.y;
+    const vertical: FocusSide = dy > 0 ? "below" : "above";
+    const sideways: FocusSide = dx > 0 ? "right" : "left";
+    const order: FocusSide[] = input.above
+      ? ["above", "below", "right", "left"]
+      : Math.abs(dy) >= Math.abs(dx) * 0.6
+        ? [vertical, sideways, vertical === "above" ? "below" : "above", sideways === "right" ? "left" : "right"]
+        : [sideways, vertical, vertical === "above" ? "below" : "above", sideways === "right" ? "left" : "right"];
+    for (const side of order) {
+      const spot = at[side];
+      const rect = { left: spot.left, top: spot.top, right: spot.left + width, bottom: spot.top + height };
+      if (rect.left < area.left || rect.right > area.right || rect.top < area.top || rect.bottom > area.bottom) continue;
+      if (dots.some((d) => overlaps(rect, d)) || placed.some((p) => overlaps(rect, p))) continue;
+      placed.push(rect);
+      out.push({ key, left: Math.round(rect.left), top: Math.round(rect.top) });
+      break;
+    }
+  }
+  return out;
+}

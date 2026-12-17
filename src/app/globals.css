@@ -343,6 +343,15 @@ html[data-keyboard="true"] .keyboard-hide {
 .graph-card-pop {
   animation: graph-card-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+/* A group's name pill fades in where it finds room as the view zooms. Opacity only: its place is a transform. */
+@keyframes graph-pill-in {
+  from {
+    opacity: 0;
+  }
+}
+.graph-pill-in {
+  animation: graph-pill-in 0.2s ease-out both;
+}
 /* Preview cards on the graph float: a slow bob with a slight sway. Transform only, so it stays on the GPU. */
 @keyframes graph-float {
   0%,
@@ -359,6 +368,7 @@ html[data-keyboard="true"] .keyboard-hide {
 }
 @media (prefers-reduced-motion: reduce) {
   .graph-card-pop,
+  .graph-pill-in,
   .graph-float {
     animation: none;
   }
