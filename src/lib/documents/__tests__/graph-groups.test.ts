@@ -141,6 +141,22 @@ describe("group by", () => {
     expect(groupDocuments(graph, "date", now, "America/Los_Angeles")[0].documentIds).toEqual(["march"]);
   });
 
+  it("falls back to the latest date a document mentions, then a date in its file name", () => {
+    const now = new Date("2026-12-16T09:00:00Z");
+    const uploadedAt = "2026-12-15T08:00:00Z";
+    const date = (name: string) => ({ id: name, type: "DATE" as EntityType, name });
+    const graph = graphOf([
+      node("search", "deposit-scheme-search.pdf", { uploadedAt, entities: [date("1 Mar 2025"), date("20 March 2026"), date("21 December 2026")] }),
+      node("receipt", "rent-receipt-03-may-2025.pdf", { uploadedAt }),
+      node("photo", "IMG_0042.jpg", { uploadedAt }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2025-05-01", ["receipt"]],
+      ["date:2026-03-01", ["search"]],
+      ["date:thisWeek", ["photo"]],
+    ]);
+  });
+
   it("splits the menu into the main modes and More", () => {
     expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person", "status", "source"]);
     expect(MORE_GROUP_MODES).toEqual(["links", "topic"]);

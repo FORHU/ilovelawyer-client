@@ -10,7 +10,7 @@ import type { CaseMapItem } from "@/lib/cases/case-map";
 import { NEED_COLOR, SEEN_COLOR } from "@/lib/cases/case-map";
 import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
 import { useDismissSuggestionMutation, useEvidenceStatusQuery, type EvidenceSource } from "@/lib/cases/evidence";
-import { itemDetails, sourceIdOf, type ItemDetails, type ItemFact } from "@/lib/cases/item-details";
+import { itemDetails, plainFacts, sourceIdOf, type ItemDetails, type ItemFact } from "@/lib/cases/item-details";
 import { getTimeline, timelineEventsKey } from "@/lib/cases/timeline-events";
 import { formatDay } from "@/lib/format";
 import type { CaseDocument } from "@/lib/types";
@@ -65,11 +65,27 @@ export function usePanelDetails(
 
 export function PlainWords({ details }: { details: ItemDetails }) {
   const t = useT();
-  if (!details.summary && !details.reading) return null;
+  // No note yet: a sentence from the dates, amounts and names found in it.
+  const facts = !details.summary && !details.reading ? plainFacts(details.facts) : null;
+  if (!details.summary && !details.reading && !facts) return null;
+  const join = (list: string[]) => list.join(", ");
   return (
     <PanelSection title={t("In plain words")}>
       {details.summary ? (
         <p className="whitespace-pre-line leading-relaxed">{details.summary}</p>
+      ) : facts ? (
+        <>
+          <p className="leading-relaxed">
+            {[
+              facts.date && t("It's dated {date}.", { date: facts.date }),
+              facts.amounts.length > 0 && t("It mentions {amounts}.", { amounts: join(facts.amounts) }),
+              facts.names.length > 0 && t("It names {names}.", { names: join(facts.names) }),
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          </p>
+          <p className="mt-1.5 text-xs text-ink-2">{t("Built from the dates and names found in it.")}</p>
+        </>
       ) : (
         <p className="flex items-center gap-2 text-ink-2">
           <Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />

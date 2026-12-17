@@ -8,7 +8,7 @@ import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
 import type { CanvasGraph, Insets } from "@/lib/documents/graph-view";
-import { NEED_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
+import { NEED_COLOR, PACK_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
 import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
@@ -275,6 +275,7 @@ export default function GraphCanvas({
   freshIds,
   ringIds,
   statusOf,
+  packIds,
   dimmed,
   intro = false,
   safeArea,
@@ -319,6 +320,8 @@ export default function GraphCanvas({
   ringIds?: ReadonlySet<string>;
   /** Each item's status on the case map: need, new and seen colour the dot; a missing item is a dashed outline. */
   statusOf?: ReadonlyMap<string, CaseMapStatus>;
+  /** In the client's reply pack: the dot is green, whatever its status. */
+  packIds?: ReadonlySet<string>;
   /** Set far back by a filter (Needs you, Today). */
   dimmed?: ReadonlySet<string>;
   /** Grow the graph in, as the intro lifts away. */
@@ -383,6 +386,7 @@ export default function GraphCanvas({
   const freshRef = useRef(freshIds);
   const ringRef = useRef(ringIds);
   const statusRef = useRef(statusOf);
+  const packRef = useRef(packIds);
   const dimmedRef = useRef(dimmed);
   const onSelectRef = useRef(onSelect);
   const onPositionRef = useRef(onSelectedPosition);
@@ -404,6 +408,7 @@ export default function GraphCanvas({
     freshRef.current = freshIds;
     ringRef.current = ringIds;
     statusRef.current = statusOf;
+    packRef.current = packIds;
     dimmedRef.current = dimmed;
     onSelectRef.current = onSelect;
     onPositionRef.current = onSelectedPosition;
@@ -499,7 +504,8 @@ export default function GraphCanvas({
         const dim = (!!focusKey && !lit) || (!!found && !found.has(key) && !selected);
         const filtered = !selected && !focusNode && !!dimmedRef.current?.has(key);
         const status = statusRef.current?.get(key);
-        const base = attrs.kind === "entity" ? th.ink2 : status === "missing" ? th.muted : statusColor(status, th.ink, display.color || th.muted);
+        const base =
+          attrs.kind === "entity" ? th.ink2 : packRef.current?.has(key) ? PACK_COLOR : statusColor(status, th.ink, display.color || th.muted, th.muted);
         // Obsidian-small: a document is 3–10 px across the radius at the default size.
         const size = display.size * 0.6 * s.nodeSize * (selected ? 1.3 : 1);
         // Under its card the dot only anchors the links: no colour, no name.
@@ -1197,7 +1203,7 @@ export default function GraphCanvas({
     lastPoint.current = "";
     sigmaRef.current?.refresh({ skipIndexation: true });
     ambientRef.current?.();
-  }, [freshIds, ringIds, statusOf, dimmed]);
+  }, [freshIds, ringIds, statusOf, packIds, dimmed]);
 
   // A new grouping moves the dots (a rebuild in the same render has already done it).
   useEffect(() => {

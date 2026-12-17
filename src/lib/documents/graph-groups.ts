@@ -1,4 +1,5 @@
 import type { DocumentGraph } from "./graph";
+import { documentDay } from "./document-date";
 import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 
 // "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
@@ -108,14 +109,13 @@ function byType(nodes: Node[]): DocumentGroup[] {
   }));
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The day a document goes under By date: the day it's about when the case found one, else the day it was uploaded. */
+/** The day a document goes under By date: the day it's about (its timeline date, the latest date it mentions, a date in
+ * its file name), else the day it was uploaded. */
 function dayOfNode(n: Node, timeZone: string): string | null {
-  const own = n.attributes.documentDate;
-  if (own && DAY.test(own)) return own;
   const uploaded = n.attributes.uploadedAt;
-  return uploaded && !Number.isNaN(Date.parse(uploaded)) ? dayIn(new Date(uploaded), timeZone) : null;
+  const uploadedDay = uploaded && !Number.isNaN(Date.parse(uploaded)) ? dayIn(new Date(uploaded), timeZone) : null;
+  const own = documentDay({ name: n.attributes.name, uploadedDay, documentDate: n.attributes.documentDate, entities: n.attributes.entities });
+  return own ?? uploadedDay;
 }
 
 /** By month, oldest first, then this week, then anything dated later (a hearing). A document goes under the day it's

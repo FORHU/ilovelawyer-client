@@ -74,8 +74,24 @@ describe("today's briefing", () => {
     expect(needsYouCount([], NOW, "UTC")).toBe(0);
   });
 
-  it("seen documents and dates without a day give no steps", () => {
-    expect(buildBriefing([item({}), item({ id: "date:n", kind: "date", date: null, status: "none" })], NOW, 5, "UTC")).toEqual([]);
+  it("dates without a day give no steps", () => {
+    expect(buildBriefing([item({ id: "date:n", kind: "date", date: null, status: "none" })], NOW, 5, "UTC")).toEqual([]);
+  });
+
+  it("on a quiet day still plays: dates coming up, soonest first, then the latest items added", () => {
+    const later = item({ id: "date:hearing", kind: "date", title: "hearing", date: "2027-01-20T00:00:00.000Z", status: "none" });
+    const soon = item({ id: "date:tenancy", kind: "date", title: "tenancy", date: "2026-12-30T00:00:00.000Z", status: "none" });
+    const past = item({ id: "date:old", kind: "date", title: "old", date: "2026-01-01T00:00:00.000Z", status: "none" });
+    const older = item({ id: "doc:a", title: "a", addedAt: "2026-12-01T00:00:00.000Z", documentId: "a" });
+    const newer = item({ id: "doc:b", title: "b", addedAt: "2026-12-10T00:00:00.000Z", documentId: "b" });
+    expect(buildBriefing([older, later, newer, past, soon], NOW, 5, "UTC")).toEqual([
+      { itemId: "date:tenancy", kind: "upcoming", title: "tenancy", days: 14 },
+      { itemId: "date:hearing", kind: "upcoming", title: "hearing", days: 35 },
+      { itemId: "b", kind: "recent", title: "b", days: null },
+      { itemId: "a", kind: "recent", title: "a", days: null },
+    ]);
+    // Anything that needs the client comes instead.
+    expect(buildBriefing([older, soon, missing("m", null)], NOW, 5, "UTC").map((s) => s.kind)).toEqual(["missing"]);
   });
 
   it("needsYouCount counts dates due this week and missing items, not new ones", () => {
@@ -84,14 +100,14 @@ describe("today's briefing", () => {
 
   it("goes by the map's own marks when given: an item kept new for this visit stays a new step", () => {
     const reloaded = item({ id: "doc:up", title: "up", status: "seen", addedAt: "2026-12-16T08:00:00.000Z", documentId: "up" });
-    expect(buildBriefing([reloaded], NOW, 5, "UTC")).toEqual([]);
+    expect(buildBriefing([reloaded], NOW, 5, "UTC").map((s) => s.kind)).toEqual(["recent"]);
     const statusOf = new Map([["up", "new" as const]]);
     expect(buildBriefing([reloaded], NOW, 5, "UTC", statusOf)).toEqual([{ itemId: "up", kind: "new", title: "up", days: null }]);
   });
 
   it("a date counts as due only while it needs the client, as the map's Needs you filter has it", () => {
     const settled = item({ id: "date:s", kind: "date", title: "s", date: "2026-12-18T00:00:00.000Z", status: "none" });
-    expect(buildBriefing([settled], NOW, 5, "UTC")).toEqual([]);
+    expect(buildBriefing([settled], NOW, 5, "UTC").map((s) => s.kind)).toEqual(["upcoming"]);
     expect(needsYouCount([settled, missing("m", null)], NOW, "UTC")).toBe(1);
   });
 

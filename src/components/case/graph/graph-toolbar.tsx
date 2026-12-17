@@ -268,11 +268,11 @@ export function GraphToolbar({
         }}
         placeholder={t("Search documents and names")}
         aria-label={t("Search documents and names")}
-        className={`h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none ${found != null ? "pr-28" : "pr-9"}`}
+        className={`h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none ${found != null ? "pr-32" : "pr-9"}`}
       />
       {/* The count sits in the field, so it never covers a group's name under the bar. Read out as it changes. */}
       {found != null && (
-        <span role="status" className="pointer-events-none absolute right-10 max-w-20 truncate text-xs text-ink-2">
+        <span role="status" className="pointer-events-none absolute right-10 whitespace-nowrap text-xs text-ink-2">
           {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
         </span>
       )}

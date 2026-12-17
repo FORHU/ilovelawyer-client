@@ -154,6 +154,9 @@ describe("status colours", () => {
     expect(statusColor("new", "#111", "#group")).toBe("#111");
     expect(statusColor("seen", "#111", "#group")).toBe("#b5b4ad");
     expect(statusColor("none", "#111", "#group")).toBe("#group");
+    expect(statusColor("none", "#111", "#group", "#grey")).toBe("#grey");
+    expect(statusColor("missing", "#111", "#group", "#grey")).toBe("#grey");
+    expect(statusColor(undefined, "#111", "#group", "#grey")).toBe("#group");
     expect(statusColor(undefined, "#111", "#group")).toBe("#group");
   });
 });

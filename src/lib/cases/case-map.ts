@@ -168,12 +168,16 @@ export function keepFresh(sticky: ReadonlySet<string>, marks: MapMarks): MapMark
 /** The design's status colours. New is the theme's ink (#252525 in light mode), so it turns light in dark mode. */
 export const NEED_COLOR = "#c48a00";
 export const SEEN_COLOR = "#b5b4ad";
+/** Put in the client's reply pack (kept in their browser): the design's green. */
+export const PACK_COLOR = "#3f8f5a";
 
-/** A dot's colour by its status: need, new and seen have their own; anything else keeps its group's. A missing
- * item is drawn as a dashed outline, not by colour. */
-export function statusColor(status: CaseMapStatus | undefined, ink: string, group: string): string {
+/** A dot's colour by its status: need, new and seen have their own; nothing to do and missing are `neutral`
+ * (missing is also drawn as a dashed outline); a dot with no status (no case map) keeps its group's. */
+export function statusColor(status: CaseMapStatus | undefined, ink: string, group: string, neutral: string = group): string {
   if (status === "need") return NEED_COLOR;
   if (status === "new") return ink;
   if (status === "seen") return SEEN_COLOR;
+  // On the case map every dot shows its status, as the design has it: the group's colour stays on its pill.
+  if (status === "none" || status === "missing") return neutral;
   return group;
 }
