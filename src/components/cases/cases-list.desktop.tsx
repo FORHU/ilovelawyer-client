@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, Trash2, X } from "lucide-react";
 import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -13,7 +13,7 @@ import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { DraftsSection } from "./drafts";
-import { PendingCases } from "./pending-cases";
+import { PendingCasesList } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, formatDate, notesLine, useCasesList, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
 
@@ -71,9 +71,11 @@ export function CasesListDesktop() {
   const {
     newCase, status, search, sort, editing, setEditing, removing, setRemoving, list, restore, openRequests, hidden,
     count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
-    searching, emptyAll, showSearch, emptyActive,
+    searching, emptyAll, showSearch, emptyActive, showPendingTab,
   } = useCasesList();
   const t = useT();
+  /** Active or Archived: the case table. Pending deletion draws its own list. */
+  const caseList = status !== "PENDING";
 
   if (hidden) return <div className="flex-1" />;
 
@@ -126,18 +128,23 @@ export function CasesListDesktop() {
             <button type="button" aria-pressed={status === "ARCHIVED"} onClick={() => switchStatus("ARCHIVED")} className={toggleButton(status === "ARCHIVED")}>
               {t("Archived")}
             </button>
+            {showPendingTab && (
+              <button type="button" aria-pressed={status === "PENDING"} onClick={() => switchStatus("PENDING")} className={toggleButton(status === "PENDING")}>
+                {t("Pending deletion")}
+              </button>
+            )}
           </div>
         </div>
 
         {status === "ACTIVE" && !searching && <DraftsSection />}
-        {status === "ACTIVE" && !searching && <PendingCases />}
+        {status === "PENDING" && <PendingCasesList search={search} />}
 
-        {list.error && <ErrorBox message={list.error.message} />}
+        {caseList && list.error && <ErrorBox message={list.error.message} />}
         {restore.error && <ErrorBox message={restore.error.message} />}
 
-        {list.isPending && <ListSkeleton />}
+        {caseList && list.isPending && <ListSkeleton />}
 
-        {!list.isPending && !list.error && shown.length > 0 && (
+        {caseList && !list.isPending && !list.error && shown.length > 0 && (
           <div className="overflow-x-auto">
             <div className={cn("min-w-[720px] border-b border-line px-4 py-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted", GRID)}>
               <span>{t("Case")}</span>
@@ -199,7 +206,7 @@ export function CasesListDesktop() {
           </div>
         )}
 
-        {!list.isPending && !list.error && totalPages > 1 && (
+        {caseList && !list.isPending && !list.error && totalPages > 1 && (
           <nav aria-label={t("Pages of cases")} className="flex items-center justify-center gap-3">
             <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>
               {t("Previous")}
@@ -228,6 +235,21 @@ export function CasesListDesktop() {
             </div>
           </div>
         )}
+        {emptyActive === "pending" && (
+          <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+              <Trash2 size={20} />
+            </div>
+            <div className="font-display text-2xl tracking-[-0.02em]">{t("No active cases")}</div>
+            <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">{t("A case you deleted can be restored under Pending deletion until its restore date.")}</div>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => switchStatus("PENDING")}>
+                {t("View pending deletion")}
+              </Button>
+              <Button onClick={newCase}>{t("New case")}</Button>
+            </div>
+          </div>
+        )}
         {emptyActive === "first" && (
           <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
             <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
@@ -243,7 +265,7 @@ export function CasesListDesktop() {
           </div>
         )}
         {emptyAll && status === "ARCHIVED" && <div className="py-10 text-center text-sm text-ink-2">{t("No archived cases. A case you archive waits here until you restore it.")}</div>}
-        {!list.isPending && !list.error && !emptyAll && shown.length === 0 && (
+        {caseList && !list.isPending && !list.error && !emptyAll && shown.length === 0 && (
           <div className="py-10 text-center text-sm text-ink-2">{t("No cases match “{search}”.", { search: search.trim() })}</div>
         )}
 
