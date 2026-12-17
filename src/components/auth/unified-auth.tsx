@@ -573,7 +573,7 @@ export function UnifiedAuth() {
 
           {/* Tab navigation */}
           {!onboarding && (
-          <div role="tablist" className="flex gap-8 border-b border-line pb-px">
+          <div role="tablist" className="flex justify-center gap-8 border-b border-line pb-px lg:justify-start">
             {TABS.map(({ key, label }) => {
               const active = tab === key;
               return (
