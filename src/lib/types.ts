@@ -206,7 +206,10 @@ export interface IntakeSource {
 
 export interface IntakeItem {
   id: string;
+  /** For something the client said, their exact words: what the sources point to. */
   text: string;
+  /** The same fact worded for the case file. Absent on older files. */
+  display?: string;
   sources: IntakeSource[];
 }
 

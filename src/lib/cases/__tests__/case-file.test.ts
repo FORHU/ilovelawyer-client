@@ -27,6 +27,32 @@ describe("caseFileOf", () => {
     expect(rows("")).toHaveLength(0);
   });
 
+  it("shows the reading's worded facts once it is up to date, and the newer answer while it is behind (#879)", () => {
+    const said = "he actually kept £385, not £350.";
+    const draft = fields({
+      roleAndTerms: [{ id: "kept", text: said, display: "The landlord kept £385 of the deposit.", sources: [] }],
+      reasonGiven: [
+        { id: "a", text: "cleaning and a scuffed wall", display: "The landlord cited cleaning and a scuffed wall.", sources: [] },
+        { id: "b", text: "for cleaning and a scuffed wall", display: "The landlord cited cleaning and a scuffed wall.", sources: [] },
+      ],
+      currentStatus: [{ id: "scheme", text: "The receipt doesn't name a scheme, so I can't tell.", sources: [] }],
+    });
+    const answers = { history: [{ id: "status", question: "?", why: "", answer: "The receipt doesn't name a scheme, so I can't tell.", value: "The client does not know which scheme holds the deposit.", skipped: false }],
+      current: null, correctedDetails: { terms: "£385 kept from the deposit" } };
+    const values = (fieldsCurrent: boolean) => Object.fromEntries(caseFileOf(answers as never, draft, undefined, true, fieldsCurrent).map((r) => [r.detail, r.value]));
+    expect(values(true)).toEqual({
+      terms: "The landlord kept £385 of the deposit.",
+      reasonGiven: "The landlord cited cleaning and a scuffed wall.",
+      // An older reading without a worded fact still shows what it has.
+      status: "The receipt doesn't name a scheme, so I can't tell.",
+    });
+    expect(values(false)).toEqual({
+      terms: "£385 kept from the deposit",
+      reasonGiven: "The landlord cited cleaning and a scuffed wall.",
+      status: "The client does not know which scheme holds the deposit.",
+    });
+  });
+
   it("shows a reported offer before any follow-up and prefers the later correction", () => {
     const offer = "They offered £200. I haven't received anything.";
     const draft = fields({ currentStatus: [{ id: "offer", text: offer, sources: [] }] });

@@ -16,11 +16,11 @@ import { useStoryIntakeQuery } from "@/lib/cases/story";
 function useCaseFile(caseId: string) {
   const { regionQuestion } = useSite();
   const questions = useQuestionsStatusQuery(caseId).data;
-  const fields = useStoryIntakeQuery(caseId).data?.formFields;
+  const intake = useStoryIntakeQuery(caseId).data;
   const theCase = useCaseQuery(caseId).data;
   return {
     title: theCase?.title ?? "",
-    rows: caseFileOf(questions, fields, theCase, regionQuestion),
+    rows: caseFileOf(questions, intake?.formFields, theCase, regionQuestion, intake?.status === "READY"),
     documents: theCase?.documents.length ?? 0,
   };
 }
