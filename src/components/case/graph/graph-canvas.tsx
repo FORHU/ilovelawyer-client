@@ -25,7 +25,7 @@ import { watchContextLoss } from "@/lib/documents/webgl";
 // it is let go; hovering another dot previews that dot's neighbourhood while the pointer is on it.
 //
 // Grouped ("Group by" other than Connections), the dots move into a circle per group, the circles
-// set around one big ring, each with its name above it. Only the dots show: no names, and no links until a dot is
+// side by side in rows in the groups' order, each with its name above it. Only the dots show: no names, and no links until a dot is
 // hovered or clicked, when its links and linked dots light up. Zoomed in far enough, each document's
 // card (with its name and details) replaces its dot: cards are HTML laid over the WebGL, sized to the
 // spacing, so they never overlap. Loaded through next/dynamic with ssr off (see case-graph.tsx): sigma needs a browser.
@@ -386,8 +386,6 @@ export default function GraphCanvas({
   /** Re-places the HTML over the canvas on the next frame. Set while a canvas exists. */
   const overlayRef = useRef<(() => void) | null>(null);
   const linkPath = useRef<SVGPathElement>(null);
-  /** Thin lines from each group's name, where it sits out in a column, back to its group. */
-  const nameLines = useRef<SVGPathElement>(null);
   /** The arrangement the dots were last moved to, so a new one moves them once. */
   const appliedRef = useRef<Arrangement | null | undefined>(undefined);
   const hasCardsRef = useRef(!!renderCard);
@@ -591,7 +589,6 @@ export default function GraphCanvas({
       let scale = 0;
       const cards: { key: string; x: number; y: number }[] = [];
       const pills: { key: string; x: number; y: number }[] = [];
-      const lines: string[] = [];
       const zoomPercent = 100 / sigma.getCamera().getState().ratio;
       const layout = arrangement ? cardLayoutRef.current : null;
       if (W && H && hasCardsRef.current && zoomPercent >= CARDS_FROM_PERCENT - 0.5) {
@@ -641,21 +638,16 @@ export default function GraphCanvas({
         }
       }
       if (arrangement && W && H) {
-        // Name pills, biggest group first, each beside its block on the side facing out of the ring,
-        // clear of every dot and every other pill; zoomed far out, in columns either side of the ring,
-        // each with a thin line back to its group.
+        // Name pills, biggest group first, each over its block (or, where that's taken, under or beside it),
+        // clear of every dot and every other pill.
         const labels = new Map(groupLabelsRef.current.map((g) => [g.key, g]));
         const frames = scale > 0 && layout ? layout.boxes : arrangement.boxes;
         const candidates: LabelCandidate[] = [];
-        let ringX = 0;
-        let ringY = 0;
         for (const box of frames) {
           const group = labels.get(box.key);
+          if (!group) continue;
           const a = sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 });
           const b = sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 });
-          ringX += (a.x + b.x) / 2;
-          ringY += (a.y + b.y) / 2;
-          if (!group) continue;
           candidates.push({
             key: box.key,
             // A dot draws a few pixels past its centre, however far out the view is.
@@ -672,15 +664,10 @@ export default function GraphCanvas({
         candidates.sort((x, y) => (labels.get(y.key)?.count ?? 0) - (labels.get(x.key)?.count ?? 0));
         const placedPills = placeGroupLabels({
           candidates,
-          centre: frames.length ? { x: ringX / frames.length, y: ringY / frames.length } : { x: W / 2, y: H / 2 },
           area: { left: 0, right: W, top: TOP_BAR_ROOM, bottom: H - bottomRoom() },
           gap: PILL.gap,
-          above: scale > 0,
         });
-        for (const p of placedPills) {
-          pills.push({ key: p.key, x: p.left, y: p.top });
-          if (p.line) lines.push(`M${p.line.x1} ${p.line.y1}L${p.line.x2} ${p.line.y2}`);
-        }
+        for (const p of placedPills) pills.push({ key: p.key, x: p.left, y: p.top });
       }
       const nowCarded = scale > 0;
       const nowClustered = nowCarded && !!layout;
@@ -733,11 +720,6 @@ export default function GraphCanvas({
         if (path.getAttribute("d") !== d) path.setAttribute("d", d);
       }
       for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y}px)`);
-      const names = nameLines.current;
-      if (names) {
-        const d = lines.join("");
-        if (names.getAttribute("d") !== d) names.setAttribute("d", d);
-      }
       if (focus) transforms.set("focus", `translate(${focus.left}px, ${focus.top}px)`);
       placer.place(transforms);
       const next: Overlay = {
@@ -1120,17 +1102,16 @@ export default function GraphCanvas({
         return;
       }
       const inset = safeAreaRef.current?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-      // Each group's name pill sits beside its block, out past the ring: room for one above and below
-      // the ring, and, once groups sit at its sides too, for the widest pill either side.
+      // Each group's name pill sits over its block: room for the top row's names above the groups, and,
+      // where a row's group is narrower than its name, for half the widest name either side.
       const boxes = arrangement?.boxes.length ?? 0;
       const level = boxes ? PILL.height + PILL.gap + DOT_REACH : 0;
-      const widest = boxes >= 3 ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
-      // (A name in a column stands three gaps off the ring, so its line has room.)
-      const side = widest ? Math.min(widest + PILL.gap * 3, W * FIT_SIDE_SHARE) : 0;
+      const widest = boxes ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
+      const side = Math.min(widest / 2, W * FIT_SIDE_SHARE);
       const areaLeft = inset.left + FIT_MARGIN + side;
       const areaRight = W - inset.right - FIT_MARGIN - side;
       const areaTop = inset.top + FIT_MARGIN + level;
-      const areaBottom = H - inset.bottom - FIT_MARGIN - level;
+      const areaBottom = H - inset.bottom - FIT_MARGIN;
       const areaW = Math.max(MIN_FIT_ROOM, areaRight - areaLeft);
       const areaH = Math.max(MIN_FIT_ROOM, areaBottom - areaTop);
       const state = camera.getState();
@@ -1449,7 +1430,6 @@ export default function GraphCanvas({
       </div>
       <div ref={cardLayer} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
         <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
-          <path ref={nameLines} fill="none" stroke={theme.muted} strokeOpacity={0.5} strokeWidth={1} />
           <path ref={linkPath} fill="none" stroke={LINK_GOLD} strokeWidth={1.5} strokeDasharray={LINK_DASH} strokeLinecap="round" />
         </svg>
         {shownCards.map((key) => {

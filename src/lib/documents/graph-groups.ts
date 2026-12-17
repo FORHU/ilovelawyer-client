@@ -3,7 +3,7 @@ import { documentDay } from "./document-date";
 import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 
 // "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
-// month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
+// month or the person they mention), each group a circle of documents, the circles side by side in rows. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
@@ -293,60 +293,65 @@ export function discPoints(n: number): { points: Point[]; radius: number } {
   return { points, radius: Math.max(...points.map((p) => Math.hypot(p.x, p.y))) + SPACING / 2 };
 }
 
-/** Each group as a circle of documents, the first (most important) in the middle. The circles sit
- * around one big ring, like a clock face: the first group at the top, the rest clockwise in the
- * groups' order (earliest first by date). Each gets a share of the ring as wide as it needs, so a big
- * group never crowds its neighbours, and the ring is as small as fits them all. */
+/** Room between two groups side by side, and between two rows (where each group's name sits above it). */
+const COLUMN_GAP = SPACING * 3;
+const ROW_GAP = SPACING * 4;
+/** The shape the groups aim for, width over height: the stage is wide, so the rows are too. */
+const ROW_ASPECT = 3;
+
+/** Each group as a circle of documents, the first (most important) in the middle. The circles sit side by
+ * side in the groups' order (earliest first by date), left to right, each level with its row's middle and
+ * with room above it for its name. Many groups wrap onto more rows, top to bottom, as few as keep the
+ * whole about as wide as the stage; the rows are filled evenly, the first ones taking any extra. */
 export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[]): Arrangement {
-  const gap = SPACING * 2.5;
   const discs = groups.map((g) => ({ group: g, ...discPoints(g.documentIds.length) }));
   const positions = new Map<string, Point>();
   if (!discs.length) return { positions, boxes: [] };
 
-  const centres = new Map<number, Point>();
-  if (discs.length === 1) {
-    centres.set(0, { x: 0, y: 0 });
-  } else {
-    // A circle grown by half the gap fits in the wedge of half-angle asin((r + gap / 2) / R) seen from
-    // the ring's centre; wedges that don't overlap keep the circles a gap apart.
-    const reach = discs.map((d) => d.radius + gap / 2);
-    const widths = (ring: number) => reach.map((r) => 2 * Math.asin(Math.min(1, r / ring)));
-    const total = (ring: number) => widths(ring).reduce((sum, w) => sum + w, 0);
-    let low = Math.max(...reach), high = Math.max(low, reach.reduce((sum, r) => sum + r, 0));
-    if (total(low) > 2 * Math.PI) {
-      for (let i = 0; i < 60; i++) {
-        const mid = (low + high) / 2;
-        if (total(mid) > 2 * Math.PI) low = mid;
-        else high = mid;
-      }
-      low = high;
+  const split = (rowCount: number) => {
+    const rows: (typeof discs)[] = [];
+    let at = 0;
+    for (let r = 0; r < rowCount; r++) {
+      const size = Math.ceil((discs.length - at) / (rowCount - r));
+      rows.push(discs.slice(at, at + size));
+      at += size;
     }
-    const ring = low;
-    const shares = widths(ring);
-    const slack = (2 * Math.PI - shares.reduce((sum, w) => sum + w, 0)) / discs.length;
-    // y grows upwards: the top is π/2, and clockwise is a falling angle.
-    let angle = Math.PI / 2 + (shares[0] + slack) / 2;
-    discs.forEach((_, i) => {
-      const mid = angle - (shares[i] + slack) / 2;
-      centres.set(i, { x: ring * Math.cos(mid), y: ring * Math.sin(mid) });
-      angle -= shares[i] + slack;
-    });
+    return rows;
+  };
+  const rowWidth = (row: typeof discs) => row.reduce((sum, d) => sum + d.radius * 2, 0) + COLUMN_GAP * (row.length - 1);
+  const rowHeight = (row: typeof discs) => Math.max(...row.map((d) => d.radius * 2));
+  const size = (rows: (typeof discs)[]) => ({
+    width: Math.max(...rows.map(rowWidth)),
+    // Each row has its names' room above it.
+    height: rows.reduce((sum, row) => sum + rowHeight(row) + ROW_GAP, 0),
+  });
+  let rows = split(1);
+  let best = Infinity;
+  for (let count = 1; count <= discs.length; count++) {
+    const candidate = split(count);
+    const { width, height } = size(candidate);
+    const score = Math.max(width / ROW_ASPECT, height);
+    if (score < best - 1e-9) {
+      best = score;
+      rows = candidate;
+    }
   }
 
-  // The cluster's bounding box, centred on the origin.
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const [i, c] of centres) {
-    minX = Math.min(minX, c.x - discs[i].radius);
-    maxX = Math.max(maxX, c.x + discs[i].radius);
-    minY = Math.min(minY, c.y - discs[i].radius);
-    maxY = Math.max(maxY, c.y + discs[i].radius);
+  // y grows upwards: the first row at the top. Each row centred across, the whole centred on the origin.
+  const total = size(rows);
+  const boxes: GroupBox[] = [];
+  let top = total.height / 2;
+  for (const row of rows) {
+    const height = rowHeight(row);
+    const cy = top - ROW_GAP / 2 - height / 2;
+    let x = -rowWidth(row) / 2;
+    for (const disc of row) {
+      const cx = x + disc.radius;
+      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
+      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 });
+      x += disc.radius * 2 + COLUMN_GAP;
+    }
+    top -= height + ROW_GAP;
   }
-  const dx = (minX + maxX) / 2, dy = (minY + maxY) / 2;
-  const boxes: GroupBox[] = discs.map((disc, i) => {
-    const c = centres.get(i)!;
-    const cx = c.x - dx, cy = c.y - dy;
-    disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
-    return { key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 };
-  });
   return { positions, boxes };
 }

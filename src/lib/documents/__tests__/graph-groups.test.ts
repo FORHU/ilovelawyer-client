@@ -258,22 +258,48 @@ describe("group layout", () => {
     }
   });
 
-  it("sets the circles around a ring, the first at the top, without overlapping", () => {
-    for (const count of [2, 4, 9]) {
-      const { boxes } = arrangeGroups(Array.from({ length: count }, (_, i) => ({ key: `d${i}`, documentIds: Array.from({ length: i === 1 ? 30 : i + 2 }, (_, j) => `n${i}-${j}`) })));
+  const sized = (prefix: string, sizes: number[]) => sizes.map((n, i) => ({ key: `${prefix}${i}`, documentIds: Array.from({ length: n }, (_, j) => `${prefix}${i}-${j}`) }));
+
+  it("sets the circles side by side in order, left to right, without overlapping", () => {
+    for (const count of [2, 4, 9, 13]) {
+      const { boxes } = arrangeGroups(sized("d", Array.from({ length: count }, (_, i) => (i === 1 ? 30 : i + 2))));
       expect(boxes.map((b) => b.key)).toEqual(Array.from({ length: count }, (_, i) => `d${i}`));
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
           const [a, b] = [boxes[i], boxes[j]];
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.width / 2 + b.width / 2 + SPACING * 2.5 - 1e-6);
+          const apart = Math.abs(a.x - b.x) >= a.width / 2 + b.width / 2 + SPACING * 3 - 1e-6 || Math.abs(a.y - b.y) >= a.height / 2 + b.height / 2 + SPACING * 4 - 1e-6;
+          expect(apart).toBe(true);
+          // Later groups come after: further right on the same row, or on a lower row.
+          if (Math.abs(a.y - b.y) < 1e-6 || Math.abs(a.y - b.y) < (a.height + b.height) / 2) expect(b.x).toBeGreaterThan(a.x);
+          else expect(b.y).toBeLessThan(a.y);
         }
       }
-      expect(boxes[0].y).toBe(Math.max(...boxes.map((b) => b.y)));
     }
-    // Four groups: one at each side of the ring, so the layout is about as tall as it is wide.
-    const { boxes } = arrangeGroups(Array.from({ length: 4 }, (_, i) => ({ key: `e${i}`, documentIds: Array.from({ length: 7 }, (_, j) => `m${i}-${j}`) })));
-    const span = (axis: "x" | "y") => Math.max(...boxes.map((b) => b[axis])) - Math.min(...boxes.map((b) => b[axis]));
-    expect(Math.abs(span("x") - span("y"))).toBeLessThan(1e-6);
+  });
+
+  it("keeps a few groups on one row, as wide as it needs", () => {
+    const { boxes } = arrangeGroups(sized("e", [7, 7, 7, 7]));
+    expect(new Set(boxes.map((b) => b.y.toFixed(6))).size).toBe(1);
+    expect(boxes[0].y).toBeCloseTo(0, 6);
+    expect(boxes[0].x + boxes[3].x).toBeCloseTo(0, 6);
+  });
+
+  it("wraps many groups onto rows that fill evenly, the whole centred on the origin", () => {
+    const { boxes } = arrangeGroups(sized("m", Array.from({ length: 13 }, () => 4)));
+    const rows = [...new Set(boxes.map((b) => b.y.toFixed(6)))];
+    expect(rows.length).toBeGreaterThan(1);
+    const counts = rows.map((y) => boxes.filter((b) => b.y.toFixed(6) === y).length);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    // The first row is the top one, and it holds any extra.
+    expect(Number(rows[0])).toBe(Math.max(...boxes.map((b) => b.y)));
+    expect(counts[0]).toBe(Math.max(...counts));
+    const left = Math.min(...boxes.map((b) => b.x - b.width / 2));
+    const right = Math.max(...boxes.map((b) => b.x + b.width / 2));
+    expect(left + right).toBeCloseTo(0, 6);
+    // Wider than tall, as the stage is.
+    const top = Math.max(...boxes.map((b) => b.y + b.height / 2));
+    const bottom = Math.min(...boxes.map((b) => b.y - b.height / 2));
+    expect(right - left).toBeGreaterThan(top - bottom);
   });
 
   it("places a single group at the origin", () => {
