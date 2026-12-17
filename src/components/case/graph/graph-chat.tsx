@@ -8,7 +8,7 @@ import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { CitationText } from "@/components/case/citation-text";
 import { useT } from "@/components/site/language-provider";
-import { aboutOf, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
+import { aboutOf, canAsk, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
 import { CHAT_DROP_ATTR } from "./chat-drop";
 import type { Case, ChatMessage } from "@/lib/types";
 import { useConsultation, type Consultation } from "../use-consultation";
@@ -106,8 +106,8 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
   const {
     input, setInput, send, attach, upload, thinking, canStop, stop, textareaRef, attachedIds, sendableAttachedIds, attachmentPending, documentById, removeAttached,
   } = consultation;
-  // A file still being read holds Send back, as in the Interview tab.
-  const ready = (!!input.trim() || !!target?.documentId || sendableAttachedIds.length > 0) && !attachmentPending;
+  // A map item waits for its question; a file still being read holds Send back, as in the Interview tab.
+  const ready = canAsk({ text: input, target, attachedCount: sendableAttachedIds.length, attachmentPending });
 
   // "Ask about this" puts the item here: the question is typed next.
   useEffect(() => {
@@ -115,6 +115,8 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
   }, [target, textareaRef]);
 
   const submit = async () => {
+    // Enter sends too: the same rule as the button.
+    if (!ready) return;
     const about = target;
     // If it fails, the item comes back, unless another one was picked meanwhile.
     const sent = await send(input, { about, onFailed: () => onTargetChange((now) => now ?? about) });
@@ -185,7 +187,7 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
               void submit();
             }
           }}
-          placeholder={target ? t("Ask about this item") : t("Ask about your case")}
+          placeholder={target ? t("Type a question about this item") : t("Ask about your case")}
           aria-label={t("Ask about your case")}
           className="my-1.5 min-w-0 flex-1 resize-none bg-transparent px-2 text-[15px] leading-normal text-ink outline-none"
         />
