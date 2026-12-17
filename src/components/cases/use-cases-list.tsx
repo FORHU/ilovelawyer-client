@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import type { RemoveMode } from "@/components/case/remove-case-modal";
-import { isLanding } from "@/lib/landing";
+import { endLanding, isLanding } from "@/lib/landing";
 import { parseNotes } from "@/lib/cases/notes";
 import { useArchivedCasesQuery, useCasesQuery, useUnarchiveCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
@@ -42,6 +42,9 @@ export function notesLine(notes: string) {
   return (happened || wants || notes).replace(/\s+/g, " ").trim();
 }
 
+/** Which list is shown. Pending deletion is a third view on sites with a 30-day restore (UK, PH). */
+export type CasesView = "ACTIVE" | "ARCHIVED" | "PENDING";
+
 export function useCasesList() {
   const router = useRouter();
   const t = useT();
@@ -50,7 +53,7 @@ export function useCasesList() {
     startNewCase();
     router.push("/cases/new");
   };
-  const [status, setStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
+  const [status, setStatus] = useState<CasesView>("ACTIVE");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<{ field: SortField; order: SortOrder }>({ field: "updated", order: "desc" });
   const [page, setPage] = useState(1);
@@ -58,24 +61,40 @@ export function useCasesList() {
   const [removing, setRemoving] = useState<{ c: Case; mode: RemoveMode } | null>(null);
 
   const active = useCasesQuery();
-  const archived = useArchivedCasesQuery(status === "ARCHIVED");
-  const list = status === "ACTIVE" ? active : archived;
+  // Archived is fetched on its tab, and also when there are no active cases, so the empty Active
+  // tab can point to archived cases instead of saying "Create your first case".
+  const archived = useArchivedCasesQuery(status === "ARCHIVED" || active.data?.length === 0);
+  // Pending deletion has its own list (pending-cases.tsx); the case lists below are not drawn there.
+  const list = status === "ARCHIVED" ? archived : active;
   const { data: openRequests } = useOpenLawyerRequestsQuery();
   const restore = useUnarchiveCaseMutation();
   const { archiveBeforeDelete } = useSite();
 
-  // Landing here with no cases goes straight to the chat that starts one (lib/landing.ts). Until
-  // the list has loaded, and while it is empty, nothing is drawn so the empty page never flashes.
+  // Landing here with no cases at all (open, pending deletion or archived, as at sign-in) goes
+  // straight to the chat that starts one (lib/landing.ts). Until the lists have loaded, and while
+  // they are empty, nothing is drawn so the empty page never flashes.
   const landing = isLanding();
   const pending = usePendingCases();
-  const noCases = active.data?.length === 0 && pending.data?.length === 0;
+  const activeEmpty = active.data?.length === 0;
+  const noCases = activeEmpty && pending.data?.length === 0 && archived.data?.length === 0;
+  const anyCase = (active.data?.length ?? 0) > 0 || (pending.data?.length ?? 0) > 0 || (archived.data?.length ?? 0) > 0;
   useEffect(() => {
-    if (landing && noCases) router.replace("/cases/new");
-  }, [landing, noCases, router]);
-  const hidden = landing && (active.isPending || noCases);
+    if (!landing) return;
+    if (noCases) router.replace("/cases/new");
+    // A client who has cases is no first-timer: archiving or deleting the last one on this page
+    // leaves them here rather than sending them to the first-case chat.
+    else if (anyCase) endLanding();
+  }, [landing, noCases, anyCase, router]);
+  const hidden = landing && (active.isPending || (activeEmpty && archived.isPending) || noCases);
 
   const total = active.data?.length ?? 0;
-  const count = active.isPending ? t("Loading your cases…") : total === 1 ? t("{n} case", { n: total }) : t("{n} cases", { n: total });
+  // A site that archives before it deletes (KR) deletes at once: it has no Pending deletion.
+  const pendingCount = archiveBeforeDelete ? 0 : (pending.data?.length ?? 0);
+  const hasPending = pendingCount > 0;
+  // The tab stays while it is open, so restoring the last case there doesn't pull it away.
+  const showPendingTab = hasPending || status === "PENDING";
+  const cases = total === 1 ? t("{n} case", { n: total }) : t("{n} cases", { n: total });
+  const count = active.isPending ? t("Loading your cases…") : hasPending ? `${cases} · ${t("{n} pending deletion", { n: pendingCount })}` : cases;
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -95,7 +114,7 @@ export function useCasesList() {
   /** Everything up to the current page, for the phone's "Show more". */
   const shownThrough = rows.slice(0, current * PAGE_SIZE);
 
-  const switchStatus = (next: "ACTIVE" | "ARCHIVED") => {
+  const switchStatus = (next: CasesView) => {
     setStatus(next);
     setPage(1);
   };
@@ -134,6 +153,19 @@ export function useCasesList() {
 
   const searching = search.trim() !== "";
   const emptyAll = !list.isPending && !list.error && (list.data?.length ?? 0) === 0;
+  const hasArchived = (archived.data?.length ?? 0) > 0;
+  // The Active / Archived switch always shows; search only once there is something to search.
+  const showSearch = total > 0 || status !== "ACTIVE" || searching || hasArchived || hasPending;
+  /** What the empty Active tab says, once the other lists are known: start a first case, or look in
+   * Archived or Pending deletion. Never "Create your first case" while a case waits elsewhere. */
+  const emptyActive: "first" | "archived" | "pending" | null =
+    emptyAll && status === "ACTIVE" && !searching && !archived.isPending && !pending.isPending
+      ? hasArchived
+        ? "archived"
+        : hasPending
+          ? "pending"
+          : "first"
+      : null;
 
   return {
     newCase,
@@ -163,6 +195,9 @@ export function useCasesList() {
     menuFor,
     searching,
     emptyAll,
+    showSearch,
+    emptyActive,
+    showPendingTab,
   };
 }
 
