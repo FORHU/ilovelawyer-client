@@ -31,14 +31,17 @@ function Card({ item, look = FOCUSED, now }: { item: CaseMapItem; look?: CardLoo
         {missing ? <FileQuestion aria-hidden className="size-4" /> : <CalendarDays aria-hidden className="size-4" />}
         {missing ? t("Missing") : t("Date")}
       </span>
-      <span className="line-clamp-3 text-lg font-semibold leading-snug">{card.title}</span>
-      {card.date && !missing && <span className="text-sm text-ink-2">{formatDay(card.date)}</span>}
-      {countdown && (
-        <span className="w-fit rounded-full px-2.5 py-1 text-xs font-semibold" style={card.tone === "due" ? { background: NEED_COLOR, color: "#fff" } : undefined}>
-          {countdown}
-        </span>
-      )}
-      {card.quote && <span className="line-clamp-4 text-sm text-ink-2">{card.quote}</span>}
+      {/* The rest sits in the middle of the card, so a date with no quote doesn't leave the bottom half empty. */}
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-2">
+        <span className="line-clamp-3 text-lg font-semibold leading-snug">{card.title}</span>
+        {card.date && !missing && <span className="text-2xl font-semibold tabular-nums">{formatDay(card.date)}</span>}
+        {countdown && (
+          <span className="w-fit rounded-full px-2.5 py-1 text-xs font-semibold" style={card.tone === "due" ? { background: NEED_COLOR, color: "#fff" } : undefined}>
+            {countdown}
+          </span>
+        )}
+        {card.quote && <span className="line-clamp-4 text-sm text-ink-2">{card.quote}</span>}
+      </div>
     </div>
   );
 }

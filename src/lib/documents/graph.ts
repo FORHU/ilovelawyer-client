@@ -38,6 +38,8 @@ export interface GraphNodeAttributes {
   mimeType: string | null;
   pageCount: number | null;
   uploadedAt: string;
+  /** The day the document is about (YYYY-MM-DD), from the dates the case found in it; null when it has none. */
+  documentDate?: string | null;
   degree: number;
   community: string | null;
   pageRank: number;
