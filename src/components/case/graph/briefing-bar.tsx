@@ -178,6 +178,7 @@ export function BriefingBar({
       ref={barRef}
       role="region"
       aria-label={t("Today's briefing")}
+      data-graph-chrome="bottom"
       className={`z-20 flex items-center gap-2 rounded-[22px] bg-ink py-2 pl-4 pr-2 text-surface shadow-[0_16px_40px_-18px_rgba(0,0,0,0.6)] motion-rise ${className}`}
     >
       <div className="min-w-0 flex-1">

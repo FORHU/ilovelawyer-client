@@ -7,7 +7,7 @@ import { animateNodes } from "sigma/utils";
 import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
-import type { CanvasGraph, Insets } from "@/lib/documents/graph-view";
+import { placeFocusCard, type CanvasGraph, type FocusSide, type Insets } from "@/lib/documents/graph-view";
 import { NEED_COLOR, PACK_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
@@ -145,6 +145,10 @@ const FIT_SETTLE_MS = 300;
 /** Room between the clicked dot and its card, in pixels; and the bar's height, which the card stays under. */
 const FOCUS_CARD_GAP = 12;
 const TOP_BAR_ROOM = 76;
+/** The clicked card grows out of its dot's side. */
+const FOCUS_ORIGIN: Record<FocusSide, string> = { above: "50% 100%", below: "50% 0", right: "0 50%", left: "100% 50%" };
+/** How often the chrome at the bottom (the chat bar, the briefing) is measured again while the camera moves. */
+const BOTTOM_ROOM_MS = 250;
 
 /** What sigma paints a dot the 2D layer draws instead: nothing, though it still answers hover and click. */
 const CLEAR = "rgba(0,0,0,0)";
@@ -214,8 +218,8 @@ interface Overlay {
   cards: string[];
   /** Each group's name over its circle; `compact` shows only its colour and count where the full name won't fit. */
   pills: { key: string; compact: boolean }[];
-  /** The clicked document's card, over its dot (or under it, where the bar leaves no room above). */
-  focus: { key: string; below: boolean } | null;
+  /** The clicked document's card by its dot: over it, or under or beside it where the bars leave no room. */
+  focus: { key: string; side: FocusSide } | null;
 }
 
 const NO_OVERLAY: Overlay = { cards: [], pills: [], focus: null };
@@ -561,6 +565,17 @@ export default function GraphCanvas({
     const measure = textMeasurer();
     let overlayFrame = 0;
     let lastOverlay = "";
+    // How far the chat bar and the briefing reach up the stage, read at most every BOTTOM_ROOM_MS.
+    let bottomAt = -Infinity;
+    let bottomPx = 0;
+    const bottomRoom = () => {
+      const now = performance.now();
+      if (now - bottomAt > BOTTOM_ROOM_MS) {
+        bottomAt = now;
+        bottomPx = safeAreaRef.current?.().bottom ?? 0;
+      }
+      return bottomPx;
+    };
     const syncOverlay = () => {
       const arrangement = arrangementRef.current;
       const { width: W, height: H } = sigma.getDimensions();
@@ -657,16 +672,27 @@ export default function GraphCanvas({
         sigma.refresh({ skipIndexation: true });
       }
       // The clicked document's card pops up by its dot, unless every card is already showing.
-      let focus: { key: string; x: number; y: number; below: boolean } | null = null;
+      let focus: { key: string; left: number; top: number; side: FocusSide } | null = null;
       const chosen = selectedRef.current;
       if (!nowCarded && hasCardsRef.current && chosen && graph.hasNode(chosen) && graph.getNodeAttribute(chosen, "kind") === "document") {
         const display = sigma.getNodeDisplayData(chosen);
         if (display) {
           const p = sigma.framedGraphToViewport(display);
           const r = sigma.scaleSize(display.size);
-          const above = p.y - r - FOCUS_CARD_GAP;
-          const below = above - focusSizeRef.current.height < TOP_BAR_ROOM;
-          focus = { key: chosen, x: Math.round(p.x), y: Math.round(below ? p.y + r + FOCUS_CARD_GAP : above), below };
+          const size = focusSizeRef.current;
+          const placed = placeFocusCard({
+            x: p.x,
+            y: p.y,
+            radius: r,
+            width: size.width,
+            height: size.height,
+            gap: FOCUS_CARD_GAP,
+            top: TOP_BAR_ROOM,
+            bottom: bottomRoom(),
+            stageWidth: W,
+            stageHeight: H,
+          });
+          focus = { key: chosen, left: Math.round(placed.left), top: Math.round(placed.top), side: placed.side };
         }
       }
       const shown = scale > 0 ? cards : [];
@@ -686,15 +712,12 @@ export default function GraphCanvas({
         if (path.getAttribute("d") !== d) path.setAttribute("d", d);
       }
       for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y - 10}px) translate(-50%, -100%)`);
-      if (focus) {
-        const size = focusSizeRef.current;
-        transforms.set("focus", `translate(${focus.x - size.width / 2}px, ${focus.below ? focus.y : focus.y - size.height}px)`);
-      }
+      if (focus) transforms.set("focus", `translate(${focus.left}px, ${focus.top}px)`);
       placer.place(transforms);
       const next: Overlay = {
         cards: shown.map((c) => c.key),
         pills: pills.map(({ key, compact }) => ({ key, compact })),
-        focus: focus && { key: focus.key, below: focus.below },
+        focus: focus && { key: focus.key, side: focus.side },
       };
       const signature = JSON.stringify(next);
       if (signature === lastOverlay) return;
@@ -1448,7 +1471,7 @@ export default function GraphCanvas({
             className="absolute left-0 top-0 z-[5] will-change-transform"
             style={{ width: focusSize.width, height: focusSize.height }}
           >
-            <div key={overlay.focus.key} className="graph-card-pop size-full" style={{ transformOrigin: overlay.focus.below ? "50% 0" : "50% 100%" }}>
+            <div key={overlay.focus.key} className="graph-card-pop size-full" style={{ transformOrigin: FOCUS_ORIGIN[overlay.focus.side] }}>
               <div className="graph-float size-full" style={floatStyle(overlay.focus.key)}>
                 {renderFocus
                   ? renderFocus(overlay.focus.key)

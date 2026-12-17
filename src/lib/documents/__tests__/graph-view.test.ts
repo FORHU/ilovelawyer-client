@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes, LinkKind } from "../graph";
-import { chromeInsets, defaultViewOptions, entityKey, entityTypesIn, kindsIn, namesByDocument, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
+import { chromeInsets, defaultViewOptions, placeFocusCard, entityKey, entityTypesIn, kindsIn, namesByDocument, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -112,5 +112,36 @@ describe("chromeInsets", () => {
       { rect: rect(950, 990), edge: "bottom" },
     ]);
     expect(insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+});
+
+describe("placeFocusCard", () => {
+  const base = { radius: 10, width: 260, height: 278, gap: 12, top: 76, bottom: 150, stageWidth: 1200, stageHeight: 500 };
+
+  it("puts the card above the dot where it fits", () => {
+    expect(placeFocusCard({ ...base, x: 600, y: 450 })).toEqual({ side: "above", left: 470, top: 150 });
+  });
+
+  it("puts it under the dot where only that fits", () => {
+    expect(placeFocusCard({ ...base, x: 600, y: 40 })).toEqual({ side: "below", left: 470, top: 62 });
+  });
+
+  it("puts it beside the dot, clear of the bottom bars, where neither fits", () => {
+    const placed = placeFocusCard({ ...base, x: 600, y: 250 });
+    expect(placed.side).toBe("right");
+    expect(placed.left).toBe(622);
+    expect(placed.top).toBe(76);
+  });
+
+  it("goes left of the dot on the stage's right half", () => {
+    expect(placeFocusCard({ ...base, x: 700, y: 250 }).side).toBe("left");
+    const placed = placeFocusCard({ ...base, x: 1100, y: 250 });
+    expect(placed.side).toBe("left");
+    expect(placed.left).toBe(1100 - 10 - 12 - 260);
+  });
+
+  it("keeps the card level with the dot when the stage has room", () => {
+    const placed = placeFocusCard({ ...base, stageHeight: 560, bottom: 0, top: 0, x: 500, y: 280 });
+    expect(placed).toEqual({ side: "right", left: 522, top: 141 });
   });
 });

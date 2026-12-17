@@ -185,3 +185,38 @@ export function chromeInsets(stage: Rect, chrome: { rect: Rect; edge: "top" | "b
   }
   return insets;
 }
+
+/** Where the clicked document's card sits by its dot: above it, under it, or beside it. */
+export type FocusSide = "above" | "below" | "right" | "left";
+
+/**
+ * Places the clicked document's card by its dot, clear of the bar at the top (`top`) and of the chat bar and
+ * the briefing at the bottom (`bottom`). Above the dot where it fits, else under it; where neither fits (a
+ * short stage, the dot mid-way down), beside the dot, so the card isn't hidden under the chrome.
+ */
+export function placeFocusCard(input: {
+  x: number;
+  y: number;
+  radius: number;
+  width: number;
+  height: number;
+  gap: number;
+  top: number;
+  bottom: number;
+  stageWidth: number;
+  stageHeight: number;
+}): { side: FocusSide; left: number; top: number } {
+  const { x, y, radius, width, height, gap, stageWidth, stageHeight } = input;
+  const floor = stageHeight - input.bottom;
+  const aboveTop = y - radius - gap - height;
+  if (aboveTop >= input.top) return { side: "above", left: x - width / 2, top: aboveTop };
+  const belowTop = y + radius + gap;
+  if (belowTop + height <= floor) return { side: "below", left: x - width / 2, top: belowTop };
+  // Beside the dot, on the side facing the stage's middle (away from the side panel) unless that runs off the
+  // stage; level with the dot, kept between the bars.
+  const fitsRight = x + radius + gap + width <= stageWidth;
+  const fitsLeft = x - radius - gap - width >= 0;
+  const right = x <= stageWidth / 2 ? fitsRight || !fitsLeft : !fitsLeft && fitsRight;
+  const level = Math.max(input.top, Math.min(y - height / 2, floor - height));
+  return right ? { side: "right", left: x + radius + gap, top: level } : { side: "left", left: x - radius - gap - width, top: level };
+}
