@@ -268,8 +268,14 @@ export function GraphToolbar({
         }}
         placeholder={t("Search documents and names")}
         aria-label={t("Search documents and names")}
-        className="h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 pr-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none"
+        className={`h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none ${found != null ? "pr-28" : "pr-9"}`}
       />
+      {/* The count sits in the field, so it never covers a group's name under the bar. Read out as it changes. */}
+      {found != null && (
+        <span role="status" className="pointer-events-none absolute right-10 max-w-20 truncate text-xs text-ink-2">
+          {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
+        </span>
+      )}
       {state.query && (
         <button
           type="button"
@@ -292,6 +298,7 @@ export function GraphToolbar({
       <div
         role="toolbar"
         aria-label={t("Graph controls")}
+        data-graph-chrome="top"
         className={`absolute top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)] transition-[left] duration-500 ${centre}`}
       >
         {lead && (
@@ -399,17 +406,12 @@ export function GraphToolbar({
         </div>
       </div>
 
-      {/* Under the bar: the selection's pill, then found counts, read out as they change. */}
-      {(selection || found != null) && (
+      {/* Under the bar: the selection's pill. */}
+      {selection && (
         <div
           className={`absolute top-[4.75rem] z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
         >
           {selection}
-          {found != null && (
-            <span role="status" className="rounded-full bg-surface px-3 py-1 text-xs text-ink-2 shadow-sm">
-              {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
-            </span>
-          )}
         </div>
       )}
 

@@ -130,7 +130,7 @@ export function GreetingHeader({
 
   if (variant === "card") {
     return (
-      <section aria-label={t("Today's summary")} className={`z-10 w-[min(20rem,calc(100%-1.5rem))] flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] backdrop-blur-sm ${className}`}>
+      <section aria-label={t("Today's summary")} data-graph-chrome="top" className={`z-10 w-[min(20rem,calc(100%-1.5rem))] flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] backdrop-blur-sm ${className}`}>
         {card}
       </section>
     );

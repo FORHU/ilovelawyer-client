@@ -7,7 +7,7 @@ import { animateNodes } from "sigma/utils";
 import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
-import type { CanvasGraph } from "@/lib/documents/graph-view";
+import type { CanvasGraph, Insets } from "@/lib/documents/graph-view";
 import { NEED_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
@@ -136,6 +136,12 @@ function textMeasurer(): (text: string, weight: number) => number {
 /** Zoom limits: 1000% (ratio 0.1) in to 20% (ratio 5) out, 100% being the whole graph in view. */
 const MIN_RATIO = 0.1;
 const MAX_RATIO = 5;
+/** Room kept between the case and the controls (or the canvas edge) when it's framed, in pixels. */
+const FIT_MARGIN = 24;
+/** The least room a fit frames into, so a tiny window still shows something. */
+const MIN_FIT_ROOM = 120;
+/** How long the camera takes to settle on the framed case once the dots reach their groups. */
+const FIT_SETTLE_MS = 300;
 /** Room between the clicked dot and its card, in pixels; and the bar's height, which the card stays under. */
 const FOCUS_CARD_GAP = 12;
 const TOP_BAR_ROOM = 76;
@@ -271,6 +277,7 @@ export default function GraphCanvas({
   statusOf,
   dimmed,
   intro = false,
+  safeArea,
   onSelect,
   onSelectedPosition,
   onContextLost,
@@ -316,6 +323,8 @@ export default function GraphCanvas({
   dimmed?: ReadonlySet<string>;
   /** Grow the graph in, as the intro lifts away. */
   intro?: boolean;
+  /** How far the controls laid over the canvas reach in from each edge, in pixels: a fit keeps the case clear of them. */
+  safeArea?: () => Insets;
   onSelect: (key: string | null) => void;
   /** Where the selected dot is on screen, as the camera and layout move it; null when off. */
   onSelectedPosition?: (point: ViewportPoint | null) => void;
@@ -353,6 +362,9 @@ export default function GraphCanvas({
   const matchesRef = useRef(matches);
   const settingsRef = useRef(settings);
   const arrangementRef = useRef(arrangement);
+  const safeAreaRef = useRef(safeArea);
+  /** Frames the whole case in the room the controls leave. Set while a canvas exists. */
+  const fitRef = useRef<((duration: number) => void) | null>(null);
   const cardLayoutRef = useRef(cardLayout);
   /** Cards the pointer has dragged, where they were let go (graph units). Cleared by a new layout. */
   const draggedRef = useRef(new Map<string, Point>());
@@ -378,6 +390,7 @@ export default function GraphCanvas({
   const onContextLostRef = useRef(onContextLost);
   const lastPoint = useRef<string>("");
   useLayoutEffect(() => {
+    safeAreaRef.current = safeArea;
     themeRef.current = theme;
     selectedRef.current = selectedId;
     centerRef.current = centerId;
@@ -1019,6 +1032,61 @@ export default function GraphCanvas({
     };
     runLayoutRef.current = runLayout;
 
+    /** Frames everything drawn (each group's block and the room its name pill takes above it, or every
+     * dot when not grouped) inside the part of the canvas the bar, the greeting and the chat bar leave clear. */
+    const fitView = (duration: number) => {
+      const camera = sigma.getCamera();
+      // The dots may just have moved: work out where they draw now.
+      sigma.refresh();
+      const { width: W, height: H } = sigma.getDimensions();
+      const arrangement = arrangementRef.current;
+      let left = Infinity;
+      let right = -Infinity;
+      let top = Infinity;
+      let bottom = -Infinity;
+      const take = (p: { x: number; y: number }) => {
+        left = Math.min(left, p.x);
+        right = Math.max(right, p.x);
+        top = Math.min(top, p.y);
+        bottom = Math.max(bottom, p.y);
+      };
+      if (arrangement?.boxes.length) {
+        for (const box of arrangement.boxes) {
+          take(sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 }));
+          take(sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 }));
+        }
+      } else {
+        graph.forEachNode((_key, attrs) => {
+          if (Number.isFinite(attrs.x) && Number.isFinite(attrs.y)) take(sigma.graphToViewport({ x: attrs.x, y: attrs.y }));
+        });
+      }
+      if (!W || !H || !Number.isFinite(left)) {
+        void camera.reset({ duration });
+        return;
+      }
+      const inset = safeAreaRef.current?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+      // Each group's name pill sits over its block; a dot's own size reaches past its centre.
+      const above = arrangement?.boxes.length ? PILL.height + 10 : 0;
+      const areaLeft = inset.left + FIT_MARGIN;
+      const areaRight = W - inset.right - FIT_MARGIN;
+      const areaTop = inset.top + FIT_MARGIN + above;
+      const areaBottom = H - inset.bottom - FIT_MARGIN;
+      const areaW = Math.max(MIN_FIT_ROOM, areaRight - areaLeft);
+      const areaH = Math.max(MIN_FIT_ROOM, areaBottom - areaTop);
+      const state = camera.getState();
+      const factor = Math.max((right - left) / areaW, (bottom - top) / areaH, 1e-3);
+      const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, state.ratio * factor));
+      const applied = ratio / state.ratio;
+      // The case's centre goes to the clear area's centre: shift the camera by that gap, at the new zoom.
+      const centre = sigma.viewportToFramedGraph({ x: (left + right) / 2, y: (top + bottom) / 2 });
+      const middle = sigma.viewportToFramedGraph({ x: W / 2, y: H / 2 });
+      const target = sigma.viewportToFramedGraph({ x: W / 2 + ((areaLeft + areaRight) / 2 - W / 2), y: H / 2 + ((areaTop + areaBottom) / 2 - H / 2) });
+      const next = { x: centre.x - (target.x - middle.x) * applied, y: centre.y - (target.y - middle.y) * applied, ratio };
+      if (!duration) camera.setState(next);
+      else void camera.animate(next, { duration });
+    };
+    fitRef.current = fitView;
+
     /** Grouped: every document glides to its cell, each name dot to the middle of the documents
      * that mention it. Back to Connections: the force layout takes over from where they are. */
     const arrange = (resetCamera: boolean) => {
@@ -1047,12 +1115,14 @@ export default function GraphCanvas({
       });
       if (!duration) {
         for (const [key, p] of Object.entries(targets)) graph.mergeNodeAttributes(key, p);
-        if (resetCamera) void camera.reset({ duration: 0 });
+        if (resetCamera) fitView(0);
         scheduleOverlay();
         return;
       }
       stopAnimation = animateNodes(graph, targets, { duration, easing: "quadraticInOut" }, () => {
         stopAnimation = null;
+        // Where the blocks end up is known only now: frame them clear of the controls.
+        if (resetCamera) fitView(FIT_SETTLE_MS);
         scheduleOverlay();
       });
       if (resetCamera) void camera.reset({ duration });
@@ -1088,6 +1158,7 @@ export default function GraphCanvas({
       sigma.getCamera().removeListener("updated", onCamera);
       if (overlayFrame) cancelAnimationFrame(overlayFrame);
       overlayRef.current = null;
+      fitRef.current = null;
       stopCardDrag?.();
       startDragRef.current = null;
       if (zoomFrame) cancelAnimationFrame(zoomFrame);
@@ -1233,6 +1304,7 @@ export default function GraphCanvas({
     const duration = prefersReducedMotion() ? 0 : 250;
     if (action === "in") void camera.zoomIn({ duration });
     else if (action === "out") void camera.zoomOut({ duration });
+    else if (fitRef.current) fitRef.current(prefersReducedMotion() ? 0 : 350);
     else void camera.reset({ duration });
   };
 

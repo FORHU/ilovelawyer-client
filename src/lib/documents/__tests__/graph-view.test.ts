@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes, LinkKind } from "../graph";
-import { defaultViewOptions, entityKey, entityTypesIn, kindsIn, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
+import { chromeInsets, defaultViewOptions, entityKey, entityTypesIn, kindsIn, namesByDocument, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -76,5 +76,41 @@ describe("graph view", () => {
     expect(searchMatches(nodes, "  ")).toBe(null);
     expect([...searchMatches(nodes, "invoice 4471")!]).toEqual(["b"]);
     expect([...searchMatches(nodes, "MARÍA")!]).toEqual([entityKey("e1")]);
+  });
+
+  it("finds documents by the people they name, not only by file name", () => {
+    const nodes = toCanvasGraph(graph, options()).nodes;
+    expect([...searchMatches(nodes, "reyes")!]).toEqual([]);
+    expect([...searchMatches(nodes, "reyes", namesByDocument(graph))!]).toEqual(["a", "b"]);
+    expect([...searchMatches(nodes, "lease maria", namesByDocument(graph))!]).toEqual(["a"]);
+  });
+
+  it("lists only the people and organisations each document names, for the search", () => {
+    const names = namesByDocument(graph);
+    expect(names.get("a")).toEqual(["Maria Reyes"]);
+    expect(names.get("c")).toEqual([]);
+  });
+});
+
+describe("chromeInsets", () => {
+  const stage = { top: 100, bottom: 900, left: 0, right: 1200 };
+  const rect = (top: number, bottom: number) => ({ top, bottom, left: 10, right: 400 });
+
+  it("keeps the case clear of the controls laid over the top and bottom of the graph", () => {
+    const insets = chromeInsets(stage, [
+      { rect: rect(110, 160), edge: "top" },
+      { rect: rect(150, 220), edge: "top" },
+      { rect: rect(820, 880), edge: "bottom" },
+    ]);
+    expect(insets).toEqual({ top: 120, right: 0, bottom: 80, left: 0 });
+  });
+
+  it("leaves out hidden controls and any that would take half the stage", () => {
+    const insets = chromeInsets(stage, [
+      { rect: { top: 0, bottom: 0, left: 0, right: 0 }, edge: "top" },
+      { rect: rect(100, 600), edge: "top" },
+      { rect: rect(950, 990), edge: "bottom" },
+    ]);
+    expect(insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 });
