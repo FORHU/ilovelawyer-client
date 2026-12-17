@@ -275,6 +275,8 @@ export interface Arrangement {
   /** Spaced for a screen (see `RowRoom`): everything drawn, the names over the groups included, in graph
    * units; framing it into that room shows every name at the scale the groups were spaced for. */
   frame?: { x: number; y: number; width: number; height: number };
+  /** How far apart neighbouring documents in a group are, in graph units (`SPACING` unless spread out). */
+  pitch?: number;
 }
 
 /** The screen room the groups are spaced for, in pixels: the part of the stage the controls leave clear,
@@ -286,6 +288,11 @@ export interface RowRoom {
   labelHeight: number;
   gap: number;
   dotReach: number;
+}
+
+/** Neighbouring dots in a group sit at least this far apart on screen: a dot across, both ways, and a gap. */
+export function dotPitch(room: Pick<RowRoom, "dotReach" | "gap">): number {
+  return room.dotReach * 2 + room.gap;
 }
 
 /** n points packed in a circle on a hexagonal grid, nearest the middle first, and the circle's radius. */
@@ -383,14 +390,29 @@ function splitRows<T>(discs: readonly T[], rowCount: number): T[][] {
  * pixel size at any zoom, so the slots are worked out in pixels at that scale and turned back into units.
  */
 function arrangeForRoom(discs: Disc[], room: RowRoom): Arrangement {
+  // Zoomed out, the dots keep their size on screen while the groups shrink, so a group spreads its
+  // documents out to keep a gap between neighbours: the full gap where the room allows it, less where it
+  // doesn't, and none (the tightest packing) only when even that can't fit every name.
+  const full = dotPitch(room);
+  for (const share of [1, 0.75, 0.5, 0.35]) {
+    const spaced = arrangeWithPitch(discs, room, full * share);
+    if (spaced.fitted) return spaced.arrangement;
+  }
+  return arrangeWithPitch(discs, room, 0).arrangement;
+}
+
+/** `arrangeForRoom` with neighbouring dots at least `pitch` pixels apart at the scale the room fits. */
+function arrangeWithPitch(discs: Disc[], room: RowRoom, pitch: number): { arrangement: Arrangement; fitted: boolean } {
   const { gap, labelHeight, dotReach } = room;
-  const columnGap = gap * 2;
-  const rowGap = gap * 2;
+  const columnGap = gap * 3;
+  const rowGap = gap * 3;
   // A row's band for its names, over its circles.
   const band = labelHeight + gap;
+  const spreadAt = (scale: number) => Math.max(1, pitch / (scale * SPACING));
+  const circle = (d: Disc, scale: number) => d.radius * 2 * scale * spreadAt(scale);
   const label = (d: Disc) => room.labelWidths.get(d.group.key) ?? 0;
-  const slot = (d: Disc, scale: number) => Math.max(d.radius * 2 * scale + dotReach * 2, label(d));
-  const rowHeight = (row: Disc[], scale: number) => band + Math.max(...row.map((d) => d.radius * 2 * scale)) + dotReach * 2;
+  const slot = (d: Disc, scale: number) => Math.max(circle(d, scale) + dotReach * 2, label(d));
+  const rowHeight = (row: Disc[], scale: number) => band + Math.max(...row.map((d) => circle(d, scale))) + dotReach * 2;
   const widthAt = (rows: Disc[][], scale: number) => Math.max(...rows.map((row) => row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)));
   const heightAt = (rows: Disc[][], scale: number) => rows.reduce((sum, row) => sum + rowHeight(row, scale), 0) + rowGap * (rows.length - 1);
   const fits = (rows: Disc[][], scale: number) => widthAt(rows, scale) <= room.width && heightAt(rows, scale) <= room.height;
@@ -424,13 +446,15 @@ function arrangeForRoom(discs: Disc[], room: RowRoom): Arrangement {
       rows = candidate;
     }
   }
-  if (scale === -Infinity) {
+  const fitted = scale !== -Infinity;
+  if (!fitted) {
     // Nothing fits: space the circles as if the names were as small as they can be and let the fit shrink it.
     scale = 1;
   }
 
   const positions = new Map<string, Point>();
   const boxes: GroupBox[] = [];
+  const spread = spreadAt(scale);
   const width = widthAt(rows, scale) / scale;
   const height = heightAt(rows, scale) / scale;
   // y grows upwards: the first row at the top. Each row centred across, the whole centred on the origin.
@@ -442,11 +466,11 @@ function arrangeForRoom(discs: Disc[], room: RowRoom): Arrangement {
     let x = -(row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)) / scale / 2;
     for (const disc of row) {
       const cx = x + slot(disc, scale) / scale / 2;
-      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
-      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 });
+      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x * spread, y: cy + disc.points[n].y * spread }));
+      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2 * spread, height: disc.radius * 2 * spread });
       x += (slot(disc, scale) + columnGap) / scale;
     }
     top -= rowUnits + rowGap / scale;
   }
-  return { positions, boxes, frame: { x: 0, y: 0, width, height } };
+  return { arrangement: { positions, boxes, frame: { x: 0, y: 0, width, height }, pitch: SPACING * spread }, fitted };
 }
