@@ -7,7 +7,7 @@ import { animateNodes } from "sigma/utils";
 import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
-import { placeFocusCard, type CanvasGraph, type FocusSide, type Insets } from "@/lib/documents/graph-view";
+import { placeFocusCard, placeGroupLabels, type CanvasGraph, type FocusSide, type Insets, type LabelCandidate } from "@/lib/documents/graph-view";
 import { NEED_COLOR, PACK_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
@@ -111,7 +111,9 @@ const SPARKS_PER_GROUP = 3;
 /** How far the pointer pushes dots, in pixels. */
 const POINTER_REACH = 80;
 /** A name pill's size in pixels: its height, and the room its padding, border, dot and gaps take. */
-const PILL = { height: 26, chrome: 2 + 20 + 8 + 12, compactChrome: 2 + 20 + 8 + 6, gap: 8 } as const;
+const PILL = { height: 26, chrome: 2 + 20 + 8 + 12, gap: 8 } as const;
+/** How far a dot draws past its centre at the smallest zoom, in pixels, so a pill keeps off it. */
+const DOT_REACH = 8;
 const PILL_MAX_WIDTH = 256;
 
 /** Text widths for the name pills, measured with the page's own font (12px, as the pills draw it). */
@@ -138,6 +140,8 @@ const MIN_RATIO = 0.1;
 const MAX_RATIO = 5;
 /** Room kept between the case and the controls (or the canvas edge) when it's framed, in pixels. */
 const FIT_MARGIN = 24;
+/** The most of the stage's width a fit keeps clear either side for the groups' name pills. */
+const FIT_SIDE_SHARE = 0.2;
 /** The least room a fit frames into, so a tiny window still shows something. */
 const MIN_FIT_ROOM = 120;
 /** How long the camera takes to settle on the framed case once the dots reach their groups. */
@@ -216,8 +220,8 @@ function burstMs(order: number): number {
 interface Overlay {
   /** The documents shown as cards; empty when dots show. */
   cards: string[];
-  /** Each group's name over its circle; `compact` shows only its colour and count where the full name won't fit. */
-  pills: { key: string; compact: boolean }[];
+  /** The groups whose name pill shows, each beside its block. */
+  pills: string[];
   /** The clicked document's card by its dot: over it, or under or beside it where the bars leave no room. */
   focus: { key: string; side: FocusSide } | null;
 }
@@ -563,6 +567,9 @@ export default function GraphCanvas({
 
     // The HTML over the canvas (cards, group names) follows the camera and the dots.
     const measure = textMeasurer();
+    /** A name pill's width: its name in bold, its count, and its padding, border and dot. */
+    const pillWidth = (group: { label: string; count: number }) =>
+      Math.min(PILL_MAX_WIDTH, Math.ceil(measure(group.label, 600) + measure(String(group.count), 400) + PILL.chrome));
     let overlayFrame = 0;
     let lastOverlay = "";
     // How far the chat bar and the briefing reach up the stage, read at most every BOTTOM_ROOM_MS.
@@ -581,7 +588,7 @@ export default function GraphCanvas({
       const { width: W, height: H } = sigma.getDimensions();
       let scale = 0;
       const cards: { key: string; x: number; y: number }[] = [];
-      const pills: { key: string; x: number; y: number; compact: boolean }[] = [];
+      const pills: { key: string; x: number; y: number }[] = [];
       const zoomPercent = 100 / sigma.getCamera().getState().ratio;
       const layout = arrangement ? cardLayoutRef.current : null;
       if (W && H && hasCardsRef.current && zoomPercent >= CARDS_FROM_PERCENT - 0.5) {
@@ -631,35 +638,42 @@ export default function GraphCanvas({
         }
       }
       if (arrangement && W && H) {
-        // Name pills, biggest group first: the full name where it fits, else just the colour and
-        // count, else none, so no two ever overlap however far out the view is zoomed.
+        // Name pills, biggest group first, each beside its block on the side facing out of the ring,
+        // clear of every dot and every other pill. One that has nowhere clear to go is left out.
         const labels = new Map(groupLabelsRef.current.map((g) => [g.key, g]));
-        const placed: { left: number; right: number; top: number; bottom: number }[] = [];
         const frames = scale > 0 && layout ? layout.boxes : arrangement.boxes;
-        const candidates = frames
-          .map((box) => {
-            const top = sigma.graphToViewport({ x: box.x, y: box.y + box.height / 2 });
-            const bottom = sigma.graphToViewport({ x: box.x, y: box.y - box.height / 2 });
-            return { key: box.key, x: Math.round(top.x), y: Math.round(Math.min(top.y, bottom.y)), group: labels.get(box.key) };
-          })
-          .filter((c) => c.group && c.x > -PILL_MAX_WIDTH && c.x < W + PILL_MAX_WIDTH && c.y > -40 && c.y < H + 200)
-          .sort((a, b) => b.group!.count - a.group!.count);
-        for (const c of candidates) {
-          const count = measure(String(c.group!.count), 400);
-          const full = Math.min(PILL_MAX_WIDTH, measure(c.group!.label, 600) + count + PILL.chrome);
-          const compact = count + PILL.compactChrome;
-          const bottom = c.y - 10;
-          const fits = (width: number) => {
-            const box = { left: c.x - width / 2, right: c.x + width / 2, top: bottom - PILL.height, bottom };
-            const clear = placed.every((o) => box.right + PILL.gap <= o.left || box.left - PILL.gap >= o.right || box.bottom <= o.top || box.top >= o.bottom);
-            return clear ? box : null;
-          };
-          const asFull = fits(full);
-          const spot = asFull ?? fits(compact);
-          if (!spot) continue;
-          placed.push(spot);
-          pills.push({ key: c.key, x: c.x, y: c.y, compact: !asFull });
+        const candidates: LabelCandidate[] = [];
+        let ringX = 0;
+        let ringY = 0;
+        for (const box of frames) {
+          const group = labels.get(box.key);
+          const a = sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 });
+          const b = sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 });
+          ringX += (a.x + b.x) / 2;
+          ringY += (a.y + b.y) / 2;
+          if (!group) continue;
+          candidates.push({
+            key: box.key,
+            // A dot draws a few pixels past its centre, however far out the view is.
+            box: {
+              left: Math.min(a.x, b.x) - DOT_REACH,
+              right: Math.max(a.x, b.x) + DOT_REACH,
+              top: Math.min(a.y, b.y) - DOT_REACH,
+              bottom: Math.max(a.y, b.y) + DOT_REACH,
+            },
+            width: pillWidth(group),
+            height: PILL.height,
+          });
         }
+        candidates.sort((x, y) => (labels.get(y.key)?.count ?? 0) - (labels.get(x.key)?.count ?? 0));
+        const placedPills = placeGroupLabels({
+          candidates,
+          centre: frames.length ? { x: ringX / frames.length, y: ringY / frames.length } : { x: W / 2, y: H / 2 },
+          area: { left: 0, right: W, top: TOP_BAR_ROOM, bottom: H - bottomRoom() },
+          gap: PILL.gap,
+          above: scale > 0,
+        });
+        for (const p of placedPills) pills.push({ key: p.key, x: p.left, y: p.top });
       }
       const nowCarded = scale > 0;
       const nowClustered = nowCarded && !!layout;
@@ -711,12 +725,12 @@ export default function GraphCanvas({
           : "";
         if (path.getAttribute("d") !== d) path.setAttribute("d", d);
       }
-      for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y - 10}px) translate(-50%, -100%)`);
+      for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y}px)`);
       if (focus) transforms.set("focus", `translate(${focus.left}px, ${focus.top}px)`);
       placer.place(transforms);
       const next: Overlay = {
         cards: shown.map((c) => c.key),
-        pills: pills.map(({ key, compact }) => ({ key, compact })),
+        pills: pills.map(({ key }) => key),
         focus: focus && { key: focus.key, side: focus.side },
       };
       const signature = JSON.stringify(next);
@@ -1094,12 +1108,16 @@ export default function GraphCanvas({
         return;
       }
       const inset = safeAreaRef.current?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-      // Each group's name pill sits over its block; a dot's own size reaches past its centre.
-      const above = arrangement?.boxes.length ? PILL.height + 10 : 0;
-      const areaLeft = inset.left + FIT_MARGIN;
-      const areaRight = W - inset.right - FIT_MARGIN;
-      const areaTop = inset.top + FIT_MARGIN + above;
-      const areaBottom = H - inset.bottom - FIT_MARGIN;
+      // Each group's name pill sits beside its block, out past the ring: room for one above and below
+      // the ring, and, once groups sit at its sides too, for the widest pill either side.
+      const boxes = arrangement?.boxes.length ?? 0;
+      const level = boxes ? PILL.height + PILL.gap + DOT_REACH : 0;
+      const widest = boxes >= 3 ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
+      const side = widest ? Math.min(widest + PILL.gap + DOT_REACH, W * FIT_SIDE_SHARE) : 0;
+      const areaLeft = inset.left + FIT_MARGIN + side;
+      const areaRight = W - inset.right - FIT_MARGIN - side;
+      const areaTop = inset.top + FIT_MARGIN + level;
+      const areaBottom = H - inset.bottom - FIT_MARGIN - level;
       const areaW = Math.max(MIN_FIT_ROOM, areaRight - areaLeft);
       const areaH = Math.max(MIN_FIT_ROOM, areaBottom - areaTop);
       const state = camera.getState();
@@ -1480,7 +1498,7 @@ export default function GraphCanvas({
             </div>
           </div>
         )}
-        {overlay.pills.map(({ key, compact }) => {
+        {overlay.pills.map((key) => {
           const group = labelsByKey.get(key);
           if (!group) return null;
           return (
@@ -1490,11 +1508,10 @@ export default function GraphCanvas({
               type="button"
               onClick={() => zoomToGroup(key)}
               title={t("Zoom to {name}", { name: group.label })}
-              aria-label={compact ? t("Zoom to {name}", { name: group.label }) : undefined}
-              className="pointer-events-auto absolute left-0 top-0 z-[4] flex max-w-64 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-sm will-change-transform hover:border-gold"
+              className="graph-pill-in pointer-events-auto absolute left-0 top-0 z-[4] flex max-w-64 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-sm will-change-transform hover:border-gold"
             >
               <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colorAt(palette, group.color) || theme.muted }} />
-              {!compact && <span className="truncate">{group.label}</span>}
+              <span className="truncate">{group.label}</span>
               <span className="font-normal text-ink-2">{group.count}</span>
             </button>
           );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes, LinkKind } from "../graph";
-import { chromeInsets, defaultViewOptions, placeFocusCard, entityKey, entityTypesIn, kindsIn, namesByDocument, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
+import { chromeInsets, defaultViewOptions, placeFocusCard, placeGroupLabels, entityKey, entityTypesIn, kindsIn, namesByDocument, searchMatches, toCanvasGraph, type GraphViewOptions } from "../graph-view";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -143,5 +143,64 @@ describe("placeFocusCard", () => {
   it("keeps the card level with the dot when the stage has room", () => {
     const placed = placeFocusCard({ ...base, stageHeight: 560, bottom: 0, top: 0, x: 500, y: 280 });
     expect(placed).toEqual({ side: "right", left: 522, top: 141 });
+  });
+});
+
+describe("placeGroupLabels", () => {
+  const area = { left: 0, right: 1000, top: 0, bottom: 800 };
+  const centre = { x: 500, y: 400 };
+  const box = (cx: number, cy: number, r = 30) => ({ left: cx - r, right: cx + r, top: cy - r, bottom: cy + r });
+  const overlaps = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  it("puts each label on the side of its group facing out of the ring", () => {
+    const placed = placeGroupLabels({
+      candidates: [
+        { key: "top", box: box(500, 150), width: 120, height: 26 },
+        { key: "right", box: box(750, 400), width: 120, height: 26 },
+        { key: "bottom", box: box(500, 650), width: 120, height: 26 },
+        { key: "left", box: box(250, 400), width: 120, height: 26 },
+      ],
+      centre,
+      area,
+      gap: 8,
+    });
+    const at = new Map(placed.map((p) => [p.key, p]));
+    expect(at.get("top")).toEqual({ key: "top", left: 440, top: 86 });
+    expect(at.get("right")).toEqual({ key: "right", left: 788, top: 387 });
+    expect(at.get("bottom")).toEqual({ key: "bottom", left: 440, top: 688 });
+    expect(at.get("left")).toEqual({ key: "left", left: 92, top: 387 });
+  });
+
+  it("never puts a label on a dot or on another label, and leaves out one with no clear spot", () => {
+    // Groups packed tight on a small ring, as when the view is zoomed far out.
+    const candidates = Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * 2 * Math.PI;
+      return { key: `g${i}`, box: box(500 + 60 * Math.sin(a), 400 - 60 * Math.cos(a), 10), width: 140, height: 26 };
+    });
+    const placed = placeGroupLabels({ candidates, centre, area, gap: 8 });
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.length).toBeLessThan(12);
+    const rects = placed.map((p) => ({ left: p.left, top: p.top, right: p.left + 140, bottom: p.top + 26 }));
+    for (const [i, r] of rects.entries()) {
+      for (const c of candidates) expect(overlaps(r, c.box)).toBe(false);
+      for (const other of rects.slice(i + 1)) expect(overlaps(r, other)).toBe(false);
+    }
+  });
+
+  it("keeps labels inside the clear part of the stage", () => {
+    const placed = placeGroupLabels({
+      candidates: [{ key: "top", box: box(500, 60), width: 120, height: 26 }],
+      centre,
+      area: { ...area, top: 76 },
+      gap: 8,
+    });
+    // No room above or beside it under the bar, so it goes below the group instead.
+    expect(placed).toEqual([{ key: "top", left: 440, top: 98 }]);
+  });
+
+  it("puts labels over their blocks first when asked", () => {
+    const placed = placeGroupLabels({ candidates: [{ key: "right", box: box(750, 400), width: 120, height: 26 }], centre, area, gap: 8, above: true });
+    expect(placed).toEqual([{ key: "right", left: 690, top: 336 }]);
   });
 });
