@@ -263,7 +263,7 @@ export default function GraphCanvas({
   statusOf,
   packIds,
   dimmed,
-  intro = false,
+  introHold = false,
   safeArea,
   onSelect,
   onSelectedPosition,
@@ -311,8 +311,8 @@ export default function GraphCanvas({
   packIds?: ReadonlySet<string>;
   /** Set far back by a filter (Needs you, Today). */
   dimmed?: ReadonlySet<string>;
-  /** Grow the graph in, as the intro lifts away. */
-  intro?: boolean;
+  /** Hidden while the intro's orb holds; the graph grows in once this turns false. */
+  introHold?: boolean;
   /** How far the controls laid over the canvas reach in from each edge, in pixels: a fit keeps the case clear of them. */
   safeArea?: () => Insets;
   onSelect: (key: string | null) => void;
@@ -422,6 +422,13 @@ export default function GraphCanvas({
   }, []);
 
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
+  // When the intro lets go, the graph grows in once; the class comes off when that has played.
+  const [wasHeld, setWasHeld] = useState(introHold);
+  const [growing, setGrowing] = useState(false);
+  if (wasHeld !== introHold) {
+    setWasHeld(introHold);
+    setGrowing(!introHold);
+  }
   const [placer] = useState(() => new Placer());
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
 
@@ -1457,7 +1464,10 @@ export default function GraphCanvas({
 
   return (
     <div
-      className={`relative ${className ?? ""}`}
+      className={`relative ${introHold ? "pointer-events-none opacity-0" : growing ? "graph-canvas-in" : ""} ${className ?? ""}`}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) setGrowing(false);
+      }}
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         pointer.current = { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -1468,7 +1478,7 @@ export default function GraphCanvas({
         ambientRef.current?.();
       }}
     >
-      <div className={`relative size-full ${intro ? "graph-canvas-in" : ""}`}>
+      <div className="relative size-full">
         <div ref={container} role="img" aria-label={label} className="size-full" />
         <canvas ref={ambientCanvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
       </div>
