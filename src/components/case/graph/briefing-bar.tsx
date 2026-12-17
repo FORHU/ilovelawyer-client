@@ -164,7 +164,13 @@ export function BriefingBar({
           : t("{title} is due in {days} days", { title: step.title, days: String(step.days) })
       : step.kind === "missing"
         ? t("We still need {title}", { title: step.title })
-        : t("{title} was added", { title: step.title });
+        : step.kind === "upcoming"
+          ? step.days === 0
+            ? t("{title} is today", { title: step.title })
+            : t("{title} is coming up in {days} days", { title: step.title, days: String(step.days) })
+          : step.kind === "recent"
+            ? t("{title} is on your case", { title: step.title })
+            : t("{title} was added", { title: step.title });
   const round = "grid size-9 shrink-0 place-items-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface focus-visible:outline-2 focus-visible:outline-surface disabled:pointer-events-none disabled:opacity-40";
 
   return (

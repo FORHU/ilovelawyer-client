@@ -4,7 +4,7 @@ import type { CaseDocument } from "../../types";
 import type { CaseMapItem } from "../case-map";
 import type { EvidenceSuggestion } from "../evidence";
 import type { SavedEvent } from "../timeline-events";
-import { itemDetails, keyFacts } from "../item-details";
+import { itemDetails, keyFacts, plainFacts } from "../item-details";
 
 function item(id: string, over: Partial<CaseMapItem> = {}): CaseMapItem {
   const [kind, raw] = id.split(":") as [CaseMapItem["kind"], string];
@@ -121,5 +121,27 @@ describe("itemDetails", () => {
     };
     expect(itemDetails(item("date:e1"), { event })).toEqual({ summary: "The first hearing at the county court.", reading: false, facts: [], linkedDocumentIds: ["d1", "d2"] });
     expect(itemDetails(item("date:e1", { quote: "Hearing day" }), {})).toMatchObject({ summary: "Hearing day", linkedDocumentIds: [] });
+  });
+});
+
+describe("plainFacts", () => {
+  it("takes the first date, up to two amounts and three names", () => {
+    expect(
+      plainFacts([
+        { label: "AMOUNT", value: "£1,200" },
+        { label: "AMOUNT", value: "£350" },
+        { label: "AMOUNT", value: "£5" },
+        { label: "DATE", value: "1 Mar 2025" },
+        { label: "DATE", value: "20 March 2026" },
+        { label: "PERSON", value: "Priya Shah" },
+        { label: "ORGANIZATION", value: "Prescott Lettings" },
+        { label: "ADDRESS", value: "12 Elm Road" },
+      ]),
+    ).toEqual({ date: "1 Mar 2025", amounts: ["£1,200", "£350"], names: ["Priya Shah", "Prescott Lettings"] });
+  });
+
+  it("gives null when there's nothing to say", () => {
+    expect(plainFacts([])).toBeNull();
+    expect(plainFacts([{ label: "ADDRESS", value: "12 Elm Road" }])).toBeNull();
   });
 });

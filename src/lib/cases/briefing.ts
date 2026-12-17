@@ -4,7 +4,8 @@ import { nodeKeyOf, type CaseMapItem, type CaseMapStatus } from "./case-map";
 
 // Today's briefing on the Graph tab: a short tour of what needs the client, built from the case map by
 // fixed rules (no AI). Dates due within a week come first, soonest first; then what's still missing,
-// oldest first; then what's new, newest first. The component turns each step into words.
+// oldest first; then what's new, newest first. On a quiet day (none of those) it still plays: the dates
+// coming up, soonest first, then the latest items added. The component turns each step into words.
 
 /** A date this many days away, or nearer, needs the client this week (as the API's NEED_WITHIN_DAYS). */
 export const DUE_WITHIN_DAYS = 7;
@@ -13,9 +14,10 @@ export const BRIEFING_MAX_STEPS = 5;
 export interface BriefingStep {
   /** The item's node on the canvas (nodeKeyOf): a document by its id, anything else by its map id. */
   itemId: string;
-  kind: "due" | "missing" | "new";
+  /** "upcoming" and "recent" only on a quiet day: a date further off, an item added earlier. */
+  kind: "due" | "missing" | "new" | "upcoming" | "recent";
   title: string;
-  /** For a due date, the days left (0 is today); null otherwise. */
+  /** For a due or upcoming date, the days left (0 is today); null otherwise. */
   days: number | null;
 }
 
@@ -67,7 +69,22 @@ export function buildBriefing(
     .filter((item) => statusIn(item, statusOf) === "new")
     .sort(byAdded(true))
     .map((item): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "new", title: item.title, days: null }));
-  return [...due, ...missing, ...fresh].slice(0, Math.max(0, max));
+  const room = Math.max(0, max);
+  const busy = [...due, ...missing, ...fresh];
+  if (busy.length) return busy.slice(0, room);
+  // A quiet day: what's coming up, then what was added last.
+  const upcoming = items
+    .filter((item) => item.kind === "date")
+    .map((item) => ({ item, days: cardContent(item, now, timeZone).daysLeft }))
+    .filter((d): d is { item: CaseMapItem; days: number } => d.days != null && d.days >= 0)
+    .sort((a, b) => a.days - b.days)
+    .map(({ item, days }): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "upcoming", title: item.title, days }));
+  const shown = new Set(upcoming.map((step) => step.itemId));
+  const recent = items
+    .filter((item) => item.kind !== "date" && item.kind !== "missing" && !shown.has(nodeKeyOf(item)) && time(item.addedAt) != null)
+    .sort(byAdded(true))
+    .map((item): BriefingStep => ({ itemId: nodeKeyOf(item), kind: "recent", title: item.title, days: null }));
+  return [...upcoming, ...recent].slice(0, room);
 }
 
 /** How many things need the client this week: dates due within a week and missing items. */

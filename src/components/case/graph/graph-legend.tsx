@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
-import type { CaseMapStatus } from "@/lib/cases/case-map";
+import { PACK_COLOR, type CaseMapStatus } from "@/lib/cases/case-map";
 import { statusLabel } from "./group-by";
 
-/** What the marks mean, for the statuses the map shows now; placed by the map (bottom left). Ink is the
- * design's #252525 in light mode and turns light in dark mode. */
-export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus> }) {
+/** What the marks mean, placed by the map (bottom left). On the case map (`onMap`) it lists all the design's
+ * statuses, and "Nothing to do" when the map shows it; else only the statuses shown. Ink is the design's #252525
+ * in light mode and turns light in dark mode. */
+export function GraphLegend({ statuses, onMap = false }: { statuses: ReadonlySet<CaseMapStatus>; onMap?: boolean }) {
   const t = useT();
-  const mark: Record<Exclude<CaseMapStatus, "none">, React.ReactNode> = {
+  const mark: Record<CaseMapStatus | "pack", React.ReactNode> = {
     need: (
       <span aria-hidden className="relative grid size-3 place-items-center">
         <span className="absolute inset-0 rounded-full border border-[#c48a00]/60" />
@@ -19,9 +20,15 @@ export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus>
     ),
     new: <span aria-hidden className="size-2 rounded-full bg-ink" />,
     seen: <span aria-hidden className="size-2 rounded-full bg-[#b5b4ad]" />,
+    pack: <span aria-hidden className="size-2 rounded-full" style={{ background: PACK_COLOR }} />,
     missing: <span aria-hidden className="size-2.5 rounded-full border border-dashed border-ink-2" />,
+    none: <span aria-hidden className="size-2 rounded-full bg-muted" />,
   };
-  const shown = (["need", "new", "seen", "missing"] as const).filter((s) => statuses.has(s));
+  const label = (status: CaseMapStatus | "pack") =>
+    status === "pack" ? t("In reply pack") : status === "missing" ? t("Suggested, still missing") : status === "new" ? t("New") : statusLabel(t, status);
+  const shown: (CaseMapStatus | "pack")[] = onMap
+    ? ["need", "new", "seen", "pack", "missing", ...(statuses.has("none") ? (["none"] as const) : [])]
+    : (["need", "new", "seen", "missing"] as const).filter((s) => statuses.has(s));
   // On a phone the legend folds behind an info button.
   const [open, setOpen] = useState(false);
   const folded = useRef<HTMLDivElement>(null);
@@ -49,7 +56,7 @@ export function GraphLegend({ statuses }: { statuses: ReadonlySet<CaseMapStatus>
       {shown.map((status) => (
         <span key={status} className="flex items-center gap-1.5">
           {mark[status]}
-          {statusLabel(t, status)}
+          {label(status)}
         </span>
       ))}
       <span className="flex items-center gap-1.5">

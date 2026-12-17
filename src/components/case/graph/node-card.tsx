@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, MessageCircle, Tag, Waypoints, X } from "lucide-react";
+import { Check, Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, MessageCircle, Plus, Tag, Waypoints, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Responsive } from "@/components/device/responsive";
 import { useT } from "@/components/site/language-provider";
 import { formatDay } from "@/lib/format";
 import type { DocumentGraph } from "@/lib/documents/graph";
-import type { CaseMapItem } from "@/lib/cases/case-map";
+import { PACK_COLOR, type CaseMapItem } from "@/lib/cases/case-map";
 import type { CardActionKind } from "@/lib/cases/card-content";
 import type { CaseDocument } from "@/lib/types";
 import { ENTITY_KEY_PREFIX, entitiesOf, isEntityKey } from "@/lib/documents/graph-view";
@@ -47,6 +47,10 @@ export interface ItemPanelProps {
   openError?: string;
   /** "Ask about this": puts the item in the chat box. Without it there is no chat here. */
   onAsk?: () => void;
+  /** Whether it's in the client's reply pack. */
+  inPack?: boolean;
+  /** "Add to reply pack" / "Remove from reply pack"; without it (not a document on the case map) there's no button. */
+  onTogglePack?: () => void;
 }
 
 export function FileIcon({ mimeType, name }: { mimeType: string | null; name: string }) {
@@ -314,6 +318,32 @@ function CardBody(props: ItemPanelProps) {
   );
 }
 
+function PanelActions({ onAsk, inPack, onTogglePack }: Pick<ItemPanelProps, "onAsk" | "inPack" | "onTogglePack">) {
+  const t = useT();
+  if (!onAsk && !onTogglePack) return null;
+  return (
+    <div className="flex gap-2">
+      {onTogglePack && (
+        <button
+          type="button"
+          onClick={onTogglePack}
+          aria-pressed={!!inPack}
+          className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold ${inPack ? "border border-line bg-surface hover:border-gold" : "text-white"}`}
+          style={inPack ? undefined : { background: PACK_COLOR }}
+        >
+          {inPack ? <Check aria-hidden className="size-4" style={{ color: PACK_COLOR }} /> : <Plus aria-hidden className="size-4" />}
+          {inPack ? t("Remove from reply pack") : t("Add to reply pack")}
+        </button>
+      )}
+      {onAsk && (
+        <div className="flex-1">
+          <AskButton onAsk={onAsk} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AskButton({ onAsk }: { onAsk?: () => void }) {
   const t = useT();
   if (!onAsk) return null;
@@ -364,9 +394,9 @@ function NodePanel(props: ItemPanelProps) {
       <div key={documentId} className="min-h-0 flex-1 overflow-y-auto p-4">
         <CardBody {...props} />
       </div>
-      {props.onAsk && (
+      {(props.onAsk || props.onTogglePack) && (
         <div className="border-t border-line p-3">
-          <AskButton onAsk={props.onAsk} />
+          <PanelActions onAsk={props.onAsk} inPack={props.inPack} onTogglePack={props.onTogglePack} />
         </div>
       )}
     </aside>
@@ -383,7 +413,7 @@ export function ItemPanel(props: ItemPanelProps) {
           <div className="space-y-5">
             <CardHeader {...props} />
             <CardBody {...props} />
-            <AskButton onAsk={props.onAsk} />
+            <PanelActions onAsk={props.onAsk} inPack={props.inPack} onTogglePack={props.onTogglePack} />
           </div>
         </Modal>
       }

@@ -72,7 +72,8 @@
   color-scheme: dark;
 
   --color-page: #0e0e0d;
-  --color-graph-stage: #121211;
+  /* The design has no dark version: its warm stone stage, darkened, so the map keeps its warmth. */
+  --color-graph-stage: #1c1a16;
   --color-surface: #181817;
   --color-subtle: #131312;
   --color-chip: #262624;

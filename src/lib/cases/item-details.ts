@@ -73,5 +73,15 @@ export function itemDetails(
   };
 }
 
+/** When a document has no note: the facts a plain sentence can be built from (its first date, its amounts,
+ * the people and organisations it names), or null when there's nothing to say. The words are the panel's. */
+export function plainFacts(facts: readonly ItemFact[]): { date: string | null; amounts: string[]; names: string[] } | null {
+  const values = (label: EntityType) => facts.filter((f) => f.label === label).map((f) => f.value as string);
+  const date = values("DATE")[0] ?? null;
+  const amounts = values("AMOUNT").slice(0, 2);
+  const names = [...values("PERSON"), ...values("ORGANIZATION")].slice(0, 3);
+  return date || amounts.length || names.length ? { date, amounts, names } : null;
+}
+
 /** The id of a map item in its own list: a suggestion's for "missing:…", a timeline event's for "date:…". */
 export const sourceIdOf = (mapId: string): string => mapId.slice(mapId.indexOf(":") + 1);

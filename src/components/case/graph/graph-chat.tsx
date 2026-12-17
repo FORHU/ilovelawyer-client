@@ -26,6 +26,9 @@ interface GraphChatProps {
   onPick: (key: string) => void;
   /** The item panel is open, so the bar centres on what's left of the canvas. */
   shifted?: boolean;
+  /** Words put in the box for the client to read, change and send themselves (the reply pack's "Draft it
+   * with the assistant"); a new object puts them in again. Never sent by itself. */
+  prefill?: { text: string } | null;
 }
 
 /** The Graph tab's chat: a bar at the bottom of the map, and the assistant panel it opens. It is the
@@ -34,6 +37,11 @@ export function GraphChat(props: GraphChatProps) {
   const { c, open, onOpenChange } = props;
   const t = useT();
   const consultation = useConsultation(c);
+  const { setInput } = consultation;
+  const prefill = props.prefill;
+  useEffect(() => {
+    if (prefill) setInput(prefill.text);
+  }, [prefill, setInput]);
 
   useEffect(() => {
     if (!open) return;

@@ -29,6 +29,9 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
+import { ReplyPackPill, ReplyPackSheet } from "./reply-pack";
+import { useStoredSetting } from "./stored-setting";
+import { parseReplyPack, replyPackKey, togglePackItem } from "@/lib/cases/reply-pack";
 import { GreetingHeader } from "./greeting-header";
 import { BriefingBar, useBriefingPlayer } from "./briefing-bar";
 import { buildBriefing, BRIEFING_MAX_STEPS, needsYouCount } from "@/lib/cases/briefing";
@@ -213,6 +216,12 @@ function GraphView({
     [select],
   );
   const userName = useSession((s) => s.user?.name ?? null);
+  // The reply pack (the design's "Add to reply pack"): the case's whole map only, kept in this browser.
+  const withPack = main && !!map;
+  const [pack, setPack] = useStoredSetting(replyPackKey(caseId), parseReplyPack);
+  const packIds = useMemo(() => (withPack ? new Set(pack.ids) : NO_KEYS), [withPack, pack]);
+  const [packOpen, setPackOpen] = useState(false);
+  const [chatPrefill, setChatPrefill] = useState<{ text: string } | null>(null);
 
   const canvas = useMemo(
     () =>
@@ -452,6 +461,7 @@ function GraphView({
             freshIds={fresh}
             ringIds={marks?.ring}
             statusOf={marks?.statusOf}
+            packIds={packIds}
             dimmed={filteredOut}
             intro={intro}
             safeArea={safeArea}
@@ -496,8 +506,27 @@ function GraphView({
           className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""} ${briefing.state ? "hidden" : ""}`}
         >
           {greeting && <GreetingHeader variant="pill" name={userName} now={now} needsYou={needsYou} canPlay={briefingSteps.length > 0} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}
-          <GraphLegend statuses={statuses} />
+          {withPack && <ReplyPackPill count={pack.ids.filter((id) => attributesOf.has(id)).length} onOpen={() => setPackOpen(true)} />}
+          <GraphLegend statuses={statuses} onMap={!!map} />
         </div>
+        {withPack && (
+          <ReplyPackSheet
+            open={packOpen}
+            onClose={() => setPackOpen(false)}
+            pack={pack}
+            titleOf={(key) => (attributesOf.has(key) ? cardTitle(graph, key, itemOf.get(key)) : null)}
+            onChange={setPack}
+            onPick={flyPick}
+            onDraftWithAssistant={
+              chat
+                ? (text) => {
+                    setChatPrefill({ text });
+                    openAssistant(true);
+                  }
+                : undefined
+            }
+          />
+        )}
         {briefing.state && (
           <BriefingBar
             state={briefing.state}
@@ -537,6 +566,8 @@ function GraphView({
                   }
                 : undefined
             }
+            inPack={packIds.has(current)}
+            onTogglePack={withPack && currentIsDocument ? () => setPack(togglePackItem(pack, current)) : undefined}
           />
         )}
         {chat && (
@@ -549,6 +580,7 @@ function GraphView({
             onOpenChange={openAssistant}
             onPick={flyPick}
             shifted={showPanel}
+            prefill={chatPrefill}
           />
         )}
       </div>
