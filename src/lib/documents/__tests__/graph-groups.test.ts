@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes } from "../graph";
-import { arrangeGroups, discPoints, fileKind, groupDocuments, MAIN_GROUP_MODES, MORE_GROUP_MODES, SPACING, weekStart } from "../graph-groups";
+import { arrangeGroups, discPoints, dotPitch, fileKind, groupDocuments, MAIN_GROUP_MODES, MORE_GROUP_MODES, SPACING, weekStart } from "../graph-groups";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -355,6 +355,33 @@ describe("group layout", () => {
       const boxes = check(groups, roomFor(groups.map((g) => g.key), 1216, 262, (i) => [170, 120, 125, 140][i % 4]));
       expect(new Set(boxes.map((b) => b.y.toFixed(6))).size).toBeGreaterThan(1);
       expect(boxes.map((b) => b.key)).toEqual(groups.map((g) => g.key));
+    });
+
+    it("keeps a gap between neighbouring dots on screen when the room allows it", () => {
+      const groups = sized("p", [18, 2, 1, 2, 3, 2, 13, 7, 1, 1, 1, 1]);
+      const room = roomFor(groups.map((g) => g.key), 1216, 460, (i) => [170, 120, 125, 140][i % 4]);
+      check(groups, room);
+      const { positions, frame } = arrangeGroups(groups, room);
+      const scale = Math.min(room.width / frame!.width, room.height / frame!.height);
+      for (const group of groups) {
+        const points = group.documentIds.map((id) => positions.get(id)!);
+        for (let i = 0; i < points.length; i++) {
+          for (let j = i + 1; j < points.length; j++) {
+            const apart = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) * scale;
+            expect(apart).toBeGreaterThanOrEqual(dotPitch(room) - 1e-6);
+          }
+        }
+      }
+    });
+
+    it("spreads the dots less in a short room, so every name still fits", () => {
+      const groups = sized("q", [18, 2, 1, 2, 3, 2, 13, 7, 1, 1, 1, 1]);
+      const room = roomFor(groups.map((g) => g.key), 1216, 262, (i) => [170, 120, 125, 140][i % 4]);
+      check(groups, room);
+      const roomy = arrangeGroups(groups, { ...room, height: 460 });
+      const short = arrangeGroups(groups, room);
+      const pxBetween = (a: typeof short) => a.pitch! * Math.min(room.width / a.frame!.width, a === short ? room.height / a.frame!.height : 460 / a.frame!.height);
+      expect(pxBetween(short)).toBeLessThan(pxBetween(roomy));
     });
 
     it("still spaces every group when the names can't all fit", () => {

@@ -77,6 +77,9 @@ interface EdgeAttrs {
   [key: string]: unknown;
 }
 
+/** Grouped, the gap kept between neighbouring dots, and the smallest a dot draws to keep it, in pixels. */
+const DOT_GAP = 6;
+const MIN_DOT_R = 2;
 /** Room around a card in its cell, in screen pixels at full size. */
 const CARD_GAP = 24;
 /** Cards (previews of the files) replace the dots from this zoom on. */
@@ -822,6 +825,15 @@ export default function GraphCanvas({
 
       {
         const list: { key: string; p: ViewportPoint; r: number; color: string; z: number }[] = [];
+        // Grouped, a document's dot never grows past half the room to its neighbour, less a gap, so the
+        // dots of a group stay apart however far out the view is.
+        const grouped = arrangementRef.current;
+        let maxDocR = Infinity;
+        if (grouped) {
+          const origin = sigma.graphToViewport({ x: 0, y: 0 });
+          const across = sigma.graphToViewport({ x: grouped.pitch ?? SPACING, y: 0 });
+          maxDocR = Math.max(MIN_DOT_R, (Math.hypot(across.x - origin.x, across.y - origin.y) - DOT_GAP) / 2);
+        }
         graph.forEachNode((key, attrs) => {
           if (carded && attrs.kind === "document") return;
           const display = sigma.getNodeDisplayData(key);
@@ -829,7 +841,8 @@ export default function GraphCanvas({
           if (!display || !look) return;
           const p = sigma.framedGraphToViewport(display);
           if (offscreen(p, 40)) return;
-          list.push({ key, p, r: sigma.scaleSize(display.size), color: look.color, z: look.z });
+          const r = sigma.scaleSize(display.size);
+          list.push({ key, p, r: attrs.kind === "document" ? Math.min(r, maxDocR * (look.z > 0 ? 1.3 : 1)) : r, color: look.color, z: look.z });
         });
         list.sort((a, b) => a.z - b.z);
         // Each group's next spark, once its last has faded and its pause is over.
