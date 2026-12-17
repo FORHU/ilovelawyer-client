@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AsideCard, SectionCard, SectionSkeleton } from "@/components/case/overview/overview-section";
 import { SourceBadge } from "@/components/case/overview/source-badge";
 import { cn } from "@/lib/cn";
+import { withoutNearDuplicates } from "@/lib/cases/dedupe-intake";
 import { deadlineStatus, urgentFirst } from "@/lib/cases/overview-urgency";
 import { useCaseQuery } from "@/lib/cases/queries";
 import { firstName, formatDay, formatEventDate } from "@/lib/format";
@@ -40,8 +41,10 @@ const COMPACT_LIST_LIMIT = 5;
  * without is a skeleton while the job runs, and otherwise folded into "Nothing here yet" so the page
  * isn't a stack of empty cards. `compact` is the phone: dates that are coming up come first, and a
  * long timeline or fact list folds. */
-export function buildSections(intake: CaseIntake, running: boolean, sourceProps: SourceProps, t: T, compact = false) {
+export function buildSections(rawIntake: CaseIntake, running: boolean, sourceProps: SourceProps, t: T, compact = false) {
   const { onOpenChat } = sourceProps;
+  // The AI sometimes words one fact twice; show it once, with every source on the one row.
+  const intake = withoutNearDuplicates(rawIntake);
   const empties: EmptySection[] = [];
   const section = (title: string, has: boolean, empty: ReactNode, card: () => ReactNode): ReactNode => {
     if (has) return card();
