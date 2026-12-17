@@ -279,10 +279,15 @@ function GraphView({
   // The part of the stage the bar, the greeting and the chat bar leave clear: the groups are spaced so
   // every name fits there.
   const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
+  // While an item's panel or the assistant is open the room is held: the panel narrows the stage and
+  // hides the greeting, and a new room would move every group and zoom the map back out to the whole case.
+  const roomHeld = useRef(false);
+  const measureRoom = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
     const measure = () => {
+      if (roomHeld.current) return;
       const rect = element.getBoundingClientRect();
       const inset = safeArea();
       // In steps, so a small change in the window doesn't move every dot.
@@ -292,6 +297,7 @@ function GraphView({
       setRoom((was) => (was && was.width === width && was.height === height ? was : { width, height }));
     };
     measure();
+    measureRoom.current = measure;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     // The bar and the greeting settle as they load; the briefing and the chat bar come and go at the
@@ -372,6 +378,12 @@ function GraphView({
   // The greeting and today's briefing: the case's whole map only, never a local graph.
   const greeting = main && !!map;
   const sidePanelOpen = showPanel || assistantOpen;
+  // Hold the room while a side panel is open; once it closes, measure again (the same room as before, so
+  // nothing moves).
+  useLayoutEffect(() => {
+    roomHeld.current = sidePanelOpen;
+    if (!sidePanelOpen) measureRoom.current?.();
+  }, [sidePanelOpen]);
   const onCanvas = useMemo(() => new Set(canvas.nodes.map((n) => n.key)), [canvas]);
   // One clock for the greeting and the briefing, read again each minute (a page left open past midnight).
   const now = useMinuteClock(greeting);
@@ -548,7 +560,7 @@ function GraphView({
         {/* Bottom left: the folded greeting (small screens, or beside a side panel) over what the marks mean. */}
         <div
           data-graph-chrome="bottom"
-          className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""} ${briefing.state ? "hidden" : ""}`}
+          className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[var(--graph-chat-reach,5.25rem)]" : ""} ${briefing.state ? "hidden" : ""}`}
         >
           {greeting && <GreetingHeader variant="pill" name={userName} now={now} needsYou={needsYou} canPlay={briefingSteps.length > 0} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}
           {withPack && <ReplyPackPill count={pack.ids.filter((id) => attributesOf.has(id)).length} onOpen={() => setPackOpen(true)} />}

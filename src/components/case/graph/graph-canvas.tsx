@@ -1036,7 +1036,9 @@ export default function GraphCanvas({
       layout?.kill();
       layout = null;
     };
-    const runLayout = (scatter = false) => {
+    /** Lets the dots settle by their links; with `frame`, the camera then frames where they settled
+     * (they spread out as they settle, so framing them at the start leaves the case running off screen). */
+    const runLayout = (scatter = false, frame = false) => {
       if (graph.order < 2 || arrangementRef.current) return;
       if (scatter) {
         const spread = 10 + Math.sqrt(graph.order) * 4;
@@ -1044,6 +1046,7 @@ export default function GraphCanvas({
       }
       if (reduced) {
         forceAtlas2.assign(graph, { iterations: 300, settings: fa2Settings(), getEdgeWeight: "weight" });
+        if (frame) fitView(0);
         return;
       }
       stopLayout();
@@ -1054,7 +1057,11 @@ export default function GraphCanvas({
         outputReducer: (key, attrs) => (key === dragging ? { ...attrs, x: graph.getNodeAttribute(key, "x"), y: graph.getNodeAttribute(key, "y") } : attrs),
       });
       layout.start();
-      if (!dragging) stopTimer = setTimeout(() => layout?.stop(), burstMs(graph.order));
+      if (!dragging)
+        stopTimer = setTimeout(() => {
+          layout?.stop();
+          if (frame) fitView(FIT_SETTLE_MS);
+        }, burstMs(graph.order));
     };
     runLayoutRef.current = runLayout;
 
@@ -1132,7 +1139,7 @@ export default function GraphCanvas({
       const camera = sigma.getCamera();
       const duration = reduced ? 0 : ARRANGE_MS;
       if (!arrangement) {
-        runLayout();
+        runLayout(false, resetCamera);
         if (resetCamera) void camera.reset({ duration });
         scheduleOverlay();
         return;
@@ -1200,6 +1207,8 @@ export default function GraphCanvas({
       drop?.stop();
       if (dropped && drop) {
         graph.mergeNodeAttributes(node, { x: drop.from.x, y: drop.from.y });
+        // The pointer is over the chat box now, so sigma never sees it leave the dot: unlight it here.
+        if (hovered === node) hovered = null;
         onDropRef.current?.(node);
       }
       dragging = null;
