@@ -229,13 +229,23 @@ export interface LabelCandidate {
   height: number;
 }
 
+/** A placed name label: its top-left corner, and, when it sits away from its group, a line from the
+ * label (`x1`, `y1`) to the edge of the group's block (`x2`, `y2`). */
+export interface PlacedLabel {
+  key: string;
+  left: number;
+  top: number;
+  line?: { x1: number; y1: number; x2: number; y2: number };
+}
+
 /**
- * Places each group's name label beside its block, never on a dot and never on another label. The
- * groups sit around a ring, so a label goes on the side of its block facing away from the ring's middle
- * (`centre`): out past the ring, where nothing else draws. `above` puts the label over the block first
- * instead, as when the view is zoomed in on the cards. A label that can't go anywhere clear, or would
- * leave the part of the stage the bars leave clear (`area`), is left out rather than squeezed in; the
- * candidates come biggest group first, so the big groups keep their names.
+ * Places each group's name label. Where every label fits right beside its block (on the side facing away
+ * from the ring's middle, `centre`, or over it with `above`, as when zoomed in on the cards) without
+ * touching a dot or another label, that's where they go. Otherwise, as when the view is zoomed far out and
+ * the ring is small, every label goes in a column either side of the ring, level with its group as far as
+ * the stack allows, with a thin line back to its group, so each group keeps its name. Labels stay inside
+ * the part of the stage the bars leave clear (`area`); where a column can't hold them all, the smallest
+ * groups (last, as the candidates come biggest first) are left out.
  */
 export function placeGroupLabels(input: {
   candidates: readonly LabelCandidate[];
@@ -243,12 +253,22 @@ export function placeGroupLabels(input: {
   area: Rect;
   gap: number;
   above?: boolean;
-}): { key: string; left: number; top: number }[] {
+}): PlacedLabel[] {
+  const beside = labelsBeside(input);
+  if (input.above || beside.length === input.candidates.length) return beside;
+  const columns = labelsInColumns(input);
+  return columns.length >= beside.length ? columns : beside;
+}
+
+function overlapsWithGap(a: Rect, b: Rect, gap: number): boolean {
+  return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+}
+
+function labelsBeside(input: { candidates: readonly LabelCandidate[]; centre: { x: number; y: number }; area: Rect; gap: number; above?: boolean }): PlacedLabel[] {
   const { candidates, centre, area, gap } = input;
-  const overlaps = (a: Rect, b: Rect) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
   const dots = candidates.map((c) => c.box);
   const placed: Rect[] = [];
-  const out: { key: string; left: number; top: number }[] = [];
+  const out: PlacedLabel[] = [];
   for (const { key, box, width, height } of candidates) {
     const midX = (box.left + box.right) / 2;
     const midY = (box.top + box.bottom) / 2;
@@ -271,11 +291,88 @@ export function placeGroupLabels(input: {
       const spot = at[side];
       const rect = { left: spot.left, top: spot.top, right: spot.left + width, bottom: spot.top + height };
       if (rect.left < area.left || rect.right > area.right || rect.top < area.top || rect.bottom > area.bottom) continue;
-      if (dots.some((d) => overlaps(rect, d)) || placed.some((p) => overlaps(rect, p))) continue;
+      if (dots.some((d) => overlapsWithGap(rect, d, gap)) || placed.some((p) => overlapsWithGap(rect, p, gap))) continue;
       placed.push(rect);
       out.push({ key, left: Math.round(rect.left), top: Math.round(rect.top) });
       break;
     }
   }
   return out;
+}
+
+/** Stacks labels in a column: each as near its wanted top as it can be, none overlapping, all between
+ * `min` and `max`. Returns null when they don't fit. */
+function stack(wanted: readonly { top: number; height: number }[], gap: number, min: number, max: number): number[] | null {
+  const tops: number[] = [];
+  for (const [i, w] of wanted.entries()) tops.push(Math.max(w.top, min, i ? tops[i - 1] + wanted[i - 1].height + gap : min));
+  for (let i = wanted.length - 1; i >= 0; i--) {
+    const limit = i === wanted.length - 1 ? max - wanted[i].height : tops[i + 1] - gap - wanted[i].height;
+    tops[i] = Math.min(tops[i], limit);
+  }
+  return tops.every((t) => t >= min) ? tops : null;
+}
+
+function labelsInColumns(input: { candidates: readonly LabelCandidate[]; centre: { x: number; y: number }; area: Rect; gap: number }): PlacedLabel[] {
+  const { centre, area, gap } = input;
+  let kept = [...input.candidates];
+  if (!kept.length) return [];
+  const ringLeft = Math.min(...kept.map((c) => c.box.left));
+  const ringRight = Math.max(...kept.map((c) => c.box.right));
+  // Lines need a little run before the label, so the columns stand a little off the ring.
+  const reach = gap * 3;
+  while (kept.length) {
+    // Each group goes on its own side of the ring; the ones straight above or below go to the emptier side.
+    const sides: { right: LabelCandidate[]; left: LabelCandidate[] } = { right: [], left: [] };
+    const middle: LabelCandidate[] = [];
+    const span = Math.max(1, ringRight - ringLeft);
+    for (const c of kept) {
+      const dx = (c.box.left + c.box.right) / 2 - centre.x;
+      if (Math.abs(dx) < span * 0.08) middle.push(c);
+      else sides[dx > 0 ? "right" : "left"].push(c);
+    }
+    for (const c of middle) (sides.right.length <= sides.left.length ? sides.right : sides.left).push(c);
+    const out: PlacedLabel[] = [];
+    let fits = true;
+    for (const side of ["left", "right"] as const) {
+      const column = sides[side].sort((a, b) => a.box.top + a.box.bottom - (b.box.top + b.box.bottom));
+      const tops = stack(
+        column.map((c) => ({ top: (c.box.top + c.box.bottom) / 2 - c.height / 2, height: c.height })),
+        gap / 2,
+        area.top,
+        area.bottom,
+      );
+      if (!tops) {
+        fits = false;
+        break;
+      }
+      for (const [i, c] of column.entries()) {
+        const left = side === "right" ? Math.min(ringRight + reach, area.right - c.width) : Math.max(ringLeft - reach - c.width, area.left);
+        const rect = { left, right: left + c.width, top: tops[i], bottom: tops[i] + c.height };
+        // A column squeezed against the stage's edge would sit on the ring; that one doesn't fit.
+        if (input.candidates.some((o) => overlapsWithGap(rect, o.box, 0))) {
+          fits = false;
+          break;
+        }
+        const y1 = rect.top + c.height / 2;
+        const x1 = side === "right" ? rect.left : rect.right;
+        // To the side of the block facing the label, level with the label where the block reaches.
+        const x2 = side === "right" ? c.box.right : c.box.left;
+        const y2 = Math.max(c.box.top, Math.min(c.box.bottom, y1));
+        out.push({
+          key: c.key,
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+          line: { x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2) },
+        });
+      }
+      if (!fits) break;
+    }
+    if (fits) {
+      // Back in the candidates' order (biggest group first), as the beside layout gives them.
+      const order = new Map(input.candidates.map((c, i) => [c.key, i]));
+      return out.sort((a, b) => order.get(a.key)! - order.get(b.key)!);
+    }
+    kept = kept.slice(0, -1);
+  }
+  return [];
 }

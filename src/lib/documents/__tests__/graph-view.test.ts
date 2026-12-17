@@ -172,20 +172,45 @@ describe("placeGroupLabels", () => {
     expect(at.get("left")).toEqual({ key: "left", left: 92, top: 387 });
   });
 
-  it("never puts a label on a dot or on another label, and leaves out one with no clear spot", () => {
-    // Groups packed tight on a small ring, as when the view is zoomed far out.
-    const candidates = Array.from({ length: 12 }, (_, i) => {
-      const a = (i / 12) * 2 * Math.PI;
+  // Groups packed tight on a small ring, as when the view is zoomed far out.
+  const ring = (n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * 2 * Math.PI;
       return { key: `g${i}`, box: box(500 + 60 * Math.sin(a), 400 - 60 * Math.cos(a), 10), width: 140, height: 26 };
     });
+
+  it("when names won't fit beside a small ring, puts every one in a column either side, with a line to its group", () => {
+    const candidates = ring(12);
     const placed = placeGroupLabels({ candidates, centre, area, gap: 8 });
-    expect(placed.length).toBeGreaterThan(0);
-    expect(placed.length).toBeLessThan(12);
+    expect(placed).toHaveLength(12);
     const rects = placed.map((p) => ({ left: p.left, top: p.top, right: p.left + 140, bottom: p.top + 26 }));
     for (const [i, r] of rects.entries()) {
       for (const c of candidates) expect(overlaps(r, c.box)).toBe(false);
       for (const other of rects.slice(i + 1)) expect(overlaps(r, other)).toBe(false);
+      expect(r.top).toBeGreaterThanOrEqual(area.top);
+      expect(r.bottom).toBeLessThanOrEqual(area.bottom);
     }
+    for (const p of placed) {
+      const group = candidates.find((c) => c.key === p.key)!;
+      expect(p.line).toBeDefined();
+      // The line starts at the label's inner edge and ends on its own group's block.
+      expect([p.left, p.left + 140]).toContain(p.line!.x1);
+      // (Within a pixel: the ends are rounded to whole pixels.)
+      expect(p.line!.x2).toBeGreaterThanOrEqual(group.box.left - 1);
+      expect(p.line!.x2).toBeLessThanOrEqual(group.box.right + 1);
+      expect(p.line!.y2).toBeGreaterThanOrEqual(group.box.top - 1);
+      expect(p.line!.y2).toBeLessThanOrEqual(group.box.bottom + 1);
+    }
+    // Right of the ring on the right, left of it on the left.
+    expect(placed.find((p) => p.key === "g3")!.left).toBeGreaterThan(560);
+    expect(placed.find((p) => p.key === "g9")!.left + 140).toBeLessThan(440);
+  });
+
+  it("leaves out the smallest groups' names when the columns can't hold them all", () => {
+    const placed = placeGroupLabels({ candidates: ring(12), centre, area: { ...area, top: 330, bottom: 470 }, gap: 8 });
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.length).toBeLessThan(12);
+    expect(placed.map((p) => p.key)).toEqual(ring(12).slice(0, placed.length).map((c) => c.key).filter((k) => placed.some((p) => p.key === k)));
   });
 
   it("keeps labels inside the clear part of the stage", () => {

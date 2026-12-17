@@ -386,6 +386,8 @@ export default function GraphCanvas({
   /** Re-places the HTML over the canvas on the next frame. Set while a canvas exists. */
   const overlayRef = useRef<(() => void) | null>(null);
   const linkPath = useRef<SVGPathElement>(null);
+  /** Thin lines from each group's name, where it sits out in a column, back to its group. */
+  const nameLines = useRef<SVGPathElement>(null);
   /** The arrangement the dots were last moved to, so a new one moves them once. */
   const appliedRef = useRef<Arrangement | null | undefined>(undefined);
   const hasCardsRef = useRef(!!renderCard);
@@ -589,6 +591,7 @@ export default function GraphCanvas({
       let scale = 0;
       const cards: { key: string; x: number; y: number }[] = [];
       const pills: { key: string; x: number; y: number }[] = [];
+      const lines: string[] = [];
       const zoomPercent = 100 / sigma.getCamera().getState().ratio;
       const layout = arrangement ? cardLayoutRef.current : null;
       if (W && H && hasCardsRef.current && zoomPercent >= CARDS_FROM_PERCENT - 0.5) {
@@ -639,7 +642,8 @@ export default function GraphCanvas({
       }
       if (arrangement && W && H) {
         // Name pills, biggest group first, each beside its block on the side facing out of the ring,
-        // clear of every dot and every other pill. One that has nowhere clear to go is left out.
+        // clear of every dot and every other pill; zoomed far out, in columns either side of the ring,
+        // each with a thin line back to its group.
         const labels = new Map(groupLabelsRef.current.map((g) => [g.key, g]));
         const frames = scale > 0 && layout ? layout.boxes : arrangement.boxes;
         const candidates: LabelCandidate[] = [];
@@ -673,7 +677,10 @@ export default function GraphCanvas({
           gap: PILL.gap,
           above: scale > 0,
         });
-        for (const p of placedPills) pills.push({ key: p.key, x: p.left, y: p.top });
+        for (const p of placedPills) {
+          pills.push({ key: p.key, x: p.left, y: p.top });
+          if (p.line) lines.push(`M${p.line.x1} ${p.line.y1}L${p.line.x2} ${p.line.y2}`);
+        }
       }
       const nowCarded = scale > 0;
       const nowClustered = nowCarded && !!layout;
@@ -726,6 +733,11 @@ export default function GraphCanvas({
         if (path.getAttribute("d") !== d) path.setAttribute("d", d);
       }
       for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y}px)`);
+      const names = nameLines.current;
+      if (names) {
+        const d = lines.join("");
+        if (names.getAttribute("d") !== d) names.setAttribute("d", d);
+      }
       if (focus) transforms.set("focus", `translate(${focus.left}px, ${focus.top}px)`);
       placer.place(transforms);
       const next: Overlay = {
@@ -1113,7 +1125,8 @@ export default function GraphCanvas({
       const boxes = arrangement?.boxes.length ?? 0;
       const level = boxes ? PILL.height + PILL.gap + DOT_REACH : 0;
       const widest = boxes >= 3 ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
-      const side = widest ? Math.min(widest + PILL.gap + DOT_REACH, W * FIT_SIDE_SHARE) : 0;
+      // (A name in a column stands three gaps off the ring, so its line has room.)
+      const side = widest ? Math.min(widest + PILL.gap * 3, W * FIT_SIDE_SHARE) : 0;
       const areaLeft = inset.left + FIT_MARGIN + side;
       const areaRight = W - inset.right - FIT_MARGIN - side;
       const areaTop = inset.top + FIT_MARGIN + level;
@@ -1436,6 +1449,7 @@ export default function GraphCanvas({
       </div>
       <div ref={cardLayer} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
         <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
+          <path ref={nameLines} fill="none" stroke={theme.muted} strokeOpacity={0.5} strokeWidth={1} />
           <path ref={linkPath} fill="none" stroke={LINK_GOLD} strokeWidth={1.5} strokeDasharray={LINK_DASH} strokeLinecap="round" />
         </svg>
         {shownCards.map((key) => {
