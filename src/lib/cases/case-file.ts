@@ -1,5 +1,6 @@
 import { msg } from "@/lib/i18n/msg";
 import type { Case, IntakeFormFields, IntakePerson } from "@/lib/types";
+import { collapseSameEntities } from "./entity-names";
 import type { QuestionDetail, QuestionsState } from "./questions";
 
 // "Your case" beside the questions and evidence (components/steps/case-rail.tsx): each detail the
@@ -37,11 +38,12 @@ export function isOpponent(person: { role: string; kind?: IntakePerson["kind"] }
 function fromStory(detail: QuestionDetail, f: IntakeFormFields): string {
   switch (detail) {
     case "otherSide":
-      return (f.opponents ?? f.parties.filter(isOpponent)).map((p) => p.name).join(", ");
+      // One name per party, even when the chat and a contract spell the company differently.
+      return collapseSameEntities(f.opponents ?? f.parties.filter(isOpponent)).map((p) => p.name).join(", ");
     case "place":
       return f.venue ?? "";
     case "witnesses":
-      return f.witnesses.map((p) => p.name).join(", ");
+      return collapseSameEntities(f.witnesses).map((p) => p.name).join(", ");
     case "terms":
       return (f.roleAndTerms ?? []).map((i) => i.text).join(" · ");
     case "relationship":
