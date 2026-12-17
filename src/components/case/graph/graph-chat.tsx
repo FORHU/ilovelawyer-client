@@ -52,7 +52,7 @@ export function GraphChat(props: GraphChatProps) {
     : "left-1/2";
   return (
     <>
-      <div className={`absolute bottom-3 z-10 hidden w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2 transition-[left] duration-500 sm:block ${place}`}>
+      <div data-graph-chrome="bottom" className={`absolute bottom-3 z-10 hidden w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2 transition-[left] duration-500 sm:block ${place}`}>
         <Composer {...props} consultation={consultation} />
       </div>
       <button
@@ -60,6 +60,7 @@ export function GraphChat(props: GraphChatProps) {
         onClick={() => onOpenChange(true)}
         aria-label={t("Ask about your case")}
         title={t("Ask about your case")}
+        data-graph-chrome="bottom"
         className="absolute bottom-3 right-3 z-10 grid size-12 place-items-center rounded-full bg-ink text-surface shadow-lg hover:bg-ink-soft sm:hidden"
       >
         <MessageCircle aria-hidden className="size-5" />

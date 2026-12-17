@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, FileQuestion, Loader2, Upload, XCircle } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
@@ -43,6 +43,9 @@ export function usePanelDetails(
   entities: { type: EntityType; name: string }[] | undefined,
 ): ItemDetails {
   const userId = useSession((s) => s.user?.id);
+  // When the panel opened: a note that never came stops showing as "still reading" after a while,
+  // as on the evidence screen.
+  const [openedAt] = useState(() => Date.now());
   const evidence = useEvidenceStatusQuery(caseId, item?.kind === "missing");
   const timeline = useQuery({
     queryKey: timelineEventsKey(userId, caseId),
@@ -56,6 +59,7 @@ export function usePanelDetails(
     entities,
     suggestion: item?.kind === "missing" ? evidence.data?.suggestions.find((s) => s.id === sourceId) : undefined,
     event: item?.kind === "date" ? timeline.data?.find((e) => e.id === sourceId) : undefined,
+    at: openedAt,
   });
 }
 

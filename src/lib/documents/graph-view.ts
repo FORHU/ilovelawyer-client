@@ -126,10 +126,62 @@ export function toCanvasGraph(graph: DocumentGraph, options: GraphViewOptions): 
   return { nodes: [...documentNodes, ...entityNodes], edges };
 }
 
-/** Dots whose name contains every word of the query (case and accents ignored); null for an empty query. */
-export function searchMatches(nodes: CanvasNode[], query: string): Set<string> | null {
+/** Dots where every word of the query (case and accents ignored) is in the dot's name or in the names
+ * `alsoNamed` gives it (the people and organisations a document names, shown as dots or not); null for
+ * an empty query. */
+export function searchMatches(
+  nodes: CanvasNode[],
+  query: string,
+  alsoNamed?: ReadonlyMap<string, readonly string[]>,
+): Set<string> | null {
   const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return null;
-  return new Set(nodes.filter((n) => words.every((w) => fold(n.label).includes(w))).map((n) => n.key));
+  return new Set(
+    nodes
+      .filter((n) => {
+        const text = fold([n.label, ...(alsoNamed?.get(n.key) ?? [])].join(" "));
+        return words.every((w) => text.includes(w));
+      })
+      .map((n) => n.key),
+  );
+}
+
+/** The people and organisations each document names, for the search. */
+export function namesByDocument(graph: DocumentGraph): Map<string, string[]> {
+  return new Map(
+    graph.nodes.map((n) => [
+      n.key,
+      [...new Set((n.attributes.entities ?? []).filter((e) => e.type === "PERSON" || e.type === "ORGANIZATION").map((e) => e.name))],
+    ]),
+  );
+}
+
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface Rect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** How far the controls laid over the graph (the bar, the greeting, the chat bar) reach in from the
+ * top and the bottom of the stage, in pixels, so a fit can keep the case clear of them. Hidden controls
+ * (an empty rect) and anything that would take more than half the stage are left out. */
+export function chromeInsets(stage: Rect, chrome: { rect: Rect; edge: "top" | "bottom" }[]): Insets {
+  const height = stage.bottom - stage.top;
+  const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  for (const { rect, edge } of chrome) {
+    if (rect.bottom - rect.top <= 0 || rect.right - rect.left <= 0) continue;
+    const reach = edge === "top" ? rect.bottom - stage.top : stage.bottom - rect.top;
+    if (reach <= 0 || reach > height / 2) continue;
+    insets[edge] = Math.max(insets[edge], reach);
+  }
+  return insets;
 }

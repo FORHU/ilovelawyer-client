@@ -8,7 +8,7 @@ import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNo
 import { applyMapFilters, documentsSignature, keepFresh, mapMarks, NO_MAP_FILTERS, nodeKeyOf, withMapItems, type CaseMap, type CaseMapStatus, type MapFilters, type MapMarks } from "@/lib/cases/case-map";
 import { cardContent, type CardActionKind } from "@/lib/cases/card-content";
 import { useCaseMapQuery, useMarkMapStale, useMarkMapVisit, useRefreshMapOnDocuments } from "@/lib/cases/case-map-query";
-import { LINK_KINDS, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
+import { chromeInsets, LINK_KINDS, namesByDocument, searchMatches, toCanvasGraph } from "@/lib/documents/graph-view";
 import { arrangeGroups, groupDocuments, localTimeZone, MAP_GROUP_MODES, type GroupMode } from "@/lib/documents/graph-groups";
 import { GRAPH_PROGRESS_POLL_MS, graphProgress, isGraphBuilding } from "@/lib/documents/graph-progress";
 import { GraphToolbar, INITIAL_TOOLBAR, useGraphSettings, type GraphZoom, type ToolbarState } from "./graph-toolbar";
@@ -169,6 +169,17 @@ function GraphView({
   const [rearrange, setRearrange] = useState(0);
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const zoomActions = useRef<Omit<GraphZoom, "percent"> | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  // How far the bar, the greeting and the chat bar reach over the stage: a fit frames the case clear of them.
+  const safeArea = useCallback(() => {
+    const element = stage.current;
+    if (!element) return { top: 0, right: 0, bottom: 0, left: 0 };
+    const chrome = [...element.querySelectorAll<HTMLElement>("[data-graph-chrome]")].map((el) => ({
+      rect: el.getBoundingClientRect(),
+      edge: el.dataset.graphChrome === "bottom" ? ("bottom" as const) : ("top" as const),
+    }));
+    return chromeInsets(element.getBoundingClientRect(), chrome);
+  }, []);
   // Picking a dot opens its side panel; closing the panel keeps the selection.
   const [panelOpen, setPanelOpen] = useState(false);
   const close = useCallback(() => setPanelOpen(false), []);
@@ -283,7 +294,9 @@ function GraphView({
     [attributesOf, caseId, colorOf, itemOf, openedAt, palette],
   );
 
-  const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query), [canvas, toolbar.query]);
+  // A document is found by its name or by the people and organisations it names.
+  const named = useMemo(() => namesByDocument(graph), [graph]);
+  const matches = useMemo(() => searchMatches(canvas.nodes, toolbar.query, named), [canvas, toolbar.query, named]);
   // What the chat can name: every item on the canvas; a document goes with a question by its id.
   const askTargets = useMemo<AskTarget[]>(
     () =>
@@ -407,6 +420,7 @@ function GraphView({
           caseId={caseId}
           graph={graph}
           groups={grouping ? grouping.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), documentIds: g.documentIds })) : null}
+          isDocument={(id) => isDocumentNode(attributesOf.get(id))}
           onOpenDocument={(id) => isDocumentNode(attributesOf.get(id)) && opener.open(id)}
         />
         {overlay}
@@ -416,7 +430,7 @@ function GraphView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-graph-stage">
+      <div ref={stage} className="relative min-h-105 flex-1 overflow-hidden border-t border-line bg-graph-stage">
         <GraphErrorBoundary fallback={null} onError={markDrawFailed}>
           <GraphCanvas
             graph={drawn}
@@ -440,6 +454,7 @@ function GraphView({
             statusOf={marks?.statusOf}
             dimmed={filteredOut}
             intro={intro}
+            safeArea={safeArea}
             onSelect={select}
             onContextLost={markDrawFailed}
             label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
@@ -477,6 +492,7 @@ function GraphView({
         )}
         {/* Bottom left: the folded greeting (small screens, or beside a side panel) over what the marks mean. */}
         <div
+          data-graph-chrome="bottom"
           className={`pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 ${chat ? "sm:bottom-[5.25rem]" : ""} ${briefing.state ? "hidden" : ""}`}
         >
           {greeting && <GreetingHeader variant="pill" name={userName} now={now} needsYou={needsYou} canPlay={briefingSteps.length > 0} onPlay={playBriefing} className={sidePanelOpen ? "" : "xl:hidden"} />}

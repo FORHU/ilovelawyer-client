@@ -123,6 +123,24 @@ describe("group by", () => {
     ]);
   });
 
+  it("groups a document by the day it's about when the case found one, else by its upload day", () => {
+    const now = new Date("2026-12-16T09:00:00Z"); // a Wednesday
+    const uploadedAt = "2026-12-15T08:00:00Z"; // all uploaded this week, in one go
+    const graph = graphOf([
+      node("march", "Rent receipt March", { uploadedAt, documentDate: "2025-03-01" }),
+      node("april", "Rent receipt April", { uploadedAt, documentDate: "2025-04-01" }),
+      node("photo", "Photo", { uploadedAt, documentDate: null }),
+      node("odd", "Odd date", { uploadedAt, documentDate: "soon" }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2025-03-01", ["march"]],
+      ["date:2025-04-01", ["april"]],
+      ["date:thisWeek", ["odd", "photo"]],
+    ]);
+    // The day it's about is a calendar day, the same in every time zone.
+    expect(groupDocuments(graph, "date", now, "America/Los_Angeles")[0].documentIds).toEqual(["march"]);
+  });
+
   it("splits the menu into the main modes and More", () => {
     expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person", "status", "source"]);
     expect(MORE_GROUP_MODES).toEqual(["links", "topic"]);

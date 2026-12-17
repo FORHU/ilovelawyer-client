@@ -2,7 +2,7 @@ import type { DocumentGraph } from "./graph";
 import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 
 // "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
-// upload month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
+// month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
@@ -108,14 +108,26 @@ function byType(nodes: Node[]): DocumentGroup[] {
   }));
 }
 
-/** By upload month, oldest first, then this week, then anything dated later (a hearing). Past 12 groups the oldest months
- * share a "Before" group. A document with no upload date goes in the oldest group. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The day a document goes under By date: the day it's about when the case found one, else the day it was uploaded. */
+function dayOfNode(n: Node, timeZone: string): string | null {
+  const own = n.attributes.documentDate;
+  if (own && DAY.test(own)) return own;
+  const uploaded = n.attributes.uploadedAt;
+  return uploaded && !Number.isNaN(Date.parse(uploaded)) ? dayIn(new Date(uploaded), timeZone) : null;
+}
+
+/** By month, oldest first, then this week, then anything dated later (a hearing). A document goes under the day it's
+ * about (a letter's date, a receipt's) when the case found one, else under the day it was uploaded. Past 12 groups the
+ * oldest months share a "Before" group. A document with no date at all goes in the oldest group. */
 function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   const monday = weekStart(now, timeZone);
-  const hasDate = (n: Node) => !!n.attributes.uploadedAt && !Number.isNaN(Date.parse(n.attributes.uploadedAt));
+  const known = new Map(nodes.map((n) => [n.key, dayOfNode(n, timeZone)]));
+  const hasDate = (n: Node) => known.get(n.key) != null;
   const undated = nodes.filter((n) => !hasDate(n));
   const dated = nodes.filter(hasDate);
-  const days = new Map(dated.map((n) => [n.key, dayIn(new Date(n.attributes.uploadedAt), timeZone)]));
+  const days = new Map(dated.map((n) => [n.key, known.get(n.key)!]));
   const dayOf = (n: Node) => days.get(n.key)!;
   const sunday = new Date(Date.parse(`${monday}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
   const upcoming = dated.filter((n) => dayOf(n) > sunday);

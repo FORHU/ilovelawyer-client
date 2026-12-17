@@ -75,6 +75,17 @@ describe("itemDetails", () => {
     expect(itemDetails(item("doc:d1"), { document: doc({ note: null, noteBy: "AI" }) })).toMatchObject({ summary: null, reading: false });
   });
 
+  it("a read document whose note never came stops reading once the wait is over", () => {
+    const uploadedAt = "2026-12-16T08:00:00.000Z";
+    const document = doc({ note: null, noteBy: null, uploadedAt });
+    // Just uploaded: its note may still come.
+    expect(itemDetails(item("doc:d1"), { document, at: Date.parse(uploadedAt) + 60_000 })).toMatchObject({ reading: true });
+    // A day later it won't: no spinner.
+    expect(itemDetails(item("doc:d1"), { document, at: Date.parse(uploadedAt) + 86_400_000 })).toMatchObject({ summary: null, reading: false });
+    // Still being read stays reading, however long.
+    expect(itemDetails(item("doc:d1"), { document: doc({ status: "PENDING", uploadedAt }), at: Date.parse(uploadedAt) + 86_400_000 })).toMatchObject({ reading: true });
+  });
+
   it("a missing item takes its why and where to find it from the evidence suggestion", () => {
     const suggestion: EvidenceSuggestion = { id: "m1", title: "Deposit receipt", why: "It shows you paid the deposit.", source: "email", state: "OPEN", documentId: null };
     expect(itemDetails(item("missing:m1", { quote: "Short quote" }), { suggestion })).toEqual({

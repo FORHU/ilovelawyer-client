@@ -50,6 +50,9 @@ export function itemDetails(
     suggestion?: EvidenceSuggestion;
     /** The date's timeline event: the one whose id is the map id without "date:". */
     event?: SavedEvent;
+    /** Now, in ms: a read document whose note hasn't come this long after its upload has none, and stops
+     * showing as being read. Without it, a document with no note yet counts as still being drafted. */
+    at?: number;
   },
 ): ItemDetails {
   if (item.kind === "missing") {
@@ -61,7 +64,7 @@ export function itemDetails(
     const linked = (e?.links ?? []).filter((l) => l.kind === "DOCUMENT").map((l) => l.itemId);
     return { summary: e?.explanation || item.quote, reading: false, facts: [], linkedDocumentIds: linked };
   }
-  const status = from.document ? noteStatusOf(from.document) : null;
+  const status = from.document ? noteStatusOf(from.document, { at: from.at }) : null;
   return {
     summary: from.document?.note || null,
     reading: status === "reading" || status === "drafting",
