@@ -48,8 +48,9 @@ const INTRO_MS = 3600;
 const OUT_MS = 450;
 
 /** Laid over the canvas the first time a case's graph opens: the orb reading the documents, then
- * gone. It ends on its own; Skip ends it at once. */
-export function GraphIntro({ count, onDone }: { count: number; onDone: () => void }) {
+ * gone. It ends on its own; Skip ends it at once. `onLeave` fires as the orb starts to lift away,
+ * which is when the graph behind it should grow in; `onDone` once it has gone. */
+export function GraphIntro({ count, onLeave, onDone }: { count: number; onLeave: () => void; onDone: () => void }) {
   const t = useT();
   const [leaving, setLeaving] = useState(false);
   const [skipped, setSkipped] = useState(false);
@@ -58,13 +59,16 @@ export function GraphIntro({ count, onDone }: { count: number; onDone: () => voi
       const done = setTimeout(onDone, OUT_MS);
       return () => clearTimeout(done);
     }
-    const out = setTimeout(() => setLeaving(true), INTRO_MS);
+    const out = setTimeout(() => {
+      setLeaving(true);
+      onLeave();
+    }, INTRO_MS);
     const done = setTimeout(onDone, INTRO_MS + OUT_MS);
     return () => {
       clearTimeout(out);
       clearTimeout(done);
     };
-  }, [onDone, skipped]);
+  }, [onDone, onLeave, skipped]);
   return (
     <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center">
       <div aria-hidden className={`flex flex-col items-center gap-5 ${leaving ? "graph-intro-out" : ""}`}>
@@ -80,6 +84,7 @@ export function GraphIntro({ count, onDone }: { count: number; onDone: () => voi
           onClick={() => {
             setSkipped(true);
             setLeaving(true);
+            onLeave();
           }}
           className="pointer-events-auto absolute bottom-6 right-6 h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink-2 shadow-sm hover:border-gold hover:text-ink focus-visible:outline-2"
         >

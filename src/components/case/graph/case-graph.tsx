@@ -255,8 +255,12 @@ function GraphView({
   const [drawFailed, setDrawFailed] = useState(false);
   const showFallback = !webglReady || drawFailed;
   const markDrawFailed = useCallback(() => setDrawFailed(true), []);
+  // The graph stays out of sight while the orb holds, so the orb never sits over the dots and names.
+  const [introHolding, setIntroHolding] = useState(intro);
+  const releaseIntro = useCallback(() => setIntroHolding(false), []);
   const endIntro = useCallback(() => {
     introPlayed.add(caseId);
+    setIntroHolding(false);
     setIntro(false);
   }, [caseId]);
 
@@ -519,7 +523,7 @@ function GraphView({
             statusOf={marks?.statusOf}
             packIds={packIds}
             dimmed={filteredOut}
-            intro={intro}
+            introHold={introHolding}
             safeArea={safeArea}
             onSelect={select}
             onContextLost={markDrawFailed}
@@ -596,7 +600,7 @@ function GraphView({
           />
         )}
         {overlay}
-        {intro && <GraphIntro count={documentCount} onDone={endIntro} />}
+        {intro && <GraphIntro count={documentCount} onLeave={releaseIntro} onDone={endIntro} />}
         {showPanel && current && (
           <ItemPanel
             caseId={caseId}
