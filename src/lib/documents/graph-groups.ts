@@ -272,6 +272,20 @@ export interface GroupBox {
 export interface Arrangement {
   positions: Map<string, Point>;
   boxes: GroupBox[];
+  /** Spaced for a screen (see `RowRoom`): everything drawn, the names over the groups included, in graph
+   * units; framing it into that room shows every name at the scale the groups were spaced for. */
+  frame?: { x: number; y: number; width: number; height: number };
+}
+
+/** The screen room the groups are spaced for, in pixels: the part of the stage the controls leave clear,
+ * each group's name pill width, and the pill's height, gap and how far a dot draws past its centre. */
+export interface RowRoom {
+  width: number;
+  height: number;
+  labelWidths: ReadonlyMap<string, number>;
+  labelHeight: number;
+  gap: number;
+  dotReach: number;
 }
 
 /** n points packed in a circle on a hexagonal grid, nearest the middle first, and the circle's radius. */
@@ -303,21 +317,13 @@ const ROW_ASPECT = 3;
  * side in the groups' order (earliest first by date), left to right, each level with its row's middle and
  * with room above it for its name. Many groups wrap onto more rows, top to bottom, as few as keep the
  * whole about as wide as the stage; the rows are filled evenly, the first ones taking any extra. */
-export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[]): Arrangement {
+export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[], room?: RowRoom | null): Arrangement {
   const discs = groups.map((g) => ({ group: g, ...discPoints(g.documentIds.length) }));
   const positions = new Map<string, Point>();
   if (!discs.length) return { positions, boxes: [] };
+  if (room && room.width > 0 && room.height > 0) return arrangeForRoom(discs, room);
 
-  const split = (rowCount: number) => {
-    const rows: (typeof discs)[] = [];
-    let at = 0;
-    for (let r = 0; r < rowCount; r++) {
-      const size = Math.ceil((discs.length - at) / (rowCount - r));
-      rows.push(discs.slice(at, at + size));
-      at += size;
-    }
-    return rows;
-  };
+  const split = (rowCount: number) => splitRows(discs, rowCount);
   const rowWidth = (row: typeof discs) => row.reduce((sum, d) => sum + d.radius * 2, 0) + COLUMN_GAP * (row.length - 1);
   const rowHeight = (row: typeof discs) => Math.max(...row.map((d) => d.radius * 2));
   const size = (rows: (typeof discs)[]) => ({
@@ -354,4 +360,93 @@ export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "docu
     top -= height + ROW_GAP;
   }
   return { positions, boxes };
+}
+
+type Disc = { group: Pick<DocumentGroup, "key" | "documentIds">; points: Point[]; radius: number };
+
+/** The discs in `rowCount` rows, in order, filled evenly: the first rows take any extra. */
+function splitRows<T>(discs: readonly T[], rowCount: number): T[][] {
+  const rows: T[][] = [];
+  let at = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const size = Math.ceil((discs.length - at) / (rowCount - r));
+    rows.push(discs.slice(at, at + size));
+    at += size;
+  }
+  return rows;
+}
+
+/**
+ * Rows spaced for a screen. Each group takes a slot as wide as its circle or its name, whichever is wider
+ * on screen, so every name fits over its group without touching its neighbours'. The number of rows is
+ * the one that lets the groups draw biggest in the room (`scale`, pixels per graph unit); a name keeps its
+ * pixel size at any zoom, so the slots are worked out in pixels at that scale and turned back into units.
+ */
+function arrangeForRoom(discs: Disc[], room: RowRoom): Arrangement {
+  const { gap, labelHeight, dotReach } = room;
+  const columnGap = gap * 2;
+  const rowGap = gap * 2;
+  // A row's band for its names, over its circles.
+  const band = labelHeight + gap;
+  const label = (d: Disc) => room.labelWidths.get(d.group.key) ?? 0;
+  const slot = (d: Disc, scale: number) => Math.max(d.radius * 2 * scale + dotReach * 2, label(d));
+  const rowHeight = (row: Disc[], scale: number) => band + Math.max(...row.map((d) => d.radius * 2 * scale)) + dotReach * 2;
+  const widthAt = (rows: Disc[][], scale: number) => Math.max(...rows.map((row) => row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)));
+  const heightAt = (rows: Disc[][], scale: number) => rows.reduce((sum, row) => sum + rowHeight(row, scale), 0) + rowGap * (rows.length - 1);
+  const fits = (rows: Disc[][], scale: number) => widthAt(rows, scale) <= room.width && heightAt(rows, scale) <= room.height;
+
+  let rows = splitRows(discs, 1);
+  let scale = -Infinity;
+  // When no number of rows fits every name, the one that overflows the room least.
+  let overflow = Infinity;
+  for (let count = 1; count <= discs.length; count++) {
+    const candidate = splitRows(discs, count);
+    const tiny = 1e-6;
+    if (!fits(candidate, tiny)) {
+      const over = Math.max(widthAt(candidate, tiny) / room.width, heightAt(candidate, tiny) / room.height);
+      if (scale === -Infinity && over < overflow) {
+        overflow = over;
+        rows = candidate;
+      }
+      continue;
+    }
+    let low = tiny;
+    let high = 1;
+    while (fits(candidate, high) && high < 1e6) high *= 2;
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (fits(candidate, mid)) low = mid;
+      else high = mid;
+    }
+    // Fewer rows unless more let the groups draw clearly bigger.
+    if (low > scale * 1.02) {
+      scale = low;
+      rows = candidate;
+    }
+  }
+  if (scale === -Infinity) {
+    // Nothing fits: space the circles as if the names were as small as they can be and let the fit shrink it.
+    scale = 1;
+  }
+
+  const positions = new Map<string, Point>();
+  const boxes: GroupBox[] = [];
+  const width = widthAt(rows, scale) / scale;
+  const height = heightAt(rows, scale) / scale;
+  // y grows upwards: the first row at the top. Each row centred across, the whole centred on the origin.
+  let top = height / 2;
+  for (const row of rows) {
+    const rowUnits = rowHeight(row, scale) / scale;
+    const circles = rowUnits - band / scale;
+    const cy = top - band / scale - circles / 2;
+    let x = -(row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)) / scale / 2;
+    for (const disc of row) {
+      const cx = x + slot(disc, scale) / scale / 2;
+      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
+      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 });
+      x += (slot(disc, scale) + columnGap) / scale;
+    }
+    top -= rowUnits + rowGap / scale;
+  }
+  return { positions, boxes, frame: { x: 0, y: 0, width, height } };
 }

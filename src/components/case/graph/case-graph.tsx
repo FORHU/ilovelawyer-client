@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "@/components/site/language-provider";
 import { useCaseGraphQuery, useLocalGraphQuery, type DocumentGraph, type GraphNodeAttributes } from "@/lib/documents/graph";
@@ -29,6 +29,7 @@ import { GraphIntro } from "./graph-intro";
 import { GraphErrorBoundary } from "./graph-error-boundary";
 import { GraphFallback } from "./graph-fallback";
 import { GraphLegend } from "./graph-legend";
+import { FIT_MARGIN, PILL, pillWidth, textMeasurer } from "./group-pill";
 import { ReplyPackPill, ReplyPackSheet } from "./reply-pack";
 import { useStoredSetting } from "./stored-setting";
 import { parseReplyPack, replyPackKey, togglePackItem } from "@/lib/cases/reply-pack";
@@ -77,6 +78,10 @@ const subscribeNever = () => () => {};
  * (24px between cards, 64px between groups) in the same units. */
 const CARD_UNITS = { width: 1, height: GLANCE_SIZE.height / GLANCE_SIZE.width };
 const CARD_GAPS = { card: 24 / GLANCE_SIZE.width, group: 64 / GLANCE_SIZE.width };
+/** The clear room the groups are spaced for changes in steps of this many pixels. */
+const ROOM_STEP = 16;
+/** How far the biggest dot draws past its centre, in pixels: a group takes this much room past its circle. */
+const DOT_SPAN = 10;
 
 /** Cases whose graph has played its intro on this page: once is enough. */
 const introPlayed = new Set<string>();
@@ -256,14 +261,51 @@ function GraphView({
   }, [caseId]);
 
   // Grouped: the documents on the canvas sorted into groups, a block of cells each, and coloured by group.
-  const grouping = useMemo(() => {
+  const groups = useMemo(() => {
     if (mode === "links") return null;
     const shown = new Set(canvas.nodes.filter((n) => n.kind === "document").map((n) => n.key));
-    const groups = groupDocuments(graph, mode)
+    return groupDocuments(graph, mode)
       .map((g) => ({ ...g, documentIds: g.documentIds.filter((id) => shown.has(id)) }))
       .filter((g) => g.documentIds.length > 0);
+  }, [canvas, graph, mode]);
+  const groupLabels = useMemo(
+    () => groups?.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), count: g.documentIds.length, color: g.color })) ?? [],
+    [groups, t],
+  );
+  const labelWidths = useMemo(() => {
+    const measure = textMeasurer();
+    return new Map(groupLabels.map((g) => [g.key, pillWidth(measure, g)]));
+  }, [groupLabels]);
+  // The part of the stage the bar, the greeting and the chat bar leave clear: the groups are spaced so
+  // every name fits there.
+  const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const measure = () => {
+      const rect = element.getBoundingClientRect();
+      const inset = safeArea();
+      // In steps, so a small change in the window doesn't move every dot.
+      const step = (n: number) => Math.max(ROOM_STEP, Math.floor(n / ROOM_STEP) * ROOM_STEP);
+      const width = step(rect.width - inset.left - inset.right - FIT_MARGIN * 2);
+      const height = step(rect.height - inset.top - inset.bottom - FIT_MARGIN * 2);
+      setRoom((was) => (was && was.width === width && was.height === height ? was : { width, height }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    // The bar and the greeting settle as they load; the briefing and the chat bar come and go at the
+    // bottom, and a briefing under way mustn't see the dots move.
+    for (const chrome of element.querySelectorAll('[data-graph-chrome="top"]')) observer.observe(chrome);
+    return () => observer.disconnect();
+  }, [safeArea, groups]);
+  const grouping = useMemo(() => {
+    if (!groups) return null;
     const colorOf = new Map(groups.flatMap((g) => g.documentIds.map((id) => [id, g.color] as const)));
-    const arrangement = arrangeGroups(groups);
+    const arrangement = arrangeGroups(
+      groups,
+      room ? { ...room, labelWidths, labelHeight: PILL.height, gap: PILL.gap, dotReach: DOT_SPAN } : null,
+    );
     const centreOf = new Map(arrangement.boxes.map((b) => [b.key, { x: b.x, y: b.y }]));
     const clusters = groups.map((g) => ({ key: g.key, ids: g.documentIds, centre: centreOf.get(g.key) ?? { x: 0, y: 0 } }));
     const positions = clusterCards(clusters, CARD_UNITS, CARD_GAPS);
@@ -274,12 +316,8 @@ function GraphView({
       cardLayout: { positions, boxes: clusterBoxes(clusters, positions, CARD_UNITS) },
       canvas: { ...canvas, nodes: canvas.nodes.map((n) => (n.kind === "document" ? { ...n, group: colorOf.get(n.key) ?? -1 } : n)) },
     };
-  }, [canvas, graph, mode]);
+  }, [canvas, groups, room, labelWidths]);
   const drawn = grouping?.canvas ?? canvas;
-  const groupLabels = useMemo(
-    () => grouping?.groups.map((g) => ({ key: g.key, label: groupNameLabel(t, g.name), count: g.documentIds.length, color: g.color })) ?? [],
-    [grouping, t],
-  );
   const attributesOf = useMemo(() => new Map(graph.nodes.map((n) => [n.key, n.attributes])), [graph]);
   const colorOf = useMemo(() => new Map(drawn.nodes.map((n) => [n.key, n.group])), [drawn]);
   const renderCard = useCallback(

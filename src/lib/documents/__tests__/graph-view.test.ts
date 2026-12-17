@@ -113,6 +113,19 @@ describe("chromeInsets", () => {
     ]);
     expect(insets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });
+
+  it("counts a control in a corner from its side when that keeps more of the stage clear", () => {
+    const wide = { top: 0, bottom: 500, left: 0, right: 1500 };
+    const insets = chromeInsets(wide, [
+      // The bar, centred along the top.
+      { rect: { top: 10, bottom: 60, left: 470, right: 1050 }, edge: "top" },
+      // The greeting card, top left: 140 down, but only 260 in from the left of a wide, short stage.
+      { rect: { top: 10, bottom: 140, left: 10, right: 260 }, edge: "top" },
+      // The legend, along the bottom left: wide, so it stays a bottom control.
+      { rect: { top: 400, bottom: 440, left: 10, right: 740 }, edge: "bottom" },
+    ]);
+    expect(insets).toEqual({ top: 60, right: 0, bottom: 100, left: 260 });
+  });
 });
 
 describe("placeFocusCard", () => {

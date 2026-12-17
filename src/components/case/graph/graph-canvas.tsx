@@ -18,6 +18,7 @@ import { colorAt } from "@/lib/documents/graph-colors";
 import { subDotOffsets } from "@/lib/documents/sub-dots";
 import { cardPosition, groupFrame } from "@/lib/documents/card-cluster";
 import { watchContextLoss } from "@/lib/documents/webgl";
+import { DOT_REACH, FIT_MARGIN, PILL, pillWidth as measurePill, textMeasurer } from "./group-pill";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -110,36 +111,9 @@ const SPARK_S = 2.2;
 const SPARKS_PER_GROUP = 3;
 /** How far the pointer pushes dots, in pixels. */
 const POINTER_REACH = 80;
-/** A name pill's size in pixels: its height, and the room its padding, border, dot and gaps take. */
-const PILL = { height: 26, chrome: 2 + 20 + 8 + 12, gap: 8 } as const;
-/** How far a dot draws past its centre at the smallest zoom, in pixels, so a pill keeps off it. */
-const DOT_REACH = 8;
-const PILL_MAX_WIDTH = 256;
-
-/** Text widths for the name pills, measured with the page's own font (12px, as the pills draw it). */
-function textMeasurer(): (text: string, weight: number) => number {
-  const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-  const family = typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily || "sans-serif" : "sans-serif";
-  const cache = new Map<string, number>();
-  return (text, weight) => {
-    const key = `${weight}|${text}`;
-    let width = cache.get(key);
-    if (width == null) {
-      if (ctx) {
-        ctx.font = `${weight} 12px ${family}`;
-        width = ctx.measureText(text).width;
-      } else width = text.length * 7;
-      cache.set(key, width);
-    }
-    return width;
-  };
-}
-
 /** Zoom limits: 1000% (ratio 0.1) in to 20% (ratio 5) out, 100% being the whole graph in view. */
 const MIN_RATIO = 0.1;
 const MAX_RATIO = 5;
-/** Room kept between the case and the controls (or the canvas edge) when it's framed, in pixels. */
-const FIT_MARGIN = 24;
 /** The most of the stage's width a fit keeps clear either side for the groups' name pills. */
 const FIT_SIDE_SHARE = 0.2;
 /** The least room a fit frames into, so a tiny window still shows something. */
@@ -567,9 +541,7 @@ export default function GraphCanvas({
 
     // The HTML over the canvas (cards, group names) follows the camera and the dots.
     const measure = textMeasurer();
-    /** A name pill's width: its name in bold, its count, and its padding, border and dot. */
-    const pillWidth = (group: { label: string; count: number }) =>
-      Math.min(PILL_MAX_WIDTH, Math.ceil(measure(group.label, 600) + measure(String(group.count), 400) + PILL.chrome));
+    const pillWidth = (group: { label: string; count: number }) => measurePill(measure, group);
     let overlayFrame = 0;
     let lastOverlay = "";
     // How far the chat bar and the briefing reach up the stage, read at most every BOTTOM_ROOM_MS.
@@ -1087,7 +1059,11 @@ export default function GraphCanvas({
         top = Math.min(top, p.y);
         bottom = Math.max(bottom, p.y);
       };
-      if (arrangement?.boxes.length) {
+      const frame = arrangement?.boxes.length ? arrangement.frame : undefined;
+      if (frame) {
+        take(sigma.graphToViewport({ x: frame.x - frame.width / 2, y: frame.y + frame.height / 2 }));
+        take(sigma.graphToViewport({ x: frame.x + frame.width / 2, y: frame.y - frame.height / 2 }));
+      } else if (arrangement?.boxes.length) {
         for (const box of arrangement.boxes) {
           take(sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 }));
           take(sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 }));
@@ -1102,9 +1078,10 @@ export default function GraphCanvas({
         return;
       }
       const inset = safeAreaRef.current?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
-      // Each group's name pill sits over its block: room for the top row's names above the groups, and,
-      // where a row's group is narrower than its name, for half the widest name either side.
-      const boxes = arrangement?.boxes.length ?? 0;
+      // Each group's name pill sits over its block. Spaced for this screen, the frame already holds the
+      // names; otherwise, room for the top row's names above the groups, and, where a row's group is
+      // narrower than its name, for half the widest name either side.
+      const boxes = frame ? 0 : (arrangement?.boxes.length ?? 0);
       const level = boxes ? PILL.height + PILL.gap + DOT_REACH : 0;
       const widest = boxes ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
       const side = Math.min(widest / 2, W * FIT_SIDE_SHARE);
