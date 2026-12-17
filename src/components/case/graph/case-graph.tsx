@@ -359,6 +359,12 @@ function GraphView({
   const documentCount = useMemo(() => graph.nodes.filter((n) => isDocumentNode(n.attributes)).length, [graph]);
   const { linkCount } = graph.attributes;
   const currentIsDocument = !!current && isDocumentNode(attributesOf.get(current));
+  // A dot or card dragged into the chat box: the next question is about it, as with the item panel's Ask.
+  const dropToChat = useCallback(
+    (key: string) =>
+      setAskTarget({ key, title: cardTitle(graph, key, itemOf.get(key)), ...(isDocumentNode(attributesOf.get(key)) ? { documentId: key } : {}) }),
+    [graph, itemOf, attributesOf],
+  );
   // Every item opens the panel: a document, a name dot, a date or a missing item.
   const showPanel = !!current && panelOpen;
   const documentOf = useMemo(() => new Map((documents ?? []).map((d) => [d.id, d])), [documents]);
@@ -505,6 +511,7 @@ function GraphView({
             safeArea={safeArea}
             onSelect={select}
             onContextLost={markDrawFailed}
+            onDropToChat={chat ? dropToChat : undefined}
             label={t("{documents} documents, {links} links", { documents: String(documentCount), links: String(linkCount) })}
             className="size-full"
           />

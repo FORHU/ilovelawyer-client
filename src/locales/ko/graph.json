@@ -158,7 +158,6 @@
   "Connected to": "연결된 항목",
   "Ask about your case": "사건에 대해 물어보기",
   "Ask about this item": "이 항목에 대해 물어보세요",
-  "Ask anything about your case. Pick an item on the map, then Ask about this, to ask about that item.": "사건에 대해 무엇이든 물어보세요. 지도에서 항목을 고른 뒤 ‘이 항목 묻기’를 누르면 그 항목에 대해 물어볼 수 있어요.",
   "Thinking…": "생각하는 중…",
   "That didn't go through. Try asking again.": "전송되지 않았어요. 다시 물어봐 주세요.",
   "Ask about this": "이 항목 묻기",
@@ -217,5 +216,7 @@
   "Your reply says {words}. Words like these can read as admitting fault or agreeing to pay. Ask your lawyer before you send it.": "답장에 {words}이(가) 들어 있습니다. 이런 말은 잘못을 인정하거나 돈을 내겠다는 뜻으로 읽힐 수 있습니다. 보내기 전에 변호사에게 물어보세요.",
   "Stick to facts you can show. Don't apologise, admit fault or agree to pay before you've asked your lawyer.": "보여 줄 수 있는 사실만 쓰세요. 변호사에게 묻기 전에는 사과하거나 잘못을 인정하거나 돈을 내겠다고 하지 마세요.",
   "Copied": "복사됨",
-  "Draft it with the assistant": "도우미와 초안 쓰기"
+  "Draft it with the assistant": "도우미와 초안 쓰기",
+  "Ask anything about your case. To ask about one item, pick it on the map and press Ask about this, or drag it into the box.": "사건에 대해 무엇이든 물어보세요. 한 항목에 대해 물으려면 지도에서 그 항목을 고른 뒤 ‘이 항목 묻기’를 누르거나, 입력창으로 끌어 놓으세요.",
+  "Let go to ask about this item": "여기에 놓으면 이 항목에 대해 물어볼 수 있어요"
 }

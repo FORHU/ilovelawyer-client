@@ -9,6 +9,7 @@ import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice"
 import { CitationText } from "@/components/case/citation-text";
 import { useT } from "@/components/site/language-provider";
 import { aboutOf, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
+import { CHAT_DROP_ATTR } from "./chat-drop";
 import type { Case, ChatMessage } from "@/lib/types";
 import { useConsultation, type Consultation } from "../use-consultation";
 
@@ -111,8 +112,13 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
         e.preventDefault();
         void submit();
       }}
-      className={`flex flex-col gap-1.5 rounded-[22px] border border-line bg-surface p-1.5 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)]`}
+      {...{ [CHAT_DROP_ATTR]: "" }}
+      // A dot or card dragged from the map lights the box (graph-canvas sets data-drop-over while it's over it).
+      className={`group/drop flex flex-col gap-1.5 rounded-[22px] border border-line bg-surface p-1.5 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] transition-shadow data-[drop-over]:border-gold data-[drop-over]:ring-2 data-[drop-over]:ring-gold`}
     >
+      <p aria-hidden className="hidden px-3 pt-1 text-xs font-semibold text-ink group-data-[drop-over]/drop:block">
+        {t("Let go to ask about this item")}
+      </p>
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-1.5 pt-1">
           {chips.map((chip) => (
@@ -221,7 +227,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {messages.length === 0 && !thinking ? (
           <p className="text-sm leading-relaxed text-ink-2">
-            {t("Ask anything about your case. Pick an item on the map, then Ask about this, to ask about that item.")}
+            {t("Ask anything about your case. To ask about one item, pick it on the map and press Ask about this, or drag it into the box.")}
           </p>
         ) : (
           <div className="flex flex-col gap-4">
