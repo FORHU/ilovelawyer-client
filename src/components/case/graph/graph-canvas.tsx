@@ -19,6 +19,7 @@ import { subDotOffsets } from "@/lib/documents/sub-dots";
 import { cardPosition, groupFrame } from "@/lib/documents/card-cluster";
 import { watchContextLoss } from "@/lib/documents/webgl";
 import { DOT_REACH, FIT_MARGIN, PILL, pillWidth as measurePill, textMeasurer } from "./group-pill";
+import { chatDropTracker, screenPoint } from "./chat-drop";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -264,6 +265,7 @@ export default function GraphCanvas({
   onSelect,
   onSelectedPosition,
   onContextLost,
+  onDropToChat,
   label,
   className,
 }: {
@@ -315,6 +317,8 @@ export default function GraphCanvas({
   onSelectedPosition?: (point: ViewportPoint | null) => void;
   /** The browser took WebGL away after the map had drawn (a GPU reset, too many tabs). */
   onContextLost?: () => void;
+  /** A dot or card let go over the chat box: the next question is about that item. It goes back to its place. */
+  onDropToChat?: (key: string) => void;
   /** What the canvas shows, for screen readers. */
   label: string;
   className?: string;
@@ -374,6 +378,7 @@ export default function GraphCanvas({
   const onPositionRef = useRef(onSelectedPosition);
   const onZoomRef = useRef(onZoomChange);
   const onContextLostRef = useRef(onContextLost);
+  const onDropRef = useRef(onDropToChat);
   const lastPoint = useRef<string>("");
   useLayoutEffect(() => {
     safeAreaRef.current = safeArea;
@@ -396,6 +401,7 @@ export default function GraphCanvas({
     onPositionRef.current = onSelectedPosition;
     onZoomRef.current = onZoomChange;
     onContextLostRef.current = onContextLost;
+    onDropRef.current = onDropToChat;
   });
 
   // Whether the screen is phone-sized now: the cards shrink, and are placed again when it changes (a rotation).
@@ -720,6 +726,9 @@ export default function GraphCanvas({
       const layout = cardLayoutRef.current;
       const start = clustered && layout ? (draggedRef.current.get(key) ?? layout.positions.get(key)) : undefined;
       if (!start) return false;
+      // Where the card was before this drag, for it to go back to if it's let go over the chat box.
+      const before = draggedRef.current.get(key);
+      const drop = onDropRef.current ? chatDropTracker() : null;
       const box = element.getBoundingClientRect();
       const grab = sigma.viewportToGraph({ x: clientX - box.left, y: clientY - box.top });
       const offset = { x: start.x - grab.x, y: start.y - grab.y };
@@ -727,13 +736,21 @@ export default function GraphCanvas({
         const rect = element.getBoundingClientRect();
         const at = sigma.viewportToGraph({ x: event.clientX - rect.left, y: event.clientY - rect.top });
         draggedRef.current.set(key, { x: at.x + offset.x, y: at.y + offset.y });
+        drop?.move(event.clientX, event.clientY);
         scheduleOverlay();
       };
-      const stop = () => {
+      const stop = (event?: PointerEvent) => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", stop);
         window.removeEventListener("pointercancel", stop);
         stopCardDrag = null;
+        const dropped = !!drop?.end() && event?.type === "pointerup";
+        if (dropped) {
+          if (before) draggedRef.current.set(key, before);
+          else draggedRef.current.delete(key);
+          scheduleOverlay();
+          onDropRef.current?.(key);
+        }
       };
       stopCardDrag?.();
       window.addEventListener("pointermove", move);
@@ -1150,14 +1167,41 @@ export default function GraphCanvas({
     arrange(appliedRef.current !== arrangementRef.current);
     light();
 
+    // Dragging a dot over the chat box lights it; let go there, the dot goes back to where it was.
+    let dotDrop: { tracker: ReturnType<typeof chatDropTracker>; from: Point; stop: () => void } | null = null;
+    const startDotDrop = (node: string) => {
+      dotDrop?.stop();
+      if (!onDropRef.current) return;
+      const tracker = chatDropTracker();
+      const move = (event: PointerEvent) => tracker.move(event.clientX, event.clientY);
+      window.addEventListener("pointermove", move);
+      dotDrop = {
+        tracker,
+        from: { x: graph.getNodeAttribute(node, "x"), y: graph.getNodeAttribute(node, "y") },
+        stop: () => {
+          window.removeEventListener("pointermove", move);
+          tracker.end();
+        },
+      };
+    };
     sigma.on("nodeDragStart", ({ node }) => {
+      startDotDrop(node);
       dragging = node;
       graph.setNodeAttribute(node, "fixed", true);
       light();
       element.style.cursor = "grabbing";
       runLayout();
     });
-    sigma.on("nodeDragEnd", ({ node }) => {
+    sigma.on("nodeDragEnd", ({ node, event }) => {
+      const drop = dotDrop;
+      dotDrop = null;
+      const at = screenPoint(event.original);
+      const dropped = !!drop && drop.tracker.end(at?.x, at?.y) && graph.hasNode(node);
+      drop?.stop();
+      if (dropped && drop) {
+        graph.mergeNodeAttributes(node, { x: drop.from.x, y: drop.from.y });
+        onDropRef.current?.(node);
+      }
       dragging = null;
       if (graph.hasNode(node)) graph.setNodeAttribute(node, "fixed", false);
       light();
@@ -1179,6 +1223,7 @@ export default function GraphCanvas({
       fitRef.current = null;
       stopCardDrag?.();
       startDragRef.current = null;
+      dotDrop?.stop();
       if (zoomFrame) cancelAnimationFrame(zoomFrame);
       if (ambientFrame) cancelAnimationFrame(ambientFrame);
       ambientRef.current = null;
