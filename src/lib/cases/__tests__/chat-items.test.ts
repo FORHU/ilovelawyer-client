@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutOf, askAbout, documentsToSend, itemChips, unreadTarget, withoutAbout, type AskTarget } from "../chat-items";
+import { aboutOf, askAbout, canAsk, documentsToSend, itemChips, unreadTarget, withoutAbout, type AskTarget } from "../chat-items";
 
 const lease: AskTarget = { key: "doc-1", title: "Signed lease 2024.pdf", documentId: "doc-1" };
 const deposit: AskTarget = { key: "missing:m1", title: "Deposit receipt" };
@@ -110,5 +110,25 @@ describe("review fixes", () => {
 
   it("refuses rather than drop a file over the cap", () => {
     expect(documentsToSend(["a"], ["b", "c", "d", "e", "f"], 5)).toBeNull();
+  });
+});
+
+describe("canAsk", () => {
+  const none = { text: "", target: null, attachedCount: 0, attachmentPending: false };
+  it("needs a question for a map item, even a document", () => {
+    expect(canAsk({ ...none, target: lease })).toBe(false);
+    expect(canAsk({ ...none, target: lease, text: "  " })).toBe(false);
+    expect(canAsk({ ...none, target: lease, text: "What does it say?" })).toBe(true);
+    expect(canAsk({ ...none, target: deposit, text: "Where is it?" })).toBe(true);
+  });
+  it("doesn't let an added file carry a map item without a question", () => {
+    expect(canAsk({ ...none, target: lease, attachedCount: 1 })).toBe(false);
+  });
+  it("sends a file added to the box on its own", () => {
+    expect(canAsk({ ...none, attachedCount: 1 })).toBe(true);
+    expect(canAsk(none)).toBe(false);
+  });
+  it("waits for an upload still going", () => {
+    expect(canAsk({ ...none, text: "Hello", attachmentPending: true })).toBe(false);
   });
 });

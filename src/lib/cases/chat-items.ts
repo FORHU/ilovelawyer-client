@@ -16,6 +16,16 @@ const MIN_TITLE_LENGTH = 6;
 
 const ABOUT_MARK = /^\[About: ([^\]]*)\] /;
 
+/** Whether the chat bar can send: a question about a map item needs the question itself (with nothing
+ * typed it would go as a bare "[Attached: …]", and the AI takes the file for a new upload instead of
+ * answering about it). A file just added to the box can still go on its own. Nothing goes while a file
+ * is still uploading. */
+export function canAsk(input: { text: string; target: AskTarget | null; attachedCount: number; attachmentPending: boolean }): boolean {
+  if (input.attachmentPending) return false;
+  if (input.text.trim()) return true;
+  return !input.target && input.attachedCount > 0;
+}
+
 /** What a question about `target` sends: a document goes by its id, anything else by its title in the
  * text, marked the way an attachment is so it never reads as the client's own words. */
 export function askAbout(target: AskTarget | null, raw: string): { text: string; documentIds: string[] } {
