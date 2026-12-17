@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, X } from "lucide-react";
 import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -70,8 +70,8 @@ function ListSkeleton() {
 export function CasesListDesktop() {
   const {
     newCase, status, search, sort, editing, setEditing, removing, setRemoving, list, restore, openRequests, hidden,
-    total, count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
-    searching, emptyAll,
+    count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
+    searching, emptyAll, showSearch, emptyActive,
   } = useCasesList();
   const t = useT();
 
@@ -94,8 +94,8 @@ export function CasesListDesktop() {
           </Link>
         </div>
 
-        {(total > 0 || status === "ARCHIVED" || searching) && (
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {showSearch && (
             <div className="relative flex w-full items-center sm:max-w-80">
               <Search size={16} className="pointer-events-none absolute left-4 text-muted" aria-hidden />
               <input
@@ -117,17 +117,17 @@ export function CasesListDesktop() {
                 </button>
               )}
             </div>
+          )}
 
-            <div className={toggleTrack} role="group" aria-label={t("Which cases")}>
-              <button type="button" aria-pressed={status === "ACTIVE"} onClick={() => switchStatus("ACTIVE")} className={toggleButton(status === "ACTIVE")}>
-                {t("Active")}
-              </button>
-              <button type="button" aria-pressed={status === "ARCHIVED"} onClick={() => switchStatus("ARCHIVED")} className={toggleButton(status === "ARCHIVED")}>
-                {t("Archived")}
-              </button>
-            </div>
+          <div className={toggleTrack} role="group" aria-label={t("Which cases")}>
+            <button type="button" aria-pressed={status === "ACTIVE"} onClick={() => switchStatus("ACTIVE")} className={toggleButton(status === "ACTIVE")}>
+              {t("Active")}
+            </button>
+            <button type="button" aria-pressed={status === "ARCHIVED"} onClick={() => switchStatus("ARCHIVED")} className={toggleButton(status === "ARCHIVED")}>
+              {t("Archived")}
+            </button>
           </div>
-        )}
+        </div>
 
         {status === "ACTIVE" && !searching && <DraftsSection />}
         {status === "ACTIVE" && !searching && <PendingCases />}
@@ -213,7 +213,22 @@ export function CasesListDesktop() {
           </nav>
         )}
 
-        {emptyAll && status === "ACTIVE" && !searching && (
+        {emptyActive === "archived" && (
+          <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+              <Archive size={20} />
+            </div>
+            <div className="font-display text-2xl tracking-[-0.02em]">{t("No active cases")}</div>
+            <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">{t("Your archived cases are under the Archived tab.")}</div>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => switchStatus("ARCHIVED")}>
+                {t("View archived cases")}
+              </Button>
+              <Button onClick={newCase}>{t("New case")}</Button>
+            </div>
+          </div>
+        )}
+        {emptyActive === "first" && (
           <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
             <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
               <FolderPlus size={20} />
