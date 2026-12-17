@@ -31,7 +31,7 @@ export function isSameEntity(a: IntakePerson, b: IntakePerson): boolean {
   if (!na || na !== normaliseEntityName(b.name)) return false;
   const ka = a.kind ?? "unknown";
   const kb = b.kind ?? "unknown";
-  return ka === kb || ka === "unknown" || kb === "unknown" || ka === "other" || kb === "other";
+  return ka === kb || ka === "unknown" || kb === "unknown";
 }
 
 const sourceKey = (s: IntakeSource) => `${s.kind}|${s.messageId ?? ""}|${s.documentId ?? ""}|${s.page ?? ""}`;
