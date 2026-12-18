@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/fetch";
 import {
   isBehind,
   isStillPreparing,
+  retryOf,
   useAnswerQuestionMutation,
   useQuestionsQuery,
   useSkipQuestionMutation,
@@ -77,9 +78,25 @@ export function useQuestions(caseId: string) {
     );
   }
 
+  const retryTurn = retryOf(state);
+  const [retrying, setRetrying] = useState(false);
+
   return {
     query,
     state,
+    /** The last reply couldn't be verified and can be written again. */
+    canRetry: !!retryTurn,
+    retrying,
+    /** Resends the turn of an unverified reply, so the API writes the reply again. */
+    retry: () => {
+      if (!retryTurn || saving || !online) return;
+      setError("");
+      setRetrying(true);
+      answer.mutate(retryTurn, {
+        onSettled: () => setRetrying(false),
+        onError: (err) => failed(err, t("We couldn’t save your answer. Try again.")),
+      });
+    },
     current,
     /** The questions can't be shown yet, and why: the story is still being read, or the list written. */
     preparing: query.isPending ? (isStillPreparing(query.failureReason) && (query.failureReason as ApiError).code === "INTAKE_RUNNING" ? "reading" : "writing") : null,

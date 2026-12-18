@@ -159,6 +159,14 @@ function Thread({ q }: { q: QuestionsController }) {
       {turns.map((turn) => (
         <Turn key={turn.key} turn={turn} />
       ))}
+      {q.canRetry && !q.pending && (
+        // The reply couldn't be verified: sending the turn again writes it again (api#899).
+        <div className="pl-9">
+          <Button variant="soft" size="sm" onClick={q.retry} disabled={q.saving || !q.online}>
+            {q.retrying ? t("Trying again…") : t("Try again")}
+          </Button>
+        </div>
+      )}
       {q.pending && (
         <>
           <MyBubble text={q.pending.text} skipped={q.pending.skipped} />
