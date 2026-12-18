@@ -80,5 +80,11 @@
   "Preparing for proof review…": "증거 검토 준비 중…",
   "Review these files in the proof step before adding them to your case.": "사건에 추가하기 전에 증거 단계에서 파일을 검토하세요.",
   "Add {count} to my case": "내 사건에 {count}개 추가",
-  "Skip proof for now": "지금은 증거 추가 건너뛰기"
+  "Skip proof for now": "지금은 증거 추가 건너뛰기",
+  "We kept your story in your account, without opening a case.": "사건을 만들지 않고 이야기를 계정에 보관했어요.",
+  "No case was opened yet. Open one with this story, or change your story and press Continue again.": "아직 사건이 만들어지지 않았어요. 이 이야기로 사건을 만들거나, 이야기를 고친 뒤 계속을 다시 눌러 주세요.",
+  "No case was opened. You can change your story and press Continue again, or fill in the form instead.": "사건이 만들어지지 않았어요. 이야기를 고친 뒤 계속을 다시 누르거나, 대신 양식을 작성할 수 있어요.",
+  "Open a case with this story": "이 이야기로 사건 만들기",
+  "Opening your case…": "사건을 만드는 중…",
+  "We couldn’t open a case from your story. Try again, or fill in the form instead.": "이야기로 사건을 만들지 못했어요. 다시 시도하시거나 대신 양식을 작성해 주세요."
 }

@@ -90,15 +90,35 @@ export function getIntake(caseId: string) {
 
 /** What POST /cases/story answers: the new case, the story's message, and the intake, RUNNING while
  * the AI reads the story (poll getIntake until it isn't). */
-export interface StoryStarted {
-  case: Case;
-  messageId: string;
-  intake: CaseIntake;
+/** One message of the account conversation the story opened. */
+export interface StoryAccountMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  /** On an assistant message: the client message it answers. */
+  replyToId?: string;
+  /** On the client's message: it waits for them to say whether it goes in a case. */
+  filingPending?: boolean;
 }
 
-/** The story-first way in: makes a case from what the client told us and starts reading it. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
+/** `case` and `intake` are null when the story wasn't filed as a case (a general question, a private
+ * or made-up story, or not clear yet): the AI's reply is then in `accountMessages` (#387). */
+export interface StoryStarted {
+  case: Case | null;
+  messageId: string;
+  intake: CaseIntake | null;
+  conversationId: string;
+  accountMessages: StoryAccountMessage[];
+}
+
+/** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
 export function startStory(text: string) {
   return post<StoryStarted>("/api/client/cases/story", { text });
+}
+
+/** Opens a new case from a story turn that's waiting for the client's choice. Returns the conversation, with its case. */
+export function fileStoryAsCase(conversationId: string, turnId: string) {
+  return post<{ caseId: string | null }>(`/api/client/conversations/${conversationId}/filings`, { turnId, destination: "new" });
 }
 
 /** One fact picked out of the story ("Date" "Mar 3, 2026"), shown as a chip while it's read. */
