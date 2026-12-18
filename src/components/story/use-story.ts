@@ -11,7 +11,9 @@ import {
   STORY_MIN_LENGTH,
   STORY_SPEECH_MAX_SECONDS,
   storyReading,
+  unfiledStoryOf,
   useCorrectStoryMutation,
+  useFileStoryMutation,
   useRefreshStoryCase,
   useStartStoryMutation,
   factsRevealMs,
@@ -23,6 +25,7 @@ import { clearSearchText } from "@/lib/marketing/search-prefill";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
 import { useOnline } from "@/lib/use-online";
+import { ApiError } from "@/lib/api/fetch";
 
 export interface StoryProps {
   /** Where the story starts from: what was typed on the landing page, or a saved draft. */
@@ -41,8 +44,10 @@ export interface StoryProps {
 /** Which screen: telling the story, checking what we understood, or fixing it. */
 export type StoryView = "tell" | "check" | "fix";
 
+/** The API's own message, which is written for the client. Anything else (a script error) is never
+ * shown as it is: the translated fallback stands in for it (#387). */
 function messageOf(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
+  return err instanceof ApiError && err.message ? err.message : fallback;
 }
 
 /** Everything the story screen does, apart from how it's laid out: the story and its recording,
@@ -67,6 +72,9 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
 
   const ensureAgreed = useSensitiveInfoGate();
   const start = useStartStoryMutation();
+  const file = useFileStoryMutation();
+  // The story was answered without making a case (#387): the AI's reply, and whether a case can still be opened from it.
+  const [unfiled, setUnfiled] = useState<ReturnType<typeof unfiledStoryOf> | null>(null);
   const correct = useCorrectStoryMutation(caseId);
   const intake = useStoryIntakeQuery(caseId);
   const refreshCase = useRefreshStoryCase();
@@ -179,13 +187,37 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setError(t("We can’t read your story until you agree to how sensitive information is handled. You can fill in the form instead."));
       return;
     }
+    setUnfiled(null);
     start.mutate(story, {
       onSuccess: (started) => {
-        setCaseId(started.case.id);
-        onCreated(started.case.id);
-        beginReading();
+        if (!started.case) {
+          // Not filed: the story stays in the box, with the AI's reply under it.
+          setUnfiled(unfiledStoryOf(started));
+          return;
+        }
+        opened(started.case.id);
       },
       onError: (err) => setError(messageOf(err, t("We couldn’t save your story. Try again."))),
+    });
+  }
+
+  function opened(id: string) {
+    setUnfiled(null);
+    setCaseId(id);
+    onCreated(id);
+    beginReading();
+  }
+
+  /** The client chose to open a case from a story the AI kept out of one. */
+  function fileUnfiled() {
+    if (!unfiled?.canFile || file.isPending) return;
+    setError("");
+    file.mutate({ conversationId: unfiled.conversationId, turnId: unfiled.turnId }, {
+      onSuccess: (state) => {
+        if (state.caseId) opened(state.caseId);
+        else setError(t("We couldn’t open a case from your story. Try again, or fill in the form instead."));
+      },
+      onError: (err) => setError(messageOf(err, t("We couldn’t open a case from your story. Try again, or fill in the form instead."))),
     });
   }
 
@@ -210,6 +242,10 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setText(value);
       if (error) setError("");
     },
+    /** The AI's reply when the story wasn't made into a case, and whether one can still be opened from it. */
+    unfiled,
+    fileUnfiled,
+    filing: file.isPending,
     typing,
     heard,
     typeInstead: () => {
@@ -224,13 +260,14 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setTyping(false);
       setHeard(false);
       setError("");
+      setUnfiled(null);
     },
     recorder,
     startTalking: () => recorder.startAfterConsent(() => ensureAgreed({ askAgain: true, onUseForm: openForm })),
     /** Tells the AI nothing yet: there's no case until this is pressed. */
     send: () => void send(),
     sending: start.isPending,
-    canSend: online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && recorder.phase === "idle",
+    canSend: online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && !file.isPending && recorder.phase === "idle",
     /** The browser has no connection: nothing can be sent, and what's written stays (as a draft). */
     online,
 

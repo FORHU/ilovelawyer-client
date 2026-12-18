@@ -73,6 +73,7 @@ export function StoryIntake(props: StoryProps) {
         {body}
         {screen === "choose" && <StoryFilePicker disabled={s.sending} />}
         {s.caseId && <StoryUploadStatus caseId={s.caseId} />}
+        {s.unfiled && s.view === "tell" && <UnfiledReply s={s} />}
         {s.error && (
           <p role="alert" className="text-[14px] leading-[1.45] text-error">
             {s.error}
@@ -93,6 +94,38 @@ export function StoryIntake(props: StoryProps) {
         </ChatBar>
       )}
     </ChatScreen>
+  );
+}
+
+/** The story was answered without opening a case (#387): the AI's reply, under the story it
+ * answers, and a way to open a case from it when the client can still choose that. */
+function UnfiledReply({ s }: { s: StoryController }) {
+  const t = useT();
+  const unfiled = s.unfiled!;
+  return (
+    <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl border border-line bg-subtle px-4 py-3.5">
+      <div className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2.5">
+        <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-gold font-display text-[15px] leading-none text-white">
+          i
+        </span>
+        <p className="whitespace-pre-wrap pt-0.5 text-[15px] leading-normal text-ink">
+          <span className="sr-only">{t("ilovelawyer AI:")} </span>
+          {unfiled.reply || t("We kept your story in your account, without opening a case.")}
+        </p>
+      </div>
+      <p className="text-[13.5px] leading-[1.45] text-ink-2">
+        {unfiled.canFile
+          ? t("No case was opened yet. Open one with this story, or change your story and press Continue again.")
+          : t("No case was opened. You can change your story and press Continue again, or fill in the form instead.")}
+      </p>
+      {unfiled.canFile && (
+        <div>
+          <Button variant="primary" size="md" onClick={s.fileUnfiled} disabled={s.filing || s.sending || !s.online}>
+            {s.filing ? t("Opening your case…") : t("Open a case with this story")}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 
