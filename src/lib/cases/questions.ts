@@ -22,7 +22,8 @@ export interface QuestionView {
 }
 
 export interface QuestionsState {
-  messages?: { id: string; role: "user" | "assistant"; text: string; suggestions?: string[] }[];
+  /** `replyNeedsRetry`: the reply couldn't be verified, so a fallback line was shown. Resending the turn writes it again. */
+  messages?: { id: string; role: "user" | "assistant"; text: string; suggestions?: string[]; replyNeedsRetry?: boolean }[];
   status: "OPEN" | "DONE";
   /** Fixed when the list was written; 0 when nothing needed asking. */
   total: number;
@@ -78,6 +79,15 @@ export function suggestedReplies(state?: QuestionsState | null): string[] {
   if (!state?.messages) return state?.current?.chips ?? [];
   const last = state.messages.at(-1);
   return last?.role === "assistant" ? last.suggestions ?? [] : [];
+}
+
+/** The turn to resend when the last reply couldn't be verified: the same text after the same
+ * message, which makes the API write the reply again. Null when the last reply is fine. */
+export function retryOf(state?: Pick<QuestionsState, "messages"> | null): { after: string | null; text: string } | null {
+  const messages = state?.messages ?? [];
+  const last = messages.at(-1), sent = messages.at(-2);
+  if (last?.role !== "assistant" || !last.replyNeedsRetry || sent?.role !== "user" || !sent.text.trim()) return null;
+  return { after: messages.at(-3)?.id ?? null, text: sent.text };
 }
 
 export type ThreadTurn =
