@@ -151,7 +151,7 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   },
   {
     title: "3. If you have already started using the service",
-    blocks: ["You can ask us to start the service straight away. If you then cancel within the 14 days, we may keep a fair amount for what you have already used, and we will refund the rest. [DECISION: define the amount. Typical option: refund the amount paid minus the value of AI credits already used.]"],
+    blocks: ["You can ask us to start the service straight away. If you then cancel within the 14 days, we will keep only the part of the price that covers what you used up to the moment you told us you were cancelling, and refund the rest."],
   },
   {
     title: "4. AI credits bought in the past",
@@ -163,9 +163,9 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   },
   {
     title: "6. If something went wrong",
-    blocks: [`If the service was faulty, or was not as described, tell us at ${SUPPORT_EMAIL} within [30] days and we will review it and, where fair, refund you.`],
+    blocks: [`If the service was faulty, or was not as described, tell us at ${SUPPORT_EMAIL} and we will review it and, where fair, refund you. This policy doesn't affect your legal rights under the Consumer Rights Act 2015.`],
   },
-  { title: "7. How refunds are paid", blocks: ["Refunds go back to the original payment method within [14] days of us agreeing the refund."] },
+  { title: "7. How refunds are paid", blocks: ["Refunds go back to the original payment method without undue delay, and within 14 days of you telling us you are cancelling. For any other refund, the 14 days run from the day we agree it."] },
   {
     title: "8. Complaints",
     blocks: [`If you are unhappy with how we handled your refund, contact ${SUPPORT_EMAIL}. You can also use [ADR scheme, if any]. Complaints about a solicitor's service go to the solicitor first, and then to the Legal Ombudsman.`],
