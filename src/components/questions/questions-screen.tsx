@@ -50,7 +50,9 @@ export function QuestionsScreen({ caseId }: { caseId: string }) {
     return (
       <ChatScreen>
         {header}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {/* Only the conversation scrolls, and only up and down: a long link in a reply wraps
+            rather than letting the whole thread slide sideways. The reply chips scroll on their own. */}
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <div className="px-4 py-4">{body}</div>
         </div>
         {bar && <ChatBar>{bar}</ChatBar>}
@@ -103,12 +105,14 @@ function Header({ q, caseId, caseHref }: { q: QuestionsController; caseId: strin
 
 function AiBubble({ text, why }: { text: string; why?: string }) {
   const t = useT();
+  // A phone sets the reply justified, edge to edge in its column.
+  const mobile = useDevice() === "mobile";
   return (
-    <div className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2.5 pr-6">
+    <div className={cn("grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2.5", !mobile && "pr-6")}>
       <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-gold font-display text-[15px] leading-none text-white">
         i
       </span>
-      <div className="min-w-0 pt-0.5 text-[15.5px] leading-normal text-ink">
+      <div className={cn("min-w-0 wrap-break-word pt-0.5 text-[15.5px] leading-normal text-ink", mobile && "text-justify hyphens-auto")}>
         <span className="sr-only">{t("ilovelawyer AI:")} </span>
         <span className="whitespace-pre-line"><CitationText text={text} /></span>
         {why && (
