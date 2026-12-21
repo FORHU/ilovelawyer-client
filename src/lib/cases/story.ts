@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import type { CaseIntake } from "@/lib/types";
-import { correctStory, getIntake, getStoryFacts, startStory } from "./api";
+import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
 import { caseKeys } from "./queries";
 import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
 import { msg } from "@/lib/i18n/msg";
@@ -109,11 +109,32 @@ export function useStartStoryMutation() {
   return useMutation({
     mutationFn: (text: string) => startStory(text),
     onSuccess: (started) => {
+      // No case when the story wasn't filed (#387): there's nothing to keep but the reply.
+      if (!started.case) return;
       queryClient.setQueryData(caseKeys.detail(userId, started.case.id), started.case);
-      queryClient.setQueryData(caseKeys.intake(userId, started.case.id), started.intake);
+      if (started.intake) queryClient.setQueryData(caseKeys.intake(userId, started.case.id), started.intake);
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
     },
   });
+}
+
+/** Opens a case from a story that wasn't filed, when the client chooses to. */
+export function useFileStoryMutation() {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: ({ conversationId, turnId }: { conversationId: string; turnId: string }) => fileStoryAsCase(conversationId, turnId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),
+  });
+}
+
+/** What the story page shows when the story wasn't filed as a case: the AI's reply to it, and
+ * whether the client can still choose to open a case from it. */
+export function unfiledStoryOf(started: StoryStarted): { reply: string; conversationId: string; turnId: string; canFile: boolean } {
+  const sent = started.accountMessages.find((m) => m.id === started.messageId && m.role === "user");
+  const reply = started.accountMessages.find((m) => m.role === "assistant" && m.replyToId === started.messageId)
+    ?? started.accountMessages.filter((m) => m.role === "assistant").at(-1);
+  return { reply: reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
 }
 
 export function useCorrectStoryMutation(caseId: string | null) {

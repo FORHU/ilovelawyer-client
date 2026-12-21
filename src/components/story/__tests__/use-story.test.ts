@@ -17,6 +17,7 @@ vi.mock("@/lib/cases/story", async (load) => ({
   ...(await load<typeof import("@/lib/cases/story")>()),
   useStartStoryMutation: () => ({ mutate: submit }),
   useCorrectStoryMutation: () => ({}),
+  useFileStoryMutation: () => ({ isPending: false }),
   useRefreshStoryCase: () => vi.fn(),
   useStoryIntakeQuery: () => ({}),
   useStoryFactsQuery: () => ({}),
