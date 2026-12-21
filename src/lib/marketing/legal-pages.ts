@@ -48,7 +48,7 @@ export function termsSeo(site: TenantCode, lang: Lang): LegalPageSeo {
 
 const UK_REFUNDS: LegalPageCopy = {
   title: "Refunds Policy",
-  updated: "Last updated: [date]",
+  updated: "Last updated: 21 December 2026",
   description: "When and how ilovelawyer refunds chat credits bought in the past.",
   sections: REFUNDS_SECTIONS,
 };
