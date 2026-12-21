@@ -10,8 +10,10 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
+import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { tr } from "@/lib/i18n/translate";
 import { ApiError } from "@/lib/api/fetch";
 import { useDictation } from "@/lib/voice/use-dictation";
@@ -32,15 +34,23 @@ export const PROMPTS = [
 /** Up to this many of the case's own documents can go with one message (the API's own cap). */
 const MAX_ATTACHED_DOCUMENTS = 5;
 
+/** The Graph tab's chat bar sends a question about a map item. */
+export interface SendOptions {
+  /** The item asked about: a document goes with the message, anything else is named in it. */
+  about?: AskTarget | null;
+  /** Called when the message did not go, so the bar can put its item back. */
+  onFailed?: () => void;
+}
+
 /** Everything the Interview chat does, shared by its desktop and mobile views: messages, sending,
- * attachments, voice messages and credits. The views only decide how it is laid out. */
+ * attachments and voice messages. The views only decide how it is laid out. */
 export function useConsultation(c: Case) {
-  const credits = c.credits;
   const { data: openRequest } = useOpenLawyerRequestQuery(c.id);
   const { data, error: loadError } = useMessagesQuery(c.id);
   const { data: intake } = useIntakeQuery(c.id, c.documents.some((d) => d.status === "PENDING"));
   const sendMessage = useSendMessageMutation(c.id);
   const upload = useUploadDocumentsMutation(c.id);
+  const limits = useLimitsQuery().data;
   const cancel = useCancelMessageMutation(c.id);
   const remove = useDeleteMessageMutation(c.id);
   // The reply arrives over the socket, so while it's down the wait is the connection's, not the AI's.
@@ -66,8 +76,6 @@ export function useConsultation(c: Case) {
   const messages = data?.messages ?? [];
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
   const thinking = sendMessage.isPending || !!data?.replying;
-  // KR clients don't pay, so their chat has no credit limit (#291).
-  const out = useSite().code !== "KR" && credits <= 0;
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
   const latestAnswer = messages.findLast((m) => m.role === "ai");
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
@@ -121,9 +129,28 @@ export function useConsultation(c: Case) {
     textareaRef.current?.focus();
   };
 
-  const send = async (raw: string) => {
+  /** Sends what was typed; true once it is on its way (it can still fail, see `onFailed`). */
+  const send = async (raw: string, { about = null, onFailed }: SendOptions = {}): Promise<boolean> => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || out || attachmentPending || asking.current) return;
+    const asked = askAboutItem(about, raw);
+    if (thinking || attachmentPending || asking.current) return false;
+    // The API only takes documents that have been read, so a question about one that isn't waits.
+    const unread = unreadTarget(about, new Map(c.documents.map((d) => [d.id, d.status])));
+    if (unread) {
+      setNotice(
+        unread === "PENDING"
+          ? tr("{name} is still being read. You can ask about it once it's ready.", { name: about?.title ?? "" })
+          : tr("We couldn't read {name}, so the AI can't use it. Try uploading it again.", { name: about?.title ?? "" }),
+      );
+      return false;
+    }
+    // The item asked about goes first; over the cap, nothing is dropped without the client knowing.
+    const documentIds = documentsToSend(asked.documentIds, sendableAttachedIds, MAX_ATTACHED_DOCUMENTS);
+    if (!documentIds) {
+      setNotice(tr("You can send up to {count} documents with one message. Remove one to ask about this.", { count: String(MAX_ATTACHED_DOCUMENTS) }));
+      return false;
+    }
+    if (!asked.text && documentIds.length === 0) return false;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
@@ -132,9 +159,9 @@ export function useConsultation(c: Case) {
     });
     if (!agreed) {
       setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use."));
-      return;
+      onFailed?.();
+      return false;
     }
-    const documentIds = sendableAttachedIds;
     // Restored in full on error below, including a failed attachment that was still showing as
     // its own chip — not just what was actually sendable.
     const allAttachedIds = attachedIds;
@@ -144,7 +171,7 @@ export function useConsultation(c: Case) {
     // extraction as a quote, so it names the actual files rather than putting words in anyone's
     // mouth ("Here's a document." reads exactly like the client wrote it).
     const body =
-      text ||
+      asked.text ||
       `[Attached: ${documentIds
         .map((id) => documentById.get(id)?.name ?? "a document")
         .join(", ")}]`;
@@ -158,13 +185,14 @@ export function useConsultation(c: Case) {
         onError: (err) => {
           setInput(text);
           setAttachedIds(allAttachedIds);
+          onFailed?.();
           if (isSensitiveInfoConsentError(err)) {
             // The API says it hasn't been agreed to: read the answer again, so the next send asks.
             void refreshConsents();
             setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
             return;
           }
-          // KR's chat has no credits, so the API bounds it by a rate limit instead (#291).
+          // The chat is free, so the API bounds it by a rate limit instead (#291).
           if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
             setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
             return;
@@ -173,9 +201,10 @@ export function useConsultation(c: Case) {
         },
       },
     );
+    return true;
   };
 
-  /** The Stop button: the API keeps what was written and gives the credit back. */
+  /** The Stop button: the API keeps what was written so far. */
   const stop = () => {
     if (!pendingId || cancel.isPending) return;
     setNotice("");
@@ -201,10 +230,17 @@ export function useConsultation(c: Case) {
   const attach = async (files: File[]) => {
     if (!files.length) return;
     setNotice("");
+    // The same file types as the intake form and the Documents tab: anything else is turned away
+    // here, before it uploads, whether it came from the paperclip, a drop or a paste.
+    const { accepted, rejected } = checkFiles(files, limits);
+    if (!accepted.length) {
+      setNotice(rejected.join(" "));
+      return;
+    }
     // Asked once, before the first file would reach the AI. Without agreeing the file is still added;
     // it waits, unread, until they do.
     await ensureAgreed();
-    upload.mutate(files, {
+    upload.mutate(accepted, {
       onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
@@ -213,6 +249,7 @@ export function useConsultation(c: Case) {
           // Attached and ready to send without an extra click — up to the existing cap.
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }
+        if (rejected.length) parts.push(rejected.join(" "));
         if (failed.length) parts.push(failed.map((f) => f.reason).join(" "));
         if (awaitingConfirmation?.length) parts.push(tr("Upload confirmation pending"));
         setNotice(parts.join(" "));
@@ -224,13 +261,12 @@ export function useConsultation(c: Case) {
     e.preventDefault();
     dragCounter.current = 0;
     setDragging(false);
-    if (out) return;
     attach(Array.from(e.dataTransfer.files ?? []));
   };
 
   const onDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
-    if (out || !e.dataTransfer.types.includes("Files")) return;
+    if (!e.dataTransfer.types.includes("Files")) return;
     dragCounter.current += 1;
     setDragging(true);
   };
@@ -246,15 +282,15 @@ export function useConsultation(c: Case) {
       .filter((item) => item.kind === "file")
       .map((item) => item.getAsFile())
       .filter((f): f is File => f !== null);
-    if (!files.length || out) return;
+    if (!files.length) return;
     e.preventDefault();
     attach(files);
   };
 
   return {
-    credits, openRequest, loadError, sendMessage, upload, connected,
+    openRequest, loadError, sendMessage, upload, connected,
     input, setInput, notice, attachedIds, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, out, lastFailed, latestAnswer, missing, missingGaps, suggestions,
+    messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions,
     attachmentPending, failedAttachedIds, sendableAttachedIds,
     removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop,

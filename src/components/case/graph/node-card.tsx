@@ -1,26 +1,41 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, Tag, Waypoints, X } from "lucide-react";
+import { Check, Eye, File, Loader2, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Mail, MessageCircle, Plus, Tag, Waypoints, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Responsive } from "@/components/device/responsive";
 import { useT } from "@/components/site/language-provider";
 import { formatDay } from "@/lib/format";
-import type { DocumentGraph, EntityType } from "@/lib/documents/graph";
+import type { DocumentGraph } from "@/lib/documents/graph";
+import { PACK_COLOR, type CaseMapItem } from "@/lib/cases/case-map";
+import type { CardActionKind } from "@/lib/cases/card-content";
+import type { CaseDocument } from "@/lib/types";
 import { ENTITY_KEY_PREFIX, entitiesOf, isEntityKey } from "@/lib/documents/graph-view";
 import { ConnectionList } from "./connection-list";
+import { useThumb } from "./graph-thumbs";
 import { documentTypeLabel, entityTypeLabel, groupLabel } from "./labels";
+import { KeyFacts, MapItemBody, MapItemHeader, PanelSection, PlainWords, usePanelDetails } from "./item-panel-sections";
 import { useGroupPalette } from "./palette";
 import { colorAt } from "@/lib/documents/graph-colors";
 
-// The panel a dot opens: docked to the right of the canvas like Obsidian's side panes, so the graph
-// stays in view. A document shows what it is, its group, its connections and the names found in it;
-// a name dot shows the documents that mention it.
+// The panel a dot or card opens: docked to the right of the canvas, so the graph stays in view. A document
+// shows what it is, its note in plain words, its key facts and what it's connected to; a date or a missing
+// item shows the same sections from its own source, with its actions; a name dot shows the documents that
+// mention it.
 
-export interface NodeCardProps {
+export interface ItemPanelProps {
   caseId: string;
   graph: DocumentGraph;
+  /** The picked node's key: a document's id, a name dot's key, or a date's or missing item's map id. */
   documentId: string;
+  /** The case map's item for it, when the map lists it. */
+  item?: CaseMapItem | null;
+  /** The case's own record of a document (its note), when it is one. */
+  document?: CaseDocument;
+  /** When the page opened: the panel counts days from it, like the cards. */
+  now: number;
+  /** A missing item's Upload it, or a date's Confirm the date. */
+  onItemAction?: (kind: Exclude<CardActionKind, "open">) => void;
   onClose: () => void;
   onOpenDocument: (documentId: string) => void;
   onShowLocal: (documentId: string) => void;
@@ -30,6 +45,12 @@ export interface NodeCardProps {
   openingId?: string | null;
   /** Why this document couldn't be opened. */
   openError?: string;
+  /** "Ask about this": puts the item in the chat box. Without it there is no chat here. */
+  onAsk?: () => void;
+  /** Whether it's in the client's reply pack. */
+  inPack?: boolean;
+  /** "Add to reply pack" / "Remove from reply pack"; without it (not a document on the case map) there's no button. */
+  onTogglePack?: () => void;
 }
 
 export function FileIcon({ mimeType, name }: { mimeType: string | null; name: string }) {
@@ -104,14 +125,13 @@ function NodeHeader({ graph, documentId }: { graph: DocumentGraph; documentId: s
   );
 }
 
-function NodeDetails({ caseId, graph, documentId, onOpenDocument, onShowLocal, onSelect, openingId, openError }: NodeCardProps) {
+function NodeDetails({ caseId, graph, documentId, item, document, onOpenDocument, onShowLocal, onSelect, openingId, openError }: ItemPanelProps) {
   const t = useT();
   const palette = useGroupPalette();
   const node = graph.nodes.find((n) => n.key === documentId);
+  const details = usePanelDetails(caseId, item, document, node?.attributes.entities);
   if (!node) return null;
   const a = node.attributes;
-  const byType = new Map<EntityType, string[]>();
-  for (const entity of a.entities) byType.set(entity.type, [...(byType.get(entity.type) ?? []), entity.name]);
   const inGraph = new Set(graph.nodes.map((n) => n.key));
   const colorOf = (id: string) => {
     const index = groupIndexOf(graph, id);
@@ -146,8 +166,11 @@ function NodeDetails({ caseId, graph, documentId, onOpenDocument, onShowLocal, o
         </p>
       )}
 
-      <section>
-        <SectionTitle>{t("Connections")}</SectionTitle>
+      <DocumentPreview caseId={caseId} documentId={documentId} name={a.name} />
+      <PlainWords details={details} />
+      <KeyFacts facts={details.facts} />
+
+      <PanelSection title={t("Connected to")}>
         <ConnectionList
           caseId={caseId}
           documentId={documentId}
@@ -155,28 +178,65 @@ function NodeDetails({ caseId, graph, documentId, onOpenDocument, onShowLocal, o
           colorOf={colorOf}
           onOpenDocument={(id) => (inGraph.has(id) ? onSelect(id) : onOpenDocument(id))}
         />
-      </section>
-
-      {byType.size > 0 && (
-        <section>
-          <SectionTitle>{t("Found in this document")}</SectionTitle>
-          <dl className="space-y-3">
-            {[...byType].map(([type, names]) => (
-              <div key={type}>
-                <dt className="mb-1 text-xs text-ink-2">{entityTypeLabel(t, type)}</dt>
-                <dd className="flex flex-wrap gap-1.5">
-                  {names.map((name) => (
-                    <span key={name} className="max-w-full break-words rounded-md bg-subtle px-2 py-0.5 text-xs">
-                      {name}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      </PanelSection>
     </div>
+  );
+}
+
+/** A photo, or a document's first page, when the graph has drawn one; nothing while it hasn't. */
+function DocumentPreview({ caseId, documentId, name }: { caseId: string; documentId: string; name: string }) {
+  const thumb = useThumb(caseId, documentId, name);
+  if (!thumb || thumb.kind === "none") return null;
+  return thumb.kind === "picture" ? (
+    // eslint-disable-next-line @next/next/no-img-element -- a blob or data URL the graph already made
+    <img src={thumb.src} alt="" className="max-h-56 w-full rounded-lg border border-line bg-subtle object-contain" />
+  ) : (
+    <p className="line-clamp-6 whitespace-pre-line rounded-lg border border-line bg-subtle p-3 font-mono text-xs text-ink-2">{thumb.text}</p>
+  );
+}
+
+/** The documents a date is linked to on the timeline: picking one moves the panel to it. */
+function LinkedDocuments({ graph, ids, onSelect }: { graph: DocumentGraph; ids: string[]; onSelect: (id: string) => void }) {
+  const t = useT();
+  const palette = useGroupPalette();
+  const nodes = new Map(graph.nodes.map((n) => [n.key, n.attributes]));
+  const shown = ids.filter((id) => nodes.has(id));
+  if (!shown.length) return null;
+  return (
+    <PanelSection title={t("Connected to")}>
+      <ul className="space-y-2">
+        {shown.map((id) => {
+          const index = groupIndexOf(graph, id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => onSelect(id)}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left hover:border-line-input hover:underline"
+                title={nodes.get(id)?.name}
+              >
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: index >= 0 ? colorAt(palette, index) : "var(--color-muted)" }} />
+                <span className="truncate font-medium">{nodes.get(id)?.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </PanelSection>
+  );
+}
+
+function MapItemDetails(props: ItemPanelProps & { item: CaseMapItem }) {
+  const details = usePanelDetails(props.caseId, props.item, undefined, undefined);
+  return (
+    <MapItemBody
+      caseId={props.caseId}
+      item={props.item}
+      details={details}
+      now={props.now}
+      onItemAction={props.onItemAction}
+      linked={<LinkedDocuments graph={props.graph} ids={details.linkedDocumentIds} onSelect={props.onSelect} />}
+    />
   );
 }
 
@@ -230,13 +290,18 @@ function EntityDetails({ graph, nodeKey, onSelect }: { graph: DocumentGraph; nod
   );
 }
 
-/** The card's title: the document's file name, or the name a name dot stands for. */
-function cardTitle(graph: DocumentGraph, key: string): string {
+/** A date or a missing item: on the map, but not a document. */
+const mapOnly = (item: CaseMapItem | null | undefined): item is CaseMapItem => !!item && item.kind !== "doc" && item.kind !== "photo";
+
+/** The card's title: the document's file name, the item's title, or the name a name dot stands for. */
+export function cardTitle(graph: DocumentGraph, key: string, item?: CaseMapItem | null): string {
+  if (mapOnly(item)) return item.title;
   if (isEntityKey(key)) return entitiesOf(graph).get(key.slice(ENTITY_KEY_PREFIX.length))?.name ?? "";
   return graph.nodes.find((n) => n.key === key)?.attributes.name ?? "";
 }
 
-function CardHeader(props: NodeCardProps) {
+function CardHeader(props: ItemPanelProps) {
+  if (mapOnly(props.item)) return <MapItemHeader item={props.item} />;
   return isEntityKey(props.documentId) ? (
     <EntityHeader graph={props.graph} nodeKey={props.documentId} />
   ) : (
@@ -244,7 +309,8 @@ function CardHeader(props: NodeCardProps) {
   );
 }
 
-function CardBody(props: NodeCardProps) {
+function CardBody(props: ItemPanelProps) {
+  if (mapOnly(props.item)) return <MapItemDetails {...props} item={props.item} />;
   return isEntityKey(props.documentId) ? (
     <EntityDetails graph={props.graph} nodeKey={props.documentId} onSelect={props.onSelect} />
   ) : (
@@ -252,8 +318,49 @@ function CardBody(props: NodeCardProps) {
   );
 }
 
+function PanelActions({ onAsk, inPack, onTogglePack }: Pick<ItemPanelProps, "onAsk" | "inPack" | "onTogglePack">) {
+  const t = useT();
+  if (!onAsk && !onTogglePack) return null;
+  return (
+    <div className="flex gap-2">
+      {onTogglePack && (
+        <button
+          type="button"
+          onClick={onTogglePack}
+          aria-pressed={!!inPack}
+          className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold ${inPack ? "border border-line bg-surface hover:border-gold" : "text-white"}`}
+          style={inPack ? undefined : { background: PACK_COLOR }}
+        >
+          {inPack ? <Check aria-hidden className="size-4" style={{ color: PACK_COLOR }} /> : <Plus aria-hidden className="size-4" />}
+          {inPack ? t("Remove from reply pack") : t("Add to reply pack")}
+        </button>
+      )}
+      {onAsk && (
+        <div className="flex-1">
+          <AskButton onAsk={onAsk} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AskButton({ onAsk }: { onAsk?: () => void }) {
+  const t = useT();
+  if (!onAsk) return null;
+  return (
+    <button
+      type="button"
+      onClick={onAsk}
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line bg-surface text-sm font-semibold hover:border-gold"
+    >
+      <MessageCircle aria-hidden className="size-4" />
+      {t("Ask about this")}
+    </button>
+  );
+}
+
 /** Docked to the right edge of the canvas, full height, with its own scroll. */
-function NodePanel(props: NodeCardProps) {
+function NodePanel(props: ItemPanelProps) {
   const t = useT();
   const { onClose, graph, documentId } = props;
 
@@ -266,8 +373,8 @@ function NodePanel(props: NodeCardProps) {
   return (
     <aside
       role="dialog"
-      aria-label={cardTitle(graph, documentId)}
-      className="absolute inset-y-0 right-0 z-20 flex w-[min(24rem,100%)] flex-col border-l border-line bg-surface shadow-2xl motion-safe:animate-[graph-panel-in_180ms_ease-out]"
+      aria-label={cardTitle(graph, documentId, props.item)}
+      className="absolute inset-x-0 bottom-0 z-20 flex h-[78%] w-full flex-col rounded-t-2xl border-t border-line bg-surface shadow-2xl motion-safe:animate-[graph-sheet-in_200ms_ease-out] min-[760px]:inset-x-auto min-[760px]:inset-y-0 min-[760px]:right-0 min-[760px]:h-auto min-[760px]:w-[460px] min-[760px]:rounded-none min-[760px]:border-l min-[760px]:border-t-0 min-[760px]:motion-safe:animate-[graph-panel-in_180ms_ease-out]"
     >
       <div className="flex items-start gap-2 border-b border-line p-4">
         <div className="min-w-0 flex-1">
@@ -287,12 +394,17 @@ function NodePanel(props: NodeCardProps) {
       <div key={documentId} className="min-h-0 flex-1 overflow-y-auto p-4">
         <CardBody {...props} />
       </div>
+      {(props.onAsk || props.onTogglePack) && (
+        <div className="border-t border-line p-3">
+          <PanelActions onAsk={props.onAsk} inPack={props.inPack} onTogglePack={props.onTogglePack} />
+        </div>
+      )}
     </aside>
   );
 }
 
-export function NodeCard(props: NodeCardProps) {
-  const name = cardTitle(props.graph, props.documentId);
+export function ItemPanel(props: ItemPanelProps) {
+  const name = cardTitle(props.graph, props.documentId, props.item);
   return (
     <Responsive
       desktop={<NodePanel {...props} />}
@@ -301,6 +413,7 @@ export function NodeCard(props: NodeCardProps) {
           <div className="space-y-5">
             <CardHeader {...props} />
             <CardBody {...props} />
+            <PanelActions onAsk={props.onAsk} inPack={props.inPack} onTogglePack={props.onTogglePack} />
           </div>
         </Modal>
       }

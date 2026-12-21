@@ -143,6 +143,16 @@ describe("caseFileOf", () => {
     ]);
   });
 
+  it("names the same company once when the chat and a contract spell it differently", () => {
+    const org = (name: string) => ({ id: name, text: "", sources: [], name, role: "the employer", kind: "opponent" as const });
+    const witness = (name: string) => ({ id: name, text: "", sources: [], name, role: "a witness", kind: "witness" as const });
+    const value = (f: Partial<IntakeFormFields>) => caseFileOf(null, fields(f)).find((r) => r.detail === "otherSide" || r.detail === "witnesses")?.value;
+    const both = [org("Hanbit Logistics"), org("Hanbit Logistics Co., Ltd."), org("Han Tae-sik")];
+    expect(value({ opponents: both })).toBe("Hanbit Logistics Co., Ltd., Han Tae-sik");
+    expect(value({ parties: both })).toBe("Hanbit Logistics Co., Ltd., Han Tae-sik");
+    expect(value({ witnesses: [witness("Kim Min-ho"), witness("Kim Min-ho")] })).toBe("Kim Min-ho");
+  });
+
   it("fills what the story already told, and marks a skipped detail", () => {
     const rows = caseFileOf(
       { history: [{ id: "witnesses", question: "Anyone saw?", why: "", answer: null, skipped: true }], current: null },

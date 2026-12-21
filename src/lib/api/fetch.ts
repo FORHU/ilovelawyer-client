@@ -1,6 +1,6 @@
 import { useSession } from "@/lib/auth/session";
 import { API_URL, COOKIE_PATHS } from "./config";
-import { tr } from "@/lib/i18n/translate";
+import { currentLang, tr } from "@/lib/i18n/translate";
 
 /** A failed API call. `status` is 0 when the API couldn't be reached at all. `code` is the API's
  * optional machine-readable reason (e.g. WRONG_APP), absent on most errors. `body` carries any
@@ -32,6 +32,9 @@ function buildHeaders(extra?: HeadersInit): Record<string, string> {
     // account is refused here (409 WRONG_APP). Without it the API treats the call as the lawyer
     // app, so every request must carry it.
     "X-Client-App": "user",
+    // The language the client has chosen in the app. The API writes what the AI produces for the case
+    // (title, story so far, timeline) in it, rather than in whatever language the documents are in.
+    "X-App-Language": currentLang(),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...(extra as Record<string, string> | undefined),
   };

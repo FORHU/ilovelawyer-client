@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentGraph, EntityType, GraphNodeAttributes } from "../graph";
-import { arrangeGroups, discPoints, fileKind, groupDocuments, MAIN_GROUP_MODES, MORE_GROUP_MODES, SPACING, weekStart } from "../graph-groups";
+import { arrangeGroups, discPoints, dotPitch, fileKind, groupDocuments, MAIN_GROUP_MODES, MORE_GROUP_MODES, SPACING, weekStart } from "../graph-groups";
 
 function node(key: string, name: string, over: Partial<GraphNodeAttributes> = {}): DocumentGraph["nodes"][number] {
   return {
@@ -123,9 +123,84 @@ describe("group by", () => {
     ]);
   });
 
+  it("groups a document by the day it's about when the case found one, else by its upload day", () => {
+    const now = new Date("2026-12-16T09:00:00Z"); // a Wednesday
+    const uploadedAt = "2026-12-15T08:00:00Z"; // all uploaded this week, in one go
+    const graph = graphOf([
+      node("march", "Rent receipt March", { uploadedAt, documentDate: "2025-03-01" }),
+      node("april", "Rent receipt April", { uploadedAt, documentDate: "2025-04-01" }),
+      node("photo", "Photo", { uploadedAt, documentDate: null }),
+      node("odd", "Odd date", { uploadedAt, documentDate: "soon" }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2025-03-01", ["march"]],
+      ["date:2025-04-01", ["april"]],
+      ["date:thisWeek", ["odd", "photo"]],
+    ]);
+    // The day it's about is a calendar day, the same in every time zone.
+    expect(groupDocuments(graph, "date", now, "America/Los_Angeles")[0].documentIds).toEqual(["march"]);
+  });
+
+  it("falls back to the latest date a document mentions, then a date in its file name", () => {
+    const now = new Date("2026-12-16T09:00:00Z");
+    const uploadedAt = "2026-12-15T08:00:00Z";
+    const date = (name: string) => ({ id: name, type: "DATE" as EntityType, name });
+    const graph = graphOf([
+      node("search", "deposit-scheme-search.pdf", { uploadedAt, entities: [date("1 Mar 2025"), date("20 March 2026"), date("21 December 2026")] }),
+      node("receipt", "rent-receipt-03-may-2025.pdf", { uploadedAt }),
+      node("photo", "IMG_0042.jpg", { uploadedAt }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2025-05-01", ["receipt"]],
+      ["date:2026-03-01", ["search"]],
+      ["date:thisWeek", ["photo"]],
+    ]);
+  });
+
   it("splits the menu into the main modes and More", () => {
-    expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person"]);
+    expect(MAIN_GROUP_MODES).toEqual(["all", "type", "date", "person", "status", "source"]);
     expect(MORE_GROUP_MODES).toEqual(["links", "topic"]);
+  });
+
+  it("puts dates after this week in their own group, last", () => {
+    const now = new Date("2026-12-16T09:00:00Z"); // a Wednesday
+    const graph = graphOf([
+      node("hearing", "Hearing", { uploadedAt: "2026-12-30T00:00:00Z" }),
+      node("thu", "Thursday", { uploadedAt: "2026-12-17T00:00:00Z" }),
+      node("old", "Old", { uploadedAt: "2026-11-02T00:00:00Z" }),
+    ]);
+    expect(groupDocuments(graph, "date", now, "UTC").map((g) => [g.key, g.documentIds])).toEqual([
+      ["date:2026-11-01", ["old"]],
+      ["date:thisWeek", ["thu"]],
+      ["date:upcoming", ["hearing"]],
+    ]);
+  });
+
+  it("groups by the case map's status, in the order that matters to the client", () => {
+    const item = (status: "need" | "new" | "seen" | "missing" | "none", source: "upload" | "email" | "intake" | "lawyer" = "upload") => ({
+      item: { kind: "doc" as const, status, source, quote: null, people: [], mapId: "x" },
+    });
+    const graph = graphOf([
+      node("a", "A", item("seen", "email")),
+      node("b", "B", item("need", "lawyer")),
+      node("c", "C", item("none")),
+      node("d", "D", item("missing", "intake")),
+      node("e", "E", item("new")),
+      node("f", "F"),
+    ]);
+    expect(groupDocuments(graph, "status").map((g) => [g.key, [...g.documentIds].sort()])).toEqual([
+      ["status:need", ["b"]],
+      ["status:new", ["e"]],
+      ["status:seen", ["a"]],
+      ["status:missing", ["d"]],
+      ["status:none", ["c", "f"]],
+    ]);
+    expect(groupDocuments(graph, "source").map((g) => [g.name, [...g.documentIds].sort()])).toEqual([
+      [{ kind: "source", source: "upload" }, ["c", "e", "f"]],
+      [{ kind: "source", source: "email" }, ["a"]],
+      [{ kind: "source", source: "intake" }, ["d"]],
+      [{ kind: "source", source: "lawyer" }, ["b"]],
+    ]);
   });
 
   it("groups by the person a document names who is most common, skipping one named nearly everywhere", () => {
@@ -183,22 +258,138 @@ describe("group layout", () => {
     }
   });
 
-  it("sets the circles around a ring, the first at the top, without overlapping", () => {
-    for (const count of [2, 4, 9]) {
-      const { boxes } = arrangeGroups(Array.from({ length: count }, (_, i) => ({ key: `d${i}`, documentIds: Array.from({ length: i === 1 ? 30 : i + 2 }, (_, j) => `n${i}-${j}`) })));
+  const sized = (prefix: string, sizes: number[]) => sizes.map((n, i) => ({ key: `${prefix}${i}`, documentIds: Array.from({ length: n }, (_, j) => `${prefix}${i}-${j}`) }));
+
+  it("sets the circles side by side in order, left to right, without overlapping", () => {
+    for (const count of [2, 4, 9, 13]) {
+      const { boxes } = arrangeGroups(sized("d", Array.from({ length: count }, (_, i) => (i === 1 ? 30 : i + 2))));
       expect(boxes.map((b) => b.key)).toEqual(Array.from({ length: count }, (_, i) => `d${i}`));
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
           const [a, b] = [boxes[i], boxes[j]];
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.width / 2 + b.width / 2 + SPACING * 2.5 - 1e-6);
+          const apart = Math.abs(a.x - b.x) >= a.width / 2 + b.width / 2 + SPACING * 3 - 1e-6 || Math.abs(a.y - b.y) >= a.height / 2 + b.height / 2 + SPACING * 4 - 1e-6;
+          expect(apart).toBe(true);
+          // Later groups come after: further right on the same row, or on a lower row.
+          if (Math.abs(a.y - b.y) < 1e-6 || Math.abs(a.y - b.y) < (a.height + b.height) / 2) expect(b.x).toBeGreaterThan(a.x);
+          else expect(b.y).toBeLessThan(a.y);
         }
       }
-      expect(boxes[0].y).toBe(Math.max(...boxes.map((b) => b.y)));
     }
-    // Four groups: one at each side of the ring, so the layout is about as tall as it is wide.
-    const { boxes } = arrangeGroups(Array.from({ length: 4 }, (_, i) => ({ key: `e${i}`, documentIds: Array.from({ length: 7 }, (_, j) => `m${i}-${j}`) })));
-    const span = (axis: "x" | "y") => Math.max(...boxes.map((b) => b[axis])) - Math.min(...boxes.map((b) => b[axis]));
-    expect(Math.abs(span("x") - span("y"))).toBeLessThan(1e-6);
+  });
+
+  it("keeps a few groups on one row, as wide as it needs", () => {
+    const { boxes } = arrangeGroups(sized("e", [7, 7, 7, 7]));
+    expect(new Set(boxes.map((b) => b.y.toFixed(6))).size).toBe(1);
+    expect(boxes[0].y).toBeCloseTo(0, 6);
+    expect(boxes[0].x + boxes[3].x).toBeCloseTo(0, 6);
+  });
+
+  it("wraps many groups onto rows that fill evenly, the whole centred on the origin", () => {
+    const { boxes } = arrangeGroups(sized("m", Array.from({ length: 13 }, () => 4)));
+    const rows = [...new Set(boxes.map((b) => b.y.toFixed(6)))];
+    expect(rows.length).toBeGreaterThan(1);
+    const counts = rows.map((y) => boxes.filter((b) => b.y.toFixed(6) === y).length);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    // The first row is the top one, and it holds any extra.
+    expect(Number(rows[0])).toBe(Math.max(...boxes.map((b) => b.y)));
+    expect(counts[0]).toBe(Math.max(...counts));
+    const left = Math.min(...boxes.map((b) => b.x - b.width / 2));
+    const right = Math.max(...boxes.map((b) => b.x + b.width / 2));
+    expect(left + right).toBeCloseTo(0, 6);
+    // Wider than tall, as the stage is.
+    const top = Math.max(...boxes.map((b) => b.y + b.height / 2));
+    const bottom = Math.min(...boxes.map((b) => b.y - b.height / 2));
+    expect(right - left).toBeGreaterThan(top - bottom);
+  });
+
+  describe("spaced for a screen", () => {
+    const roomFor = (keys: string[], width: number, height: number, label = (i: number) => 100 + (i % 4) * 20) => ({
+      width,
+      height,
+      labelWidths: new Map(keys.map((k, i) => [k, label(i)])),
+      labelHeight: 26,
+      gap: 8,
+      dotReach: 10,
+    });
+    // Each name over its group at the scale the frame fits the room: none touching another or a circle.
+    const check = (groups: ReturnType<typeof sized>, room: ReturnType<typeof roomFor>) => {
+      const { boxes, frame } = arrangeGroups(groups, room);
+      expect(frame).toBeDefined();
+      const scale = Math.min(room.width / frame!.width, room.height / frame!.height);
+      expect(frame!.width * scale).toBeLessThanOrEqual(room.width + 1e-6);
+      expect(frame!.height * scale).toBeLessThanOrEqual(room.height + 1e-6);
+      const circles = boxes.map((b) => ({
+        left: b.x * scale - (b.width / 2) * scale - room.dotReach,
+        right: b.x * scale + (b.width / 2) * scale + room.dotReach,
+        top: -b.y * scale - (b.height / 2) * scale - room.dotReach,
+        bottom: -b.y * scale + (b.height / 2) * scale + room.dotReach,
+      }));
+      const names = boxes.map((b, i) => {
+        const w = room.labelWidths.get(b.key)!;
+        const bottom = circles[i].top - room.gap;
+        return { left: b.x * scale - w / 2, right: b.x * scale + w / 2, top: bottom - room.labelHeight, bottom };
+      });
+      const overlaps = (a: (typeof names)[number], b: (typeof names)[number]) => a.left < b.right - 1e-6 && b.left < a.right - 1e-6 && a.top < b.bottom - 1e-6 && b.top < a.bottom - 1e-6;
+      for (let i = 0; i < names.length; i++) {
+        // Inside the frame.
+        expect(names[i].left).toBeGreaterThanOrEqual((-frame!.width / 2) * scale - 1e-6);
+        expect(names[i].right).toBeLessThanOrEqual((frame!.width / 2) * scale + 1e-6);
+        expect(names[i].top).toBeGreaterThanOrEqual((-frame!.height / 2) * scale - 1e-6);
+        for (let j = 0; j < names.length; j++) {
+          if (j > i) expect(overlaps(names[i], names[j])).toBe(false);
+          expect(overlaps(names[i], circles[j])).toBe(false);
+        }
+      }
+      return boxes;
+    };
+
+    it("puts a few groups in one row when the stage is wide", () => {
+      const groups = sized("w", [6, 6, 10, 9, 8, 6]);
+      const boxes = check(groups, roomFor(groups.map((g) => g.key), 1300, 400));
+      expect(new Set(boxes.map((b) => b.y.toFixed(6))).size).toBe(1);
+      expect(boxes.map((b) => b.key)).toEqual(groups.map((g) => g.key));
+    });
+
+    it("wraps many groups onto rows so every name fits over its group", () => {
+      const groups = sized("y", [17, 2, 1, 3, 2, 2, 11, 3, 2, 1, 1, 1, 1]);
+      const boxes = check(groups, roomFor(groups.map((g) => g.key), 1216, 262, (i) => [170, 120, 125, 140][i % 4]));
+      expect(new Set(boxes.map((b) => b.y.toFixed(6))).size).toBeGreaterThan(1);
+      expect(boxes.map((b) => b.key)).toEqual(groups.map((g) => g.key));
+    });
+
+    it("keeps a gap between neighbouring dots on screen when the room allows it", () => {
+      const groups = sized("p", [18, 2, 1, 2, 3, 2, 13, 7, 1, 1, 1, 1]);
+      const room = roomFor(groups.map((g) => g.key), 1216, 460, (i) => [170, 120, 125, 140][i % 4]);
+      check(groups, room);
+      const { positions, frame } = arrangeGroups(groups, room);
+      const scale = Math.min(room.width / frame!.width, room.height / frame!.height);
+      for (const group of groups) {
+        const points = group.documentIds.map((id) => positions.get(id)!);
+        for (let i = 0; i < points.length; i++) {
+          for (let j = i + 1; j < points.length; j++) {
+            const apart = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) * scale;
+            expect(apart).toBeGreaterThanOrEqual(dotPitch(room) - 1e-6);
+          }
+        }
+      }
+    });
+
+    it("spreads the dots less in a short room, so every name still fits", () => {
+      const groups = sized("q", [18, 2, 1, 2, 3, 2, 13, 7, 1, 1, 1, 1]);
+      const room = roomFor(groups.map((g) => g.key), 1216, 262, (i) => [170, 120, 125, 140][i % 4]);
+      check(groups, room);
+      const roomy = arrangeGroups(groups, { ...room, height: 460 });
+      const short = arrangeGroups(groups, room);
+      const pxBetween = (a: typeof short) => a.pitch! * Math.min(room.width / a.frame!.width, a === short ? room.height / a.frame!.height : 460 / a.frame!.height);
+      expect(pxBetween(short)).toBeLessThan(pxBetween(roomy));
+    });
+
+    it("still spaces every group when the names can't all fit", () => {
+      const groups = sized("z", Array.from({ length: 12 }, () => 3));
+      const { boxes, frame } = arrangeGroups(groups, roomFor(groups.map((g) => g.key), 300, 120));
+      expect(boxes).toHaveLength(12);
+      expect(frame).toBeDefined();
+    });
   });
 
   it("places a single group at the origin", () => {

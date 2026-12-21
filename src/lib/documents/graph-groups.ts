@@ -1,13 +1,17 @@
 import type { DocumentGraph } from "./graph";
+import { documentDay } from "./document-date";
+import type { CaseMapSource, CaseMapStatus } from "@/lib/cases/case-map";
 
 // "Group by" for the case graph: the documents sorted into groups (all together, or by topic, file type,
-// upload month or the person they mention), each group a circle of documents, the circles set around one big ring. Neighbours sit
+// month or the person they mention), each group a circle of documents, the circles side by side in rows. Neighbours sit
 // one SPACING apart: a dot when zoomed out, its card when zoomed in, never overlapping.
 
 /** "links" is the free, force-directed layout; the rest put documents in groups. */
-export type GroupMode = "all" | "type" | "date" | "person" | "links" | "topic";
-/** The menu's first choices, as the design lists them. */
-export const MAIN_GROUP_MODES: GroupMode[] = ["all", "type", "date", "person"];
+export type GroupMode = "all" | "type" | "date" | "person" | "status" | "source" | "links" | "topic";
+/** The menu's first choices, as the design lists them. Status and source need the case map (the case's whole graph). */
+export const MAIN_GROUP_MODES: GroupMode[] = ["all", "type", "date", "person", "status", "source"];
+/** Groupings that read the case map's item details: not offered on a local graph. */
+export const MAP_GROUP_MODES: GroupMode[] = ["status", "source"];
 /** Under "More" in the menu. */
 export const MORE_GROUP_MODES: GroupMode[] = ["links", "topic"];
 export const GROUP_MODES: GroupMode[] = [...MAIN_GROUP_MODES, ...MORE_GROUP_MODES];
@@ -37,6 +41,10 @@ export type GroupName =
   | { kind: "file"; file: FileKind }
   | { kind: "month"; start: string }
   | { kind: "thisWeek" }
+  /** Dated after this week (a hearing, a deadline). */
+  | { kind: "upcoming" }
+  | { kind: "status"; status: CaseMapStatus }
+  | { kind: "source"; source: CaseMapSource }
   /** The oldest months together: everything uploaded before `start` (a month's first day). */
   | { kind: "before"; start: string }
   | { kind: "person"; name: string }
@@ -101,19 +109,32 @@ function byType(nodes: Node[]): DocumentGroup[] {
   }));
 }
 
-/** By upload month, oldest first, with this week's uploads last. Past 12 groups the oldest months
- * share a "Before" group. A document with no upload date goes in the oldest group. */
+/** The day a document goes under By date: the day it's about (its timeline date, the latest date it mentions, a date in
+ * its file name), else the day it was uploaded. */
+function dayOfNode(n: Node, timeZone: string): string | null {
+  const uploaded = n.attributes.uploadedAt;
+  const uploadedDay = uploaded && !Number.isNaN(Date.parse(uploaded)) ? dayIn(new Date(uploaded), timeZone) : null;
+  const own = documentDay({ name: n.attributes.name, uploadedDay, documentDate: n.attributes.documentDate, entities: n.attributes.entities });
+  return own ?? uploadedDay;
+}
+
+/** By month, oldest first, then this week, then anything dated later (a hearing). A document goes under the day it's
+ * about (a letter's date, a receipt's) when the case found one, else under the day it was uploaded. Past 12 groups the
+ * oldest months share a "Before" group. A document with no date at all goes in the oldest group. */
 function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   const monday = weekStart(now, timeZone);
-  const hasDate = (n: Node) => !!n.attributes.uploadedAt && !Number.isNaN(Date.parse(n.attributes.uploadedAt));
+  const known = new Map(nodes.map((n) => [n.key, dayOfNode(n, timeZone)]));
+  const hasDate = (n: Node) => known.get(n.key) != null;
   const undated = nodes.filter((n) => !hasDate(n));
   const dated = nodes.filter(hasDate);
-  const days = new Map(dated.map((n) => [n.key, dayIn(new Date(n.attributes.uploadedAt), timeZone)]));
+  const days = new Map(dated.map((n) => [n.key, known.get(n.key)!]));
   const dayOf = (n: Node) => days.get(n.key)!;
-  const thisWeek = dated.filter((n) => dayOf(n) >= monday);
+  const sunday = new Date(Date.parse(`${monday}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const upcoming = dated.filter((n) => dayOf(n) > sunday);
+  const thisWeek = dated.filter((n) => dayOf(n) >= monday && dayOf(n) <= sunday);
   const earlier = dated.filter((n) => dayOf(n) < monday);
   const months = [...new Set(earlier.map((n) => monthOf(dayOf(n))))].sort();
-  const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0);
+  const room = MAX_DATE_GROUPS - (thisWeek.length ? 1 : 0) - (upcoming.length ? 1 : 0);
   const kept = months.length > room ? months.slice(months.length - (room - 1)) : months;
   const groups: { key: string; name: GroupName; members: Node[] }[] = [];
   if (kept.length < months.length) {
@@ -121,6 +142,7 @@ function byDate(nodes: Node[], now: Date, timeZone: string): DocumentGroup[] {
   }
   for (const start of kept) groups.push({ key: `date:${start}`, name: { kind: "month", start }, members: earlier.filter((n) => monthOf(dayOf(n)) === start) });
   if (thisWeek.length) groups.push({ key: "date:thisWeek", name: { kind: "thisWeek" }, members: thisWeek });
+  if (upcoming.length) groups.push({ key: "date:upcoming", name: { kind: "upcoming" }, members: upcoming });
   if (undated.length) {
     if (groups.length) groups[0].members.push(...undated);
     else groups.push({ key: "date:none", name: { kind: "all" }, members: undated });
@@ -179,6 +201,29 @@ function byPerson(nodes: Node[]): DocumentGroup[] {
   ];
 }
 
+const STATUSES: CaseMapStatus[] = ["need", "new", "seen", "missing", "none"];
+const SOURCES: CaseMapSource[] = ["upload", "email", "intake", "lawyer"];
+
+/** By the case map's status: what needs the client first. A node with no map details has none. */
+function byStatus(nodes: Node[]): DocumentGroup[] {
+  return STATUSES.map((status, i) => ({
+    key: `status:${status}`,
+    name: { kind: "status" as const, status },
+    color: status === "none" ? -1 : i,
+    documentIds: nodes.filter((n) => (n.attributes.item?.status ?? "none") === status).sort(byImportance).map((n) => n.key),
+  }));
+}
+
+/** By where an item came from; a node with no map details counts as an upload. */
+function bySource(nodes: Node[]): DocumentGroup[] {
+  return SOURCES.map((source, i) => ({
+    key: `source:${source}`,
+    name: { kind: "source" as const, source },
+    color: i,
+    documentIds: nodes.filter((n) => (n.attributes.item?.source ?? "upload") === source).sort(byImportance).map((n) => n.key),
+  }));
+}
+
 /** The graph's documents in groups, empty groups left out. */
 export function groupDocuments(
   graph: DocumentGraph,
@@ -196,7 +241,11 @@ export function groupDocuments(
           ? byType(nodes)
           : mode === "date"
             ? byDate(nodes, now, timeZone)
-            : byPerson(nodes);
+            : mode === "status"
+              ? byStatus(nodes)
+              : mode === "source"
+                ? bySource(nodes)
+                : byPerson(nodes);
   return groups.filter((g) => g.documentIds.length > 0);
 }
 
@@ -223,6 +272,27 @@ export interface GroupBox {
 export interface Arrangement {
   positions: Map<string, Point>;
   boxes: GroupBox[];
+  /** Spaced for a screen (see `RowRoom`): everything drawn, the names over the groups included, in graph
+   * units; framing it into that room shows every name at the scale the groups were spaced for. */
+  frame?: { x: number; y: number; width: number; height: number };
+  /** How far apart neighbouring documents in a group are, in graph units (`SPACING` unless spread out). */
+  pitch?: number;
+}
+
+/** The screen room the groups are spaced for, in pixels: the part of the stage the controls leave clear,
+ * each group's name pill width, and the pill's height, gap and how far a dot draws past its centre. */
+export interface RowRoom {
+  width: number;
+  height: number;
+  labelWidths: ReadonlyMap<string, number>;
+  labelHeight: number;
+  gap: number;
+  dotReach: number;
+}
+
+/** Neighbouring dots in a group sit at least this far apart on screen: a dot across, both ways, and a gap. */
+export function dotPitch(room: Pick<RowRoom, "dotReach" | "gap">): number {
+  return room.dotReach * 2 + room.gap;
 }
 
 /** n points packed in a circle on a hexagonal grid, nearest the middle first, and the circle's radius. */
@@ -244,60 +314,163 @@ export function discPoints(n: number): { points: Point[]; radius: number } {
   return { points, radius: Math.max(...points.map((p) => Math.hypot(p.x, p.y))) + SPACING / 2 };
 }
 
-/** Each group as a circle of documents, the first (most important) in the middle. The circles sit
- * around one big ring, like a clock face: the first group at the top, the rest clockwise in the
- * groups' order (earliest first by date). Each gets a share of the ring as wide as it needs, so a big
- * group never crowds its neighbours, and the ring is as small as fits them all. */
-export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[]): Arrangement {
-  const gap = SPACING * 2.5;
+/** Room between two groups side by side, and between two rows (where each group's name sits above it). */
+const COLUMN_GAP = SPACING * 3;
+const ROW_GAP = SPACING * 4;
+/** The shape the groups aim for, width over height: the stage is wide, so the rows are too. */
+const ROW_ASPECT = 3;
+
+/** Each group as a circle of documents, the first (most important) in the middle. The circles sit side by
+ * side in the groups' order (earliest first by date), left to right, each level with its row's middle and
+ * with room above it for its name. Many groups wrap onto more rows, top to bottom, as few as keep the
+ * whole about as wide as the stage; the rows are filled evenly, the first ones taking any extra. */
+export function arrangeGroups(groups: readonly Pick<DocumentGroup, "key" | "documentIds">[], room?: RowRoom | null): Arrangement {
   const discs = groups.map((g) => ({ group: g, ...discPoints(g.documentIds.length) }));
   const positions = new Map<string, Point>();
   if (!discs.length) return { positions, boxes: [] };
+  if (room && room.width > 0 && room.height > 0) return arrangeForRoom(discs, room);
 
-  const centres = new Map<number, Point>();
-  if (discs.length === 1) {
-    centres.set(0, { x: 0, y: 0 });
-  } else {
-    // A circle grown by half the gap fits in the wedge of half-angle asin((r + gap / 2) / R) seen from
-    // the ring's centre; wedges that don't overlap keep the circles a gap apart.
-    const reach = discs.map((d) => d.radius + gap / 2);
-    const widths = (ring: number) => reach.map((r) => 2 * Math.asin(Math.min(1, r / ring)));
-    const total = (ring: number) => widths(ring).reduce((sum, w) => sum + w, 0);
-    let low = Math.max(...reach), high = Math.max(low, reach.reduce((sum, r) => sum + r, 0));
-    if (total(low) > 2 * Math.PI) {
-      for (let i = 0; i < 60; i++) {
-        const mid = (low + high) / 2;
-        if (total(mid) > 2 * Math.PI) low = mid;
-        else high = mid;
-      }
-      low = high;
-    }
-    const ring = low;
-    const shares = widths(ring);
-    const slack = (2 * Math.PI - shares.reduce((sum, w) => sum + w, 0)) / discs.length;
-    // y grows upwards: the top is π/2, and clockwise is a falling angle.
-    let angle = Math.PI / 2 + (shares[0] + slack) / 2;
-    discs.forEach((_, i) => {
-      const mid = angle - (shares[i] + slack) / 2;
-      centres.set(i, { x: ring * Math.cos(mid), y: ring * Math.sin(mid) });
-      angle -= shares[i] + slack;
-    });
-  }
-
-  // The cluster's bounding box, centred on the origin.
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const [i, c] of centres) {
-    minX = Math.min(minX, c.x - discs[i].radius);
-    maxX = Math.max(maxX, c.x + discs[i].radius);
-    minY = Math.min(minY, c.y - discs[i].radius);
-    maxY = Math.max(maxY, c.y + discs[i].radius);
-  }
-  const dx = (minX + maxX) / 2, dy = (minY + maxY) / 2;
-  const boxes: GroupBox[] = discs.map((disc, i) => {
-    const c = centres.get(i)!;
-    const cx = c.x - dx, cy = c.y - dy;
-    disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
-    return { key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 };
+  const split = (rowCount: number) => splitRows(discs, rowCount);
+  const rowWidth = (row: typeof discs) => row.reduce((sum, d) => sum + d.radius * 2, 0) + COLUMN_GAP * (row.length - 1);
+  const rowHeight = (row: typeof discs) => Math.max(...row.map((d) => d.radius * 2));
+  const size = (rows: (typeof discs)[]) => ({
+    width: Math.max(...rows.map(rowWidth)),
+    // Each row has its names' room above it.
+    height: rows.reduce((sum, row) => sum + rowHeight(row) + ROW_GAP, 0),
   });
+  let rows = split(1);
+  let best = Infinity;
+  for (let count = 1; count <= discs.length; count++) {
+    const candidate = split(count);
+    const { width, height } = size(candidate);
+    const score = Math.max(width / ROW_ASPECT, height);
+    if (score < best - 1e-9) {
+      best = score;
+      rows = candidate;
+    }
+  }
+
+  // y grows upwards: the first row at the top. Each row centred across, the whole centred on the origin.
+  const total = size(rows);
+  const boxes: GroupBox[] = [];
+  let top = total.height / 2;
+  for (const row of rows) {
+    const height = rowHeight(row);
+    const cy = top - ROW_GAP / 2 - height / 2;
+    let x = -rowWidth(row) / 2;
+    for (const disc of row) {
+      const cx = x + disc.radius;
+      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x, y: cy + disc.points[n].y }));
+      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2, height: disc.radius * 2 });
+      x += disc.radius * 2 + COLUMN_GAP;
+    }
+    top -= height + ROW_GAP;
+  }
   return { positions, boxes };
+}
+
+type Disc = { group: Pick<DocumentGroup, "key" | "documentIds">; points: Point[]; radius: number };
+
+/** The discs in `rowCount` rows, in order, filled evenly: the first rows take any extra. */
+function splitRows<T>(discs: readonly T[], rowCount: number): T[][] {
+  const rows: T[][] = [];
+  let at = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const size = Math.ceil((discs.length - at) / (rowCount - r));
+    rows.push(discs.slice(at, at + size));
+    at += size;
+  }
+  return rows;
+}
+
+/**
+ * Rows spaced for a screen. Each group takes a slot as wide as its circle or its name, whichever is wider
+ * on screen, so every name fits over its group without touching its neighbours'. The number of rows is
+ * the one that lets the groups draw biggest in the room (`scale`, pixels per graph unit); a name keeps its
+ * pixel size at any zoom, so the slots are worked out in pixels at that scale and turned back into units.
+ */
+function arrangeForRoom(discs: Disc[], room: RowRoom): Arrangement {
+  // Zoomed out, the dots keep their size on screen while the groups shrink, so a group spreads its
+  // documents out to keep a gap between neighbours: the full gap where the room allows it, less where it
+  // doesn't, and none (the tightest packing) only when even that can't fit every name.
+  const full = dotPitch(room);
+  for (const share of [1, 0.75, 0.5, 0.35]) {
+    const spaced = arrangeWithPitch(discs, room, full * share);
+    if (spaced.fitted) return spaced.arrangement;
+  }
+  return arrangeWithPitch(discs, room, 0).arrangement;
+}
+
+/** `arrangeForRoom` with neighbouring dots at least `pitch` pixels apart at the scale the room fits. */
+function arrangeWithPitch(discs: Disc[], room: RowRoom, pitch: number): { arrangement: Arrangement; fitted: boolean } {
+  const { gap, labelHeight, dotReach } = room;
+  const columnGap = gap * 3;
+  const rowGap = gap * 3;
+  // A row's band for its names, over its circles.
+  const band = labelHeight + gap;
+  const spreadAt = (scale: number) => Math.max(1, pitch / (scale * SPACING));
+  const circle = (d: Disc, scale: number) => d.radius * 2 * scale * spreadAt(scale);
+  const label = (d: Disc) => room.labelWidths.get(d.group.key) ?? 0;
+  const slot = (d: Disc, scale: number) => Math.max(circle(d, scale) + dotReach * 2, label(d));
+  const rowHeight = (row: Disc[], scale: number) => band + Math.max(...row.map((d) => circle(d, scale))) + dotReach * 2;
+  const widthAt = (rows: Disc[][], scale: number) => Math.max(...rows.map((row) => row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)));
+  const heightAt = (rows: Disc[][], scale: number) => rows.reduce((sum, row) => sum + rowHeight(row, scale), 0) + rowGap * (rows.length - 1);
+  const fits = (rows: Disc[][], scale: number) => widthAt(rows, scale) <= room.width && heightAt(rows, scale) <= room.height;
+
+  let rows = splitRows(discs, 1);
+  let scale = -Infinity;
+  // When no number of rows fits every name, the one that overflows the room least.
+  let overflow = Infinity;
+  for (let count = 1; count <= discs.length; count++) {
+    const candidate = splitRows(discs, count);
+    const tiny = 1e-6;
+    if (!fits(candidate, tiny)) {
+      const over = Math.max(widthAt(candidate, tiny) / room.width, heightAt(candidate, tiny) / room.height);
+      if (scale === -Infinity && over < overflow) {
+        overflow = over;
+        rows = candidate;
+      }
+      continue;
+    }
+    let low = tiny;
+    let high = 1;
+    while (fits(candidate, high) && high < 1e6) high *= 2;
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (fits(candidate, mid)) low = mid;
+      else high = mid;
+    }
+    // Fewer rows unless more let the groups draw clearly bigger.
+    if (low > scale * 1.02) {
+      scale = low;
+      rows = candidate;
+    }
+  }
+  const fitted = scale !== -Infinity;
+  if (!fitted) {
+    // Nothing fits: space the circles as if the names were as small as they can be and let the fit shrink it.
+    scale = 1;
+  }
+
+  const positions = new Map<string, Point>();
+  const boxes: GroupBox[] = [];
+  const spread = spreadAt(scale);
+  const width = widthAt(rows, scale) / scale;
+  const height = heightAt(rows, scale) / scale;
+  // y grows upwards: the first row at the top. Each row centred across, the whole centred on the origin.
+  let top = height / 2;
+  for (const row of rows) {
+    const rowUnits = rowHeight(row, scale) / scale;
+    const circles = rowUnits - band / scale;
+    const cy = top - band / scale - circles / 2;
+    let x = -(row.reduce((sum, d) => sum + slot(d, scale), 0) + columnGap * (row.length - 1)) / scale / 2;
+    for (const disc of row) {
+      const cx = x + slot(disc, scale) / scale / 2;
+      disc.group.documentIds.forEach((id, n) => positions.set(id, { x: cx + disc.points[n].x * spread, y: cy + disc.points[n].y * spread }));
+      boxes.push({ key: disc.group.key, x: cx, y: cy, width: disc.radius * 2 * spread, height: disc.radius * 2 * spread });
+      x += (slot(disc, scale) + columnGap) / scale;
+    }
+    top -= rowUnits + rowGap / scale;
+  }
+  return { arrangement: { positions, boxes, frame: { x: 0, y: 0, width, height }, pitch: SPACING * spread }, fitted };
 }

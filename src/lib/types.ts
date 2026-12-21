@@ -151,8 +151,6 @@ export interface Case {
   /** What the client can spend on a lawyer. Null: not set ("Not sure"). */
   budget: ClientBudget | null;
   documents: CaseDocument[];
-  /** Chat credits left. Each message to the AI uses one. */
-  credits: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -178,7 +176,7 @@ export interface ChatMessage {
 }
 
 /** POST /api/client/cases/:caseId/messages/:messageId/cancel (the Stop button). CANCELLED means this
- * Stop ended the answer and the message's credit came back; any other status means the answer had
+ * Stop ended the answer; any other status means the answer had
  * already ended and nothing changed. */
 export interface CancelMessageResponse {
   messageId: string;

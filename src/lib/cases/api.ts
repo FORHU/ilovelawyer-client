@@ -6,7 +6,7 @@ import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage
 // a client account, and always work in that client's personal workspace, so no organization
 // header is needed.
 
-/** A new case is free: it starts with the chat credits GET /api/client/pricing names. */
+/** A new case is free, and so is its AI chat. */
 export interface NewCase {
   title: string;
   /** Case area codes, one or more. */
@@ -90,16 +90,35 @@ export function getIntake(caseId: string) {
 
 /** What POST /cases/story answers: the new case, the story's message, and the intake, RUNNING while
  * the AI reads the story (poll getIntake until it isn't). */
-export interface StoryStarted {
-  case: Case;
-  messageId: string;
-  intake: CaseIntake;
+/** One message of the account conversation the story opened. */
+export interface StoryAccountMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  /** On an assistant message: the client message it answers. */
+  replyToId?: string;
+  /** On the client's message: it waits for them to say whether it goes in a case. */
+  filingPending?: boolean;
 }
 
-/** The story-first way in: makes a case from what the client told us and starts reading it. No
- * chat credit is spent. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
+/** `case` and `intake` are null when the story wasn't filed as a case (a general question, a private
+ * or made-up story, or not clear yet): the AI's reply is then in `accountMessages` (#387). */
+export interface StoryStarted {
+  case: Case | null;
+  messageId: string;
+  intake: CaseIntake | null;
+  conversationId: string;
+  accountMessages: StoryAccountMessage[];
+}
+
+/** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
 export function startStory(text: string) {
   return post<StoryStarted>("/api/client/cases/story", { text });
+}
+
+/** Opens a new case from a story turn that's waiting for the client's choice. Returns the conversation, with its case. */
+export function fileStoryAsCase(conversationId: string, turnId: string) {
+  return post<{ caseId: string | null }>(`/api/client/conversations/${conversationId}/filings`, { turnId, destination: "new" });
 }
 
 /** One fact picked out of the story ("Date" "Mar 3, 2026"), shown as a chip while it's read. */
@@ -129,8 +148,7 @@ export function refreshIntake(caseId: string) {
 }
 
 /** The case summary PDF, or (format: "zip") that same PDF plus every file the client uploaded to the
- * case ("Download case files"): built by the API from the stored intake — never an AI refresh, never
- * a credit. The response is the file itself (nothing is stored), its labels in `lang`; the filename
+ * case ("Download case files"): built by the API from the stored intake — never an AI refresh. The response is the file itself (nothing is stored), its labels in `lang`; the filename
  * comes from Content-Disposition. An empty intake is 409 INTAKE_EMPTY, one still being prepared 409
  * INTAKE_RUNNING. */
 export function exportCaseSummary(caseId: string, lang: "en" | "ko" | "tl" | "story", format: "pdf" | "zip" = "pdf") {
@@ -145,14 +163,14 @@ export function sendMessage(caseId: string, text: string, documentIds?: string[]
 }
 
 /** The Stop button. `messageId` is the client's own message whose answer is being written. Keeps
- * what was written so far and gives the credit back, once. An answer that already ended comes back
+ * what was written so far, once. An answer that already ended comes back
  * with its current replyStatus and nothing changes. */
 export function cancelMessage(caseId: string, messageId: string) {
   return post<CancelMessageResponse>(`/api/client/cases/${caseId}/messages/${messageId}/cancel`, {});
 }
 
 /** Deletes a message (a question takes its answer with it). 409 TURN_IN_PROGRESS while its answer
- * is being written. No credit back. */
+ * is being written. */
 export function deleteMessage(caseId: string, messageId: string) {
   return apiFetch<void>(`/api/client/cases/${caseId}/messages/${messageId}`, { method: "DELETE" });
 }

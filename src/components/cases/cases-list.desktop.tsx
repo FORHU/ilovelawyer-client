@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, FolderPlus, Plus, Search, Trash2, X } from "lucide-react";
 import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -13,10 +13,9 @@ import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { DraftsSection } from "./drafts";
-import { PendingCases } from "./pending-cases";
+import { PendingCasesList } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, formatDate, notesLine, useCasesList, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
-import { useSite } from "@/components/site/site-provider";
 
 /** Name, created, updated, lawyer, menu. */
 const GRID = "grid grid-cols-[minmax(180px,2fr)_104px_104px_150px_44px] items-center gap-4";
@@ -71,14 +70,12 @@ function ListSkeleton() {
 export function CasesListDesktop() {
   const {
     newCase, status, search, sort, editing, setEditing, removing, setRemoving, list, restore, openRequests, hidden,
-    included, total, count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
-    searching, emptyAll,
+    count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
+    searching, emptyAll, showSearch, emptyActive, showPendingTab,
   } = useCasesList();
   const t = useT();
-  // KR clients don't pay, so a case's credits mean nothing to them.
-  const site = useSite();
-  const kr = site.code === "KR";
-  const { aiUnlimited } = site;
+  /** Active or Archived: the case table. Pending deletion draws its own list. */
+  const caseList = status !== "PENDING";
 
   if (hidden) return <div className="flex-1" />;
 
@@ -89,8 +86,8 @@ export function CasesListDesktop() {
           <div className="flex flex-col gap-1.5">
             <Eyebrow>{t("Case portfolio")}</Eyebrow>
             <h1 className="font-display text-[32px] font-normal tracking-[-0.02em]">{t("Your cases")}</h1>
-            <div data-tour="cases-credits" className="text-sm text-ink-2">
-              {aiUnlimited ? t("{count}. Each case is free.", { count }) : t("{count}. Each case is free and includes {included} chat credits.", { count, included })}
+            <div data-tour="cases-count" className="text-sm text-ink-2">
+              {t("{count}. Each case is free.", { count })}
             </div>
           </div>
           <Link href="/cases/new" onClick={startNewCase} data-tour="new-case" className={buttonClass("primary", "md", "no-underline text-white hover:text-white")}>
@@ -99,8 +96,8 @@ export function CasesListDesktop() {
           </Link>
         </div>
 
-        {(total > 0 || status === "ARCHIVED" || searching) && (
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {showSearch && (
             <div className="relative flex w-full items-center sm:max-w-80">
               <Search size={16} className="pointer-events-none absolute left-4 text-muted" aria-hidden />
               <input
@@ -122,27 +119,32 @@ export function CasesListDesktop() {
                 </button>
               )}
             </div>
+          )}
 
-            <div className={toggleTrack} role="group" aria-label={t("Which cases")}>
-              <button type="button" aria-pressed={status === "ACTIVE"} onClick={() => switchStatus("ACTIVE")} className={toggleButton(status === "ACTIVE")}>
-                {t("Active")}
+          <div className={toggleTrack} role="group" aria-label={t("Which cases")}>
+            <button type="button" aria-pressed={status === "ACTIVE"} onClick={() => switchStatus("ACTIVE")} className={toggleButton(status === "ACTIVE")}>
+              {t("Active")}
+            </button>
+            <button type="button" aria-pressed={status === "ARCHIVED"} onClick={() => switchStatus("ARCHIVED")} className={toggleButton(status === "ARCHIVED")}>
+              {t("Archived")}
+            </button>
+            {showPendingTab && (
+              <button type="button" aria-pressed={status === "PENDING"} onClick={() => switchStatus("PENDING")} className={toggleButton(status === "PENDING")}>
+                {t("Pending deletion")}
               </button>
-              <button type="button" aria-pressed={status === "ARCHIVED"} onClick={() => switchStatus("ARCHIVED")} className={toggleButton(status === "ARCHIVED")}>
-                {t("Archived")}
-              </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         {status === "ACTIVE" && !searching && <DraftsSection />}
-        {status === "ACTIVE" && !searching && <PendingCases />}
+        {status === "PENDING" && <PendingCasesList search={search} />}
 
-        {list.error && <ErrorBox message={list.error.message} />}
+        {caseList && list.error && <ErrorBox message={list.error.message} />}
         {restore.error && <ErrorBox message={restore.error.message} />}
 
-        {list.isPending && <ListSkeleton />}
+        {caseList && list.isPending && <ListSkeleton />}
 
-        {!list.isPending && !list.error && shown.length > 0 && (
+        {caseList && !list.isPending && !list.error && shown.length > 0 && (
           <div className="overflow-x-auto">
             <div className={cn("min-w-[720px] border-b border-line px-4 py-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted", GRID)}>
               <span>{t("Case")}</span>
@@ -169,7 +171,6 @@ export function CasesListDesktop() {
                     )}
                     <span className="text-[11px] text-muted">
                       {areasLabel(c.areas)} · {c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length })}
-                      {!kr && <> · {t("{n} credits", { n: c.credits })}</>}
                     </span>
                   </>
                 );
@@ -205,7 +206,7 @@ export function CasesListDesktop() {
           </div>
         )}
 
-        {!list.isPending && !list.error && totalPages > 1 && (
+        {caseList && !list.isPending && !list.error && totalPages > 1 && (
           <nav aria-label={t("Pages of cases")} className="flex items-center justify-center gap-3">
             <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>
               {t("Previous")}
@@ -219,16 +220,44 @@ export function CasesListDesktop() {
           </nav>
         )}
 
-        {emptyAll && status === "ACTIVE" && !searching && (
+        {emptyActive === "archived" && (
+          <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+              <Archive size={20} />
+            </div>
+            <div className="font-display text-2xl tracking-[-0.02em]">{t("No active cases")}</div>
+            <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">{t("Your archived cases are under the Archived tab.")}</div>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => switchStatus("ARCHIVED")}>
+                {t("View archived cases")}
+              </Button>
+              <Button onClick={newCase}>{t("New case")}</Button>
+            </div>
+          </div>
+        )}
+        {emptyActive === "pending" && (
+          <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+              <Trash2 size={20} />
+            </div>
+            <div className="font-display text-2xl tracking-[-0.02em]">{t("No active cases")}</div>
+            <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">{t("A case you deleted can be restored under Pending deletion until its restore date.")}</div>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => switchStatus("PENDING")}>
+                {t("View pending deletion")}
+              </Button>
+              <Button onClick={newCase}>{t("New case")}</Button>
+            </div>
+          </div>
+        )}
+        {emptyActive === "first" && (
           <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-6 py-14 text-center">
             <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
               <FolderPlus size={20} />
             </div>
             <div className="font-display text-2xl tracking-[-0.02em]">{t("Create your first case")}</div>
             <div className="max-w-[380px] text-sm leading-[1.6] text-ink-2">
-              {aiUnlimited
-                ? t("Each case keeps your details, documents and AI consultation in one place. Free to create.")
-                : t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included })}
+              {t("Each case keeps your details, documents and AI consultation in one place. Free to create.")}
             </div>
             <Button className="mt-1.5" onClick={newCase}>
               {t("New case")}
@@ -236,7 +265,7 @@ export function CasesListDesktop() {
           </div>
         )}
         {emptyAll && status === "ARCHIVED" && <div className="py-10 text-center text-sm text-ink-2">{t("No archived cases. A case you archive waits here until you restore it.")}</div>}
-        {!list.isPending && !list.error && !emptyAll && shown.length === 0 && (
+        {caseList && !list.isPending && !list.error && !emptyAll && shown.length === 0 && (
           <div className="py-10 text-center text-sm text-ink-2">{t("No cases match “{search}”.", { search: search.trim() })}</div>
         )}
 

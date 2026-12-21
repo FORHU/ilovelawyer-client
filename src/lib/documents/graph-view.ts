@@ -126,10 +126,155 @@ export function toCanvasGraph(graph: DocumentGraph, options: GraphViewOptions): 
   return { nodes: [...documentNodes, ...entityNodes], edges };
 }
 
-/** Dots whose name contains every word of the query (case and accents ignored); null for an empty query. */
-export function searchMatches(nodes: CanvasNode[], query: string): Set<string> | null {
+/** Dots where every word of the query (case and accents ignored) is in the dot's name or in the names
+ * `alsoNamed` gives it (the people and organisations a document names, shown as dots or not); null for
+ * an empty query. */
+export function searchMatches(
+  nodes: CanvasNode[],
+  query: string,
+  alsoNamed?: ReadonlyMap<string, readonly string[]>,
+): Set<string> | null {
   const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return null;
-  return new Set(nodes.filter((n) => words.every((w) => fold(n.label).includes(w))).map((n) => n.key));
+  return new Set(
+    nodes
+      .filter((n) => {
+        const text = fold([n.label, ...(alsoNamed?.get(n.key) ?? [])].join(" "));
+        return words.every((w) => text.includes(w));
+      })
+      .map((n) => n.key),
+  );
+}
+
+/** The people and organisations each document names, for the search. */
+export function namesByDocument(graph: DocumentGraph): Map<string, string[]> {
+  return new Map(
+    graph.nodes.map((n) => [
+      n.key,
+      [...new Set((n.attributes.entities ?? []).filter((e) => e.type === "PERSON" || e.type === "ORGANIZATION").map((e) => e.name))],
+    ]),
+  );
+}
+
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface Rect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** How far the controls laid over the graph (the bar, the greeting, the chat bar) reach in over the stage,
+ * in pixels, so a fit can keep the case clear of them. A control counts from the top or the bottom, as it's
+ * marked; one that sits in a corner (as the greeting does, top left) counts from its side instead where that
+ * keeps more of the stage clear. Hidden controls (an empty rect) and anything that would take more than
+ * half the stage are left out. */
+export function chromeInsets(stage: Rect, chrome: { rect: Rect; edge: "top" | "bottom" }[]): Insets {
+  const height = stage.bottom - stage.top;
+  const width = stage.right - stage.left;
+  const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  for (const { rect, edge } of chrome) {
+    if (rect.bottom - rect.top <= 0 || rect.right - rect.left <= 0) continue;
+    const reach = edge === "top" ? rect.bottom - stage.top : stage.bottom - rect.top;
+    if (reach <= 0 || reach > height / 2) continue;
+    const nearLeft = rect.left - stage.left <= stage.right - rect.right;
+    const side = nearLeft ? ("left" as const) : ("right" as const);
+    const sideReach = nearLeft ? rect.right - stage.left : stage.right - rect.left;
+    if (width > 0 && sideReach <= width / 2 && sideReach / width < reach / height) insets[side] = Math.max(insets[side], sideReach);
+    else insets[edge] = Math.max(insets[edge], reach);
+  }
+  return insets;
+}
+
+/** Where the clicked document's card sits by its dot: above it, under it, or beside it. */
+export type FocusSide = "above" | "below" | "right" | "left";
+
+/**
+ * Places the clicked document's card by its dot, clear of the bar at the top (`top`) and of the chat bar and
+ * the briefing at the bottom (`bottom`). Above the dot where it fits, else under it; where neither fits (a
+ * short stage, the dot mid-way down), beside the dot, so the card isn't hidden under the chrome.
+ */
+export function placeFocusCard(input: {
+  x: number;
+  y: number;
+  radius: number;
+  width: number;
+  height: number;
+  gap: number;
+  top: number;
+  bottom: number;
+  stageWidth: number;
+  stageHeight: number;
+}): { side: FocusSide; left: number; top: number } {
+  const { x, y, radius, width, height, gap, stageWidth, stageHeight } = input;
+  const floor = stageHeight - input.bottom;
+  const aboveTop = y - radius - gap - height;
+  if (aboveTop >= input.top) return { side: "above", left: x - width / 2, top: aboveTop };
+  const belowTop = y + radius + gap;
+  if (belowTop + height <= floor) return { side: "below", left: x - width / 2, top: belowTop };
+  // Beside the dot, on the side facing the stage's middle (away from the side panel) unless that runs off the
+  // stage; level with the dot, kept between the bars.
+  const fitsRight = x + radius + gap + width <= stageWidth;
+  const fitsLeft = x - radius - gap - width >= 0;
+  const right = x <= stageWidth / 2 ? fitsRight || !fitsLeft : !fitsLeft && fitsRight;
+  const level = Math.max(input.top, Math.min(y - height / 2, floor - height));
+  return right ? { side: "right", left: x + radius + gap, top: level } : { side: "left", left: x - radius - gap - width, top: level };
+}
+
+/** A group's name label to place: its on-screen block (where its dots draw) and the label's size. */
+export interface LabelCandidate {
+  key: string;
+  box: Rect;
+  width: number;
+  height: number;
+}
+
+/** A placed name label: its top-left corner. */
+export interface PlacedLabel {
+  key: string;
+  left: number;
+  top: number;
+}
+
+/**
+ * Places each group's name label over its block, as the groups sit in rows with room above each; where
+ * that would touch a dot or another label, or leave the part of the stage the bars leave clear (`area`),
+ * under the block, then to its right, then to its left. A label with no room anywhere is left out; the
+ * candidates come biggest group first, so the smallest groups are the ones to lose their names.
+ */
+export function placeGroupLabels(input: { candidates: readonly LabelCandidate[]; area: Rect; gap: number }): PlacedLabel[] {
+  const { candidates, area, gap } = input;
+  const dots = candidates.map((c) => c.box);
+  const placed: Rect[] = [];
+  const out: PlacedLabel[] = [];
+  for (const { key, box, width, height } of candidates) {
+    const midX = (box.left + box.right) / 2;
+    const midY = (box.top + box.bottom) / 2;
+    const spots = [
+      { left: midX - width / 2, top: box.top - gap - height },
+      { left: midX - width / 2, top: box.bottom + gap },
+      { left: box.right + gap, top: midY - height / 2 },
+      { left: box.left - gap - width, top: midY - height / 2 },
+    ];
+    for (const spot of spots) {
+      const rect = { left: spot.left, top: spot.top, right: spot.left + width, bottom: spot.top + height };
+      if (rect.left < area.left || rect.right > area.right || rect.top < area.top || rect.bottom > area.bottom) continue;
+      if (dots.some((d) => overlapsWithGap(rect, d, gap)) || placed.some((p) => overlapsWithGap(rect, p, gap))) continue;
+      placed.push(rect);
+      out.push({ key, left: Math.round(rect.left), top: Math.round(rect.top) });
+      break;
+    }
+  }
+  return out;
+}
+
+function overlapsWithGap(a: Rect, b: Rect, gap: number): boolean {
+  return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
 }

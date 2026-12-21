@@ -145,9 +145,9 @@ export function TourRunner({ tour, context }: { tour: ActiveTour; context: TourC
     };
     raf = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(raf);
-    // `steps` is rebuilt every render and only changes with the tour and its credits.
+    // `steps` is rebuilt every render and only changes with the tour and the site's features.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tour.id, stepIndex, dir, context.credits, context.ai, context.lawyers]);
+  }, [tour.id, stepIndex, dir, context.ai, context.lawyers]);
 
   // The card takes focus on each step, so a screen reader reads it.
   const shown = rect !== null;

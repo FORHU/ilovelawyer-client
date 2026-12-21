@@ -24,6 +24,15 @@ describe("upload file types", () => {
     expect(rejected).toEqual(["setup.exe isn't a type we can read. We accept PDF, PNG or HEIC."]);
   });
 
+  it.each(["overtime_calc_macro.xlsm", "addin.XLAM"])("turns away macro-enabled Excel (%s), even if the API still lists it, or has not answered yet", (name) => {
+    for (const limits of [api(["pdf", "xlsx", "xlsm", "xlam"]), undefined]) {
+      const { accepted, rejected } = checkFiles([file(name)], limits);
+      expect(accepted).toEqual([]);
+      expect(rejected).toHaveLength(1);
+    }
+    expect(checkFiles([file("pay.xlsx")], api(["xlsx", "xlsm"])).accepted).toHaveLength(1);
+  });
+
   it("never offers a type the API no longer takes", () => {
     expect(offeredExtensions(api(["pdf"]))).toEqual(["pdf"]);
     expect(checkFiles([file("a.heic")], api(["pdf"])).rejected).toHaveLength(1);

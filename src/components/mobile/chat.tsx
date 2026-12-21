@@ -59,10 +59,18 @@ export function ChatBar({ children, className }: { children: ReactNode; classNam
   );
 }
 
-/** One-tap replies in a row that scrolls sideways, so they never push the conversation up. */
+/**
+ * One-tap replies. On a phone they sit in a row that swipes sideways (so they never push the
+ * conversation up) and the right edge fades to show there is more. On desktop there is no swipe
+ * and the scrollbar is hidden, so the chips wrap and every one stays fully readable.
+ */
 export function QuickReplies({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="no-scrollbar -mx-3 mb-2.5 flex gap-2 overflow-x-auto px-3">
+    <div
+      role="group"
+      aria-label={label}
+      className="no-scrollbar -mx-3 mb-2.5 flex gap-2 overflow-x-auto px-3 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] md:flex-wrap md:overflow-visible md:[mask-image:none]"
+    >
       {children}
     </div>
   );
@@ -73,7 +81,7 @@ export function ReplyChip({ className, ...rest }: ButtonHTMLAttributes<HTMLButto
     <button
       type="button"
       className={cn(
-        "min-h-11 shrink-0 whitespace-nowrap rounded-full border border-line-chip bg-subtle px-4 text-[14px] font-medium text-ink transition-colors active:bg-chip disabled:opacity-40",
+        "min-h-11 shrink-0 whitespace-nowrap rounded-full md:max-w-full md:shrink md:whitespace-normal md:py-2 md:text-left border border-line-chip bg-subtle px-4 text-[14px] font-medium text-ink transition-colors active:bg-chip disabled:opacity-40",
         className,
       )}
       {...rest}

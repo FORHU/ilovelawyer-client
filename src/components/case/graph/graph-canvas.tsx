@@ -7,7 +7,8 @@ import { animateNodes } from "sigma/utils";
 import forceAtlas2, { inferSettings } from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import { useT } from "@/components/site/language-provider";
-import type { CanvasGraph } from "@/lib/documents/graph-view";
+import { placeFocusCard, placeGroupLabels, type CanvasGraph, type FocusSide, type Insets, type LabelCandidate } from "@/lib/documents/graph-view";
+import { NEED_COLOR, PACK_COLOR, statusColor, type CaseMapStatus } from "@/lib/cases/case-map";
 import { SPACING, type Arrangement, type GroupBox, type Point } from "@/lib/documents/graph-groups";
 import { DEFAULT_GRAPH_SETTINGS, layoutForces, withAlpha, type GraphDisplaySettings } from "@/lib/documents/graph-settings";
 import { GLANCE_SIZE as CARD_SIZE, type CardLook } from "./graph-glance";
@@ -17,6 +18,8 @@ import { colorAt } from "@/lib/documents/graph-colors";
 import { subDotOffsets } from "@/lib/documents/sub-dots";
 import { cardPosition, groupFrame } from "@/lib/documents/card-cluster";
 import { watchContextLoss } from "@/lib/documents/webgl";
+import { DOT_REACH, FIT_MARGIN, PILL, pillWidth as measurePill, textMeasurer } from "./group-pill";
+import { chatDropTracker, screenPoint } from "./chat-drop";
 
 // The Obsidian-style canvas: sigma draws it with WebGL, ForceAtlas2 lays it out in a web worker.
 // Thin grey links, names under the dots that fade as you zoom out, and any dot can be dragged
@@ -24,7 +27,7 @@ import { watchContextLoss } from "@/lib/documents/webgl";
 // it is let go; hovering another dot previews that dot's neighbourhood while the pointer is on it.
 //
 // Grouped ("Group by" other than Connections), the dots move into a circle per group, the circles
-// set around one big ring, each with its name above it. Only the dots show: no names, and no links until a dot is
+// side by side in rows in the groups' order, each with its name above it. Only the dots show: no names, and no links until a dot is
 // hovered or clicked, when its links and linked dots light up. Zoomed in far enough, each document's
 // card (with its name and details) replaces its dot: cards are HTML laid over the WebGL, sized to the
 // spacing, so they never overlap. Loaded through next/dynamic with ssr off (see case-graph.tsx): sigma needs a browser.
@@ -74,6 +77,9 @@ interface EdgeAttrs {
   [key: string]: unknown;
 }
 
+/** Grouped, the gap kept between neighbouring dots, and the smallest a dot draws to keep it, in pixels. */
+const DOT_GAP = 6;
+const MIN_DOT_R = 2;
 /** Room around a card in its cell, in screen pixels at full size. */
 const CARD_GAP = 24;
 /** Cards (previews of the files) replace the dots from this zoom on. */
@@ -96,6 +102,11 @@ const FREE_CARD_MIN_SCALE = 0.4;
 /** Most cards drawn at once; past it the dots stay (a very big case zoomed out a little). */
 const MAX_CARDS = 120;
 const ARRANGE_MS = 650;
+/** On a phone (under 640px) the cards draw at 0.84 of their size, as in the design. */
+const PHONE_QUERY = "(max-width: 639px)";
+const PHONE_CARD_SCALE = 0.84;
+/** A flight to one item (the briefing, a chip): the design's 0.8 s. */
+const FLY_MS = 800;
 /** Past this many dots they stay still: the drift would cost more than it gives. */
 const MAX_MOVING = 400;
 /** How long one spark (a dot swelling and its ring spreading) lasts, in seconds. */
@@ -104,35 +115,22 @@ const SPARK_S = 2.2;
 const SPARKS_PER_GROUP = 3;
 /** How far the pointer pushes dots, in pixels. */
 const POINTER_REACH = 80;
-/** A name pill's size in pixels: its height, and the room its padding, border, dot and gaps take. */
-const PILL = { height: 26, chrome: 2 + 20 + 8 + 12, compactChrome: 2 + 20 + 8 + 6, gap: 8 } as const;
-const PILL_MAX_WIDTH = 256;
-
-/** Text widths for the name pills, measured with the page's own font (12px, as the pills draw it). */
-function textMeasurer(): (text: string, weight: number) => number {
-  const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-  const family = typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily || "sans-serif" : "sans-serif";
-  const cache = new Map<string, number>();
-  return (text, weight) => {
-    const key = `${weight}|${text}`;
-    let width = cache.get(key);
-    if (width == null) {
-      if (ctx) {
-        ctx.font = `${weight} 12px ${family}`;
-        width = ctx.measureText(text).width;
-      } else width = text.length * 7;
-      cache.set(key, width);
-    }
-    return width;
-  };
-}
-
 /** Zoom limits: 1000% (ratio 0.1) in to 20% (ratio 5) out, 100% being the whole graph in view. */
 const MIN_RATIO = 0.1;
 const MAX_RATIO = 5;
+/** The most of the stage's width a fit keeps clear either side for the groups' name pills. */
+const FIT_SIDE_SHARE = 0.2;
+/** The least room a fit frames into, so a tiny window still shows something. */
+const MIN_FIT_ROOM = 120;
+/** How long the camera takes to settle on the framed case once the dots reach their groups. */
+const FIT_SETTLE_MS = 300;
 /** Room between the clicked dot and its card, in pixels; and the bar's height, which the card stays under. */
 const FOCUS_CARD_GAP = 12;
 const TOP_BAR_ROOM = 76;
+/** The clicked card grows out of its dot's side. */
+const FOCUS_ORIGIN: Record<FocusSide, string> = { above: "50% 100%", below: "50% 0", right: "0 50%", left: "100% 50%" };
+/** How often the chrome at the bottom (the chat bar, the briefing) is measured again while the camera moves. */
+const BOTTOM_ROOM_MS = 250;
 
 /** What sigma paints a dot the 2D layer draws instead: nothing, though it still answers hover and click. */
 const CLEAR = "rgba(0,0,0,0)";
@@ -200,10 +198,10 @@ function burstMs(order: number): number {
 interface Overlay {
   /** The documents shown as cards; empty when dots show. */
   cards: string[];
-  /** Each group's name over its circle; `compact` shows only its colour and count where the full name won't fit. */
-  pills: { key: string; compact: boolean }[];
-  /** The clicked document's card, over its dot (or under it, where the bar leaves no room above). */
-  focus: { key: string; below: boolean } | null;
+  /** The groups whose name pill shows, each beside its block. */
+  pills: string[];
+  /** The clicked document's card by its dot: over it, or under or beside it where the bars leave no room. */
+  focus: { key: string; side: FocusSide } | null;
 }
 
 const NO_OVERLAY: Overlay = { cards: [], pills: [], focus: null };
@@ -261,10 +259,16 @@ export default function GraphCanvas({
   renderFocus,
   focusSize = CARD_SIZE,
   freshIds,
-  intro = false,
+  ringIds,
+  statusOf,
+  packIds,
+  dimmed,
+  introHold = false,
+  safeArea,
   onSelect,
   onSelectedPosition,
   onContextLost,
+  onDropToChat,
   label,
   className,
 }: {
@@ -297,15 +301,27 @@ export default function GraphCanvas({
   renderFocus?: (key: string) => ReactNode;
   /** The pop-up's size in pixels, to place it by its dot. */
   focusSize?: { width: number; height: number };
-  /** Documents new since the last visit: a slow pulse ring marks them. */
+  /** New since the last visit: the dot breathes (and wears the pulse ring when ringIds is not given). */
   freshIds?: ReadonlySet<string>;
-  /** Grow the graph in, as the intro lifts away. */
-  intro?: boolean;
+  /** Dots that wear the slow pulse ring: on the case map, what needs the client. Defaults to freshIds. */
+  ringIds?: ReadonlySet<string>;
+  /** Each item's status on the case map: need, new and seen colour the dot; a missing item is a dashed outline. */
+  statusOf?: ReadonlyMap<string, CaseMapStatus>;
+  /** In the client's reply pack: the dot is green, whatever its status. */
+  packIds?: ReadonlySet<string>;
+  /** Set far back by a filter (Needs you, Today). */
+  dimmed?: ReadonlySet<string>;
+  /** Hidden while the intro's orb holds; the graph grows in once this turns false. */
+  introHold?: boolean;
+  /** How far the controls laid over the canvas reach in from each edge, in pixels: a fit keeps the case clear of them. */
+  safeArea?: () => Insets;
   onSelect: (key: string | null) => void;
   /** Where the selected dot is on screen, as the camera and layout move it; null when off. */
   onSelectedPosition?: (point: ViewportPoint | null) => void;
   /** The browser took WebGL away after the map had drawn (a GPU reset, too many tabs). */
   onContextLost?: () => void;
+  /** A dot or card let go over the chat box: the next question is about that item. It goes back to its place. */
+  onDropToChat?: (key: string) => void;
   /** What the canvas shows, for screen readers. */
   label: string;
   className?: string;
@@ -338,6 +354,9 @@ export default function GraphCanvas({
   const matchesRef = useRef(matches);
   const settingsRef = useRef(settings);
   const arrangementRef = useRef(arrangement);
+  const safeAreaRef = useRef(safeArea);
+  /** Frames the whole case in the room the controls leave. Set while a canvas exists. */
+  const fitRef = useRef<((duration: number) => void) | null>(null);
   const cardLayoutRef = useRef(cardLayout);
   /** Cards the pointer has dragged, where they were let go (graph units). Cleared by a new layout. */
   const draggedRef = useRef(new Map<string, Point>());
@@ -354,12 +373,18 @@ export default function GraphCanvas({
   const focusSizeRef = useRef(focusSize);
   const groupLabelsRef = useRef(groupLabels);
   const freshRef = useRef(freshIds);
+  const ringRef = useRef(ringIds);
+  const statusRef = useRef(statusOf);
+  const packRef = useRef(packIds);
+  const dimmedRef = useRef(dimmed);
   const onSelectRef = useRef(onSelect);
   const onPositionRef = useRef(onSelectedPosition);
   const onZoomRef = useRef(onZoomChange);
   const onContextLostRef = useRef(onContextLost);
+  const onDropRef = useRef(onDropToChat);
   const lastPoint = useRef<string>("");
   useLayoutEffect(() => {
+    safeAreaRef.current = safeArea;
     themeRef.current = theme;
     selectedRef.current = selectedId;
     centerRef.current = centerId;
@@ -371,13 +396,39 @@ export default function GraphCanvas({
     focusSizeRef.current = focusSize;
     groupLabelsRef.current = groupLabels;
     freshRef.current = freshIds;
+    ringRef.current = ringIds;
+    statusRef.current = statusOf;
+    packRef.current = packIds;
+    dimmedRef.current = dimmed;
     onSelectRef.current = onSelect;
     onPositionRef.current = onSelectedPosition;
     onZoomRef.current = onZoomChange;
     onContextLostRef.current = onContextLost;
+    onDropRef.current = onDropToChat;
   });
 
+  // Whether the screen is phone-sized now: the cards shrink, and are placed again when it changes (a rotation).
+  const phoneRef = useRef(false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE_QUERY);
+    if (!query) return;
+    const update = () => {
+      phoneRef.current = query.matches;
+      overlayRef.current?.();
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
   const [overlay, setOverlay] = useState<Overlay>(NO_OVERLAY);
+  // When the intro lets go, the graph grows in once; the class comes off when that has played.
+  const [wasHeld, setWasHeld] = useState(introHold);
+  const [growing, setGrowing] = useState(false);
+  if (wasHeld !== introHold) {
+    setWasHeld(introHold);
+    setGrowing(!introHold);
+  }
   const [placer] = useState(() => new Placer());
   const [look, setLook] = useState<{ focus: string | null; linked: ReadonlySet<string> }>({ focus: null, linked: new Set() });
 
@@ -449,7 +500,10 @@ export default function GraphCanvas({
         const focusNode = key === focusKey;
         const lit = focusNode || state.isHighlighted || selected;
         const dim = (!!focusKey && !lit) || (!!found && !found.has(key) && !selected);
-        const base = attrs.kind === "entity" ? th.ink2 : display.color || th.muted;
+        const filtered = !selected && !focusNode && !!dimmedRef.current?.has(key);
+        const status = statusRef.current?.get(key);
+        const base =
+          attrs.kind === "entity" ? th.ink2 : packRef.current?.has(key) ? PACK_COLOR : statusColor(status, th.ink, display.color || th.muted, th.muted);
         // Obsidian-small: a document is 3–10 px across the radius at the default size.
         const size = display.size * 0.6 * s.nodeSize * (selected ? 1.3 : 1);
         // Under its card the dot only anchors the links: no colour, no name.
@@ -457,7 +511,7 @@ export default function GraphCanvas({
         // Dots only (names belong to the cards), drawn moving by the 2D layer; sigma keeps an
         // invisible dot of the same size, which answers hover and click and anchors the links.
         const z = focusNode ? 3 : selected ? 2 : state.isHighlighted ? 1 : 0;
-        paint.set(key, { color: focusNode ? th.gold : dim ? withAlpha(base, 0.18) : base, z });
+        paint.set(key, { color: focusNode ? th.gold : filtered ? withAlpha(base, 0.12) : dim ? withAlpha(base, 0.18) : base, z });
         return {
           color: CLEAR,
           size: focusNode ? size * 1.15 : size,
@@ -503,14 +557,26 @@ export default function GraphCanvas({
 
     // The HTML over the canvas (cards, group names) follows the camera and the dots.
     const measure = textMeasurer();
+    const pillWidth = (group: { label: string; count: number }) => measurePill(measure, group);
     let overlayFrame = 0;
     let lastOverlay = "";
+    // How far the chat bar and the briefing reach up the stage, read at most every BOTTOM_ROOM_MS.
+    let bottomAt = -Infinity;
+    let bottomPx = 0;
+    const bottomRoom = () => {
+      const now = performance.now();
+      if (now - bottomAt > BOTTOM_ROOM_MS) {
+        bottomAt = now;
+        bottomPx = safeAreaRef.current?.().bottom ?? 0;
+      }
+      return bottomPx;
+    };
     const syncOverlay = () => {
       const arrangement = arrangementRef.current;
       const { width: W, height: H } = sigma.getDimensions();
       let scale = 0;
       const cards: { key: string; x: number; y: number }[] = [];
-      const pills: { key: string; x: number; y: number; compact: boolean }[] = [];
+      const pills: { key: string; x: number; y: number }[] = [];
       const zoomPercent = 100 / sigma.getCamera().getState().ratio;
       const layout = arrangement ? cardLayoutRef.current : null;
       if (W && H && hasCardsRef.current && zoomPercent >= CARDS_FROM_PERCENT - 0.5) {
@@ -560,35 +626,36 @@ export default function GraphCanvas({
         }
       }
       if (arrangement && W && H) {
-        // Name pills, biggest group first: the full name where it fits, else just the colour and
-        // count, else none, so no two ever overlap however far out the view is zoomed.
+        // Name pills, biggest group first, each over its block (or, where that's taken, under or beside it),
+        // clear of every dot and every other pill.
         const labels = new Map(groupLabelsRef.current.map((g) => [g.key, g]));
-        const placed: { left: number; right: number; top: number; bottom: number }[] = [];
         const frames = scale > 0 && layout ? layout.boxes : arrangement.boxes;
-        const candidates = frames
-          .map((box) => {
-            const top = sigma.graphToViewport({ x: box.x, y: box.y + box.height / 2 });
-            const bottom = sigma.graphToViewport({ x: box.x, y: box.y - box.height / 2 });
-            return { key: box.key, x: Math.round(top.x), y: Math.round(Math.min(top.y, bottom.y)), group: labels.get(box.key) };
-          })
-          .filter((c) => c.group && c.x > -PILL_MAX_WIDTH && c.x < W + PILL_MAX_WIDTH && c.y > -40 && c.y < H + 200)
-          .sort((a, b) => b.group!.count - a.group!.count);
-        for (const c of candidates) {
-          const count = measure(String(c.group!.count), 400);
-          const full = Math.min(PILL_MAX_WIDTH, measure(c.group!.label, 600) + count + PILL.chrome);
-          const compact = count + PILL.compactChrome;
-          const bottom = c.y - 10;
-          const fits = (width: number) => {
-            const box = { left: c.x - width / 2, right: c.x + width / 2, top: bottom - PILL.height, bottom };
-            const clear = placed.every((o) => box.right + PILL.gap <= o.left || box.left - PILL.gap >= o.right || box.bottom <= o.top || box.top >= o.bottom);
-            return clear ? box : null;
-          };
-          const asFull = fits(full);
-          const spot = asFull ?? fits(compact);
-          if (!spot) continue;
-          placed.push(spot);
-          pills.push({ key: c.key, x: c.x, y: c.y, compact: !asFull });
+        const candidates: LabelCandidate[] = [];
+        for (const box of frames) {
+          const group = labels.get(box.key);
+          if (!group) continue;
+          const a = sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 });
+          const b = sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 });
+          candidates.push({
+            key: box.key,
+            // A dot draws a few pixels past its centre, however far out the view is.
+            box: {
+              left: Math.min(a.x, b.x) - DOT_REACH,
+              right: Math.max(a.x, b.x) + DOT_REACH,
+              top: Math.min(a.y, b.y) - DOT_REACH,
+              bottom: Math.max(a.y, b.y) + DOT_REACH,
+            },
+            width: pillWidth(group),
+            height: PILL.height,
+          });
         }
+        candidates.sort((x, y) => (labels.get(y.key)?.count ?? 0) - (labels.get(x.key)?.count ?? 0));
+        const placedPills = placeGroupLabels({
+          candidates,
+          area: { left: 0, right: W, top: TOP_BAR_ROOM, bottom: H - bottomRoom() },
+          gap: PILL.gap,
+        });
+        for (const p of placedPills) pills.push({ key: p.key, x: p.left, y: p.top });
       }
       const nowCarded = scale > 0;
       const nowClustered = nowCarded && !!layout;
@@ -601,21 +668,32 @@ export default function GraphCanvas({
         sigma.refresh({ skipIndexation: true });
       }
       // The clicked document's card pops up by its dot, unless every card is already showing.
-      let focus: { key: string; x: number; y: number; below: boolean } | null = null;
+      let focus: { key: string; left: number; top: number; side: FocusSide } | null = null;
       const chosen = selectedRef.current;
       if (!nowCarded && hasCardsRef.current && chosen && graph.hasNode(chosen) && graph.getNodeAttribute(chosen, "kind") === "document") {
         const display = sigma.getNodeDisplayData(chosen);
         if (display) {
           const p = sigma.framedGraphToViewport(display);
           const r = sigma.scaleSize(display.size);
-          const above = p.y - r - FOCUS_CARD_GAP;
-          const below = above - focusSizeRef.current.height < TOP_BAR_ROOM;
-          focus = { key: chosen, x: Math.round(p.x), y: Math.round(below ? p.y + r + FOCUS_CARD_GAP : above), below };
+          const size = focusSizeRef.current;
+          const placed = placeFocusCard({
+            x: p.x,
+            y: p.y,
+            radius: r,
+            width: size.width,
+            height: size.height,
+            gap: FOCUS_CARD_GAP,
+            top: TOP_BAR_ROOM,
+            bottom: bottomRoom(),
+            stageWidth: W,
+            stageHeight: H,
+          });
+          focus = { key: chosen, left: Math.round(placed.left), top: Math.round(placed.top), side: placed.side };
         }
       }
       const shown = scale > 0 ? cards : [];
       const transforms = new Map<string, string>();
-      const cardScale = Math.round(scale * 1000) / 1000;
+      const cardScale = Math.round(scale * (phoneRef.current ? PHONE_CARD_SCALE : 1) * 1000) / 1000;
       for (const c of shown) transforms.set(`card:${c.key}`, `translate(${c.x - CARD_SIZE.width / 2}px, ${c.y - CARD_SIZE.height / 2}px) scale(${cardScale})`);
       // Over clustered cards, the hovered (or picked) card's links as dashed lines, centre to centre.
       const path = linkPath.current;
@@ -629,16 +707,13 @@ export default function GraphCanvas({
           : "";
         if (path.getAttribute("d") !== d) path.setAttribute("d", d);
       }
-      for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y - 10}px) translate(-50%, -100%)`);
-      if (focus) {
-        const size = focusSizeRef.current;
-        transforms.set("focus", `translate(${focus.x - size.width / 2}px, ${focus.below ? focus.y : focus.y - size.height}px)`);
-      }
+      for (const p of pills) transforms.set(`pill:${p.key}`, `translate(${p.x}px, ${p.y}px)`);
+      if (focus) transforms.set("focus", `translate(${focus.left}px, ${focus.top}px)`);
       placer.place(transforms);
       const next: Overlay = {
         cards: shown.map((c) => c.key),
-        pills: pills.map(({ key, compact }) => ({ key, compact })),
-        focus: focus && { key: focus.key, below: focus.below },
+        pills: pills.map(({ key }) => key),
+        focus: focus && { key: focus.key, side: focus.side },
       };
       const signature = JSON.stringify(next);
       if (signature === lastOverlay) return;
@@ -661,6 +736,9 @@ export default function GraphCanvas({
       const layout = cardLayoutRef.current;
       const start = clustered && layout ? (draggedRef.current.get(key) ?? layout.positions.get(key)) : undefined;
       if (!start) return false;
+      // Where the card was before this drag, for it to go back to if it's let go over the chat box.
+      const before = draggedRef.current.get(key);
+      const drop = onDropRef.current ? chatDropTracker() : null;
       const box = element.getBoundingClientRect();
       const grab = sigma.viewportToGraph({ x: clientX - box.left, y: clientY - box.top });
       const offset = { x: start.x - grab.x, y: start.y - grab.y };
@@ -668,13 +746,21 @@ export default function GraphCanvas({
         const rect = element.getBoundingClientRect();
         const at = sigma.viewportToGraph({ x: event.clientX - rect.left, y: event.clientY - rect.top });
         draggedRef.current.set(key, { x: at.x + offset.x, y: at.y + offset.y });
+        drop?.move(event.clientX, event.clientY);
         scheduleOverlay();
       };
-      const stop = () => {
+      const stop = (event?: PointerEvent) => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", stop);
         window.removeEventListener("pointercancel", stop);
         stopCardDrag = null;
+        const dropped = !!drop?.end() && event?.type === "pointerup";
+        if (dropped) {
+          if (before) draggedRef.current.set(key, before);
+          else draggedRef.current.delete(key);
+          scheduleOverlay();
+          onDropRef.current?.(key);
+        }
       };
       stopCardDrag?.();
       window.addEventListener("pointermove", move);
@@ -714,7 +800,10 @@ export default function GraphCanvas({
       const at = now - cameraMovedAt > 350 ? pointer.current : null;
       let again = false;
       const subDots = 100 / sigma.getCamera().getState().ratio < SUB_DOTS_BELOW_PERCENT;
-      const dimmedNode = (key: string) => (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key));
+      const filteredOut = dimmedRef.current;
+      const statuses = statusRef.current;
+      const dimmedNode = (key: string) =>
+        (!!focusKey && key !== focusKey && !graph.areNeighbors(key, focusKey)) || (!!found && !found.has(key)) || (!!filteredOut?.has(key) && key !== focusKey);
       const offscreen = (p: ViewportPoint, margin: number) => p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin;
       /** Steps one dot's offset; `push` scales how far the pointer moves it, (wx, wy) is the wave's pull. */
       const step = (id: string, phase: number, hx: number, hy: number, push: number, wx: number, wy: number) => {
@@ -743,6 +832,15 @@ export default function GraphCanvas({
 
       {
         const list: { key: string; p: ViewportPoint; r: number; color: string; z: number }[] = [];
+        // Grouped, a document's dot never grows past half the room to its neighbour, less a gap, so the
+        // dots of a group stay apart however far out the view is.
+        const grouped = arrangementRef.current;
+        let maxDocR = Infinity;
+        if (grouped) {
+          const origin = sigma.graphToViewport({ x: 0, y: 0 });
+          const across = sigma.graphToViewport({ x: grouped.pitch ?? SPACING, y: 0 });
+          maxDocR = Math.max(MIN_DOT_R, (Math.hypot(across.x - origin.x, across.y - origin.y) - DOT_GAP) / 2);
+        }
         graph.forEachNode((key, attrs) => {
           if (carded && attrs.kind === "document") return;
           const display = sigma.getNodeDisplayData(key);
@@ -750,7 +848,8 @@ export default function GraphCanvas({
           if (!display || !look) return;
           const p = sigma.framedGraphToViewport(display);
           if (offscreen(p, 40)) return;
-          list.push({ key, p, r: sigma.scaleSize(display.size), color: look.color, z: look.z });
+          const r = sigma.scaleSize(display.size);
+          list.push({ key, p, r: attrs.kind === "document" ? Math.min(r, maxDocR * (look.z > 0 ? 1.3 : 1)) : r, color: look.color, z: look.z });
         });
         list.sort((a, b) => a.z - b.z);
         // Each group's next spark, once its last has faded and its pause is over.
@@ -840,10 +939,21 @@ export default function GraphCanvas({
             ctx.fill();
           }
           ctx.globalAlpha = 1;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
-          ctx.fill();
+          if (statuses?.get(key) === "missing" && key !== focusKey) {
+            // Missing from the case: an empty dashed outline where the item would be.
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(radius - 0.75, 2), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
           drawnAt.set(key, { x, y, r: radius });
           if (sparkT !== undefined) {
             // One thin ring in the dot's own colour, spreading out and fading, slowing as it goes.
@@ -871,9 +981,9 @@ export default function GraphCanvas({
         ctx.stroke();
       }
 
-      // Pulse rings: what's new since the last visit, and the selected dot. Not under a card.
+      // Pulse rings: what needs the client (on the case map; else what's new), and the selected dot. Not under a card.
       if (!reduced && !carded) {
-        const ringed = new Set(fresh ?? []);
+        const ringed = new Set(ringRef.current ?? fresh ?? []);
         const selected = selectedRef.current;
         if (selected) ringed.add(selected);
         ctx.lineWidth = 1.5;
@@ -888,7 +998,8 @@ export default function GraphCanvas({
           if (offscreen(spot, 40)) continue;
           const phase = (time * 0.45 + seedOf(key) / 997) % 1;
           ctx.globalAlpha = (1 - phase) * (dimmedNode(key) ? 0.15 : 0.55);
-          ctx.strokeStyle = key === selected ? th.gold : graph.getNodeAttribute(key, "color") || th.gold;
+          const ringStatus = statuses?.get(key);
+          ctx.strokeStyle = key === selected ? th.gold : ringStatus === "need" ? NEED_COLOR : graph.getNodeAttribute(key, "color") || th.gold;
           ctx.beginPath();
           ctx.arc(spot.x, spot.y, spot.r + 2 + phase * 18, 0, Math.PI * 2);
           ctx.stroke();
@@ -945,7 +1056,9 @@ export default function GraphCanvas({
       layout?.kill();
       layout = null;
     };
-    const runLayout = (scatter = false) => {
+    /** Lets the dots settle by their links; with `frame`, the camera then frames where they settled
+     * (they spread out as they settle, so framing them at the start leaves the case running off screen). */
+    const runLayout = (scatter = false, frame = false) => {
       if (graph.order < 2 || arrangementRef.current) return;
       if (scatter) {
         const spread = 10 + Math.sqrt(graph.order) * 4;
@@ -953,6 +1066,7 @@ export default function GraphCanvas({
       }
       if (reduced) {
         forceAtlas2.assign(graph, { iterations: 300, settings: fa2Settings(), getEdgeWeight: "weight" });
+        if (frame) fitView(0);
         return;
       }
       stopLayout();
@@ -963,9 +1077,77 @@ export default function GraphCanvas({
         outputReducer: (key, attrs) => (key === dragging ? { ...attrs, x: graph.getNodeAttribute(key, "x"), y: graph.getNodeAttribute(key, "y") } : attrs),
       });
       layout.start();
-      if (!dragging) stopTimer = setTimeout(() => layout?.stop(), burstMs(graph.order));
+      if (!dragging)
+        stopTimer = setTimeout(() => {
+          layout?.stop();
+          if (frame) fitView(FIT_SETTLE_MS);
+        }, burstMs(graph.order));
     };
     runLayoutRef.current = runLayout;
+
+    /** Frames everything drawn (each group's block and the room its name pill takes above it, or every
+     * dot when not grouped) inside the part of the canvas the bar, the greeting and the chat bar leave clear. */
+    const fitView = (duration: number) => {
+      const camera = sigma.getCamera();
+      // The dots may just have moved: work out where they draw now.
+      sigma.refresh();
+      const { width: W, height: H } = sigma.getDimensions();
+      const arrangement = arrangementRef.current;
+      let left = Infinity;
+      let right = -Infinity;
+      let top = Infinity;
+      let bottom = -Infinity;
+      const take = (p: { x: number; y: number }) => {
+        left = Math.min(left, p.x);
+        right = Math.max(right, p.x);
+        top = Math.min(top, p.y);
+        bottom = Math.max(bottom, p.y);
+      };
+      const frame = arrangement?.boxes.length ? arrangement.frame : undefined;
+      if (frame) {
+        take(sigma.graphToViewport({ x: frame.x - frame.width / 2, y: frame.y + frame.height / 2 }));
+        take(sigma.graphToViewport({ x: frame.x + frame.width / 2, y: frame.y - frame.height / 2 }));
+      } else if (arrangement?.boxes.length) {
+        for (const box of arrangement.boxes) {
+          take(sigma.graphToViewport({ x: box.x - box.width / 2, y: box.y + box.height / 2 }));
+          take(sigma.graphToViewport({ x: box.x + box.width / 2, y: box.y - box.height / 2 }));
+        }
+      } else {
+        graph.forEachNode((_key, attrs) => {
+          if (Number.isFinite(attrs.x) && Number.isFinite(attrs.y)) take(sigma.graphToViewport({ x: attrs.x, y: attrs.y }));
+        });
+      }
+      if (!W || !H || !Number.isFinite(left)) {
+        void camera.reset({ duration });
+        return;
+      }
+      const inset = safeAreaRef.current?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+      // Each group's name pill sits over its block. Spaced for this screen, the frame already holds the
+      // names; otherwise, room for the top row's names above the groups, and, where a row's group is
+      // narrower than its name, for half the widest name either side.
+      const boxes = frame ? 0 : (arrangement?.boxes.length ?? 0);
+      const level = boxes ? PILL.height + PILL.gap + DOT_REACH : 0;
+      const widest = boxes ? Math.max(0, ...groupLabelsRef.current.map(pillWidth)) : 0;
+      const side = Math.min(widest / 2, W * FIT_SIDE_SHARE);
+      const areaLeft = inset.left + FIT_MARGIN + side;
+      const areaRight = W - inset.right - FIT_MARGIN - side;
+      const areaTop = inset.top + FIT_MARGIN + level;
+      const areaBottom = H - inset.bottom - FIT_MARGIN;
+      const areaW = Math.max(MIN_FIT_ROOM, areaRight - areaLeft);
+      const areaH = Math.max(MIN_FIT_ROOM, areaBottom - areaTop);
+      const state = camera.getState();
+      const factor = Math.max((right - left) / areaW, (bottom - top) / areaH, 1e-3);
+      const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, state.ratio * factor));
+      const applied = ratio / state.ratio;
+      // The case's centre goes to the clear area's centre: shift the camera by that gap, at the new zoom.
+      const centre = sigma.viewportToFramedGraph({ x: (left + right) / 2, y: (top + bottom) / 2 });
+      const middle = sigma.viewportToFramedGraph({ x: W / 2, y: H / 2 });
+      const target = sigma.viewportToFramedGraph({ x: W / 2 + ((areaLeft + areaRight) / 2 - W / 2), y: H / 2 + ((areaTop + areaBottom) / 2 - H / 2) });
+      const next = { x: centre.x - (target.x - middle.x) * applied, y: centre.y - (target.y - middle.y) * applied, ratio };
+      if (!duration) camera.setState(next);
+      else void camera.animate(next, { duration });
+    };
+    fitRef.current = fitView;
 
     /** Grouped: every document glides to its cell, each name dot to the middle of the documents
      * that mention it. Back to Connections: the force layout takes over from where they are. */
@@ -977,7 +1159,7 @@ export default function GraphCanvas({
       const camera = sigma.getCamera();
       const duration = reduced ? 0 : ARRANGE_MS;
       if (!arrangement) {
-        runLayout();
+        runLayout(false, resetCamera);
         if (resetCamera) void camera.reset({ duration });
         scheduleOverlay();
         return;
@@ -995,12 +1177,14 @@ export default function GraphCanvas({
       });
       if (!duration) {
         for (const [key, p] of Object.entries(targets)) graph.mergeNodeAttributes(key, p);
-        if (resetCamera) void camera.reset({ duration: 0 });
+        if (resetCamera) fitView(0);
         scheduleOverlay();
         return;
       }
       stopAnimation = animateNodes(graph, targets, { duration, easing: "quadraticInOut" }, () => {
         stopAnimation = null;
+        // Where the blocks end up is known only now: frame them clear of the controls.
+        if (resetCamera) fitView(FIT_SETTLE_MS);
         scheduleOverlay();
       });
       if (resetCamera) void camera.reset({ duration });
@@ -1010,14 +1194,43 @@ export default function GraphCanvas({
     arrange(appliedRef.current !== arrangementRef.current);
     light();
 
+    // Dragging a dot over the chat box lights it; let go there, the dot goes back to where it was.
+    let dotDrop: { tracker: ReturnType<typeof chatDropTracker>; from: Point; stop: () => void } | null = null;
+    const startDotDrop = (node: string) => {
+      dotDrop?.stop();
+      if (!onDropRef.current) return;
+      const tracker = chatDropTracker();
+      const move = (event: PointerEvent) => tracker.move(event.clientX, event.clientY);
+      window.addEventListener("pointermove", move);
+      dotDrop = {
+        tracker,
+        from: { x: graph.getNodeAttribute(node, "x"), y: graph.getNodeAttribute(node, "y") },
+        stop: () => {
+          window.removeEventListener("pointermove", move);
+          tracker.end();
+        },
+      };
+    };
     sigma.on("nodeDragStart", ({ node }) => {
+      startDotDrop(node);
       dragging = node;
       graph.setNodeAttribute(node, "fixed", true);
       light();
       element.style.cursor = "grabbing";
       runLayout();
     });
-    sigma.on("nodeDragEnd", ({ node }) => {
+    sigma.on("nodeDragEnd", ({ node, event }) => {
+      const drop = dotDrop;
+      dotDrop = null;
+      const at = screenPoint(event.original);
+      const dropped = !!drop && drop.tracker.end(at?.x, at?.y) && graph.hasNode(node);
+      drop?.stop();
+      if (dropped && drop) {
+        graph.mergeNodeAttributes(node, { x: drop.from.x, y: drop.from.y });
+        // The pointer is over the chat box now, so sigma never sees it leave the dot: unlight it here.
+        if (hovered === node) hovered = null;
+        onDropRef.current?.(node);
+      }
       dragging = null;
       if (graph.hasNode(node)) graph.setNodeAttribute(node, "fixed", false);
       light();
@@ -1036,8 +1249,10 @@ export default function GraphCanvas({
       sigma.getCamera().removeListener("updated", onCamera);
       if (overlayFrame) cancelAnimationFrame(overlayFrame);
       overlayRef.current = null;
+      fitRef.current = null;
       stopCardDrag?.();
       startDragRef.current = null;
+      dotDrop?.stop();
       if (zoomFrame) cancelAnimationFrame(zoomFrame);
       if (ambientFrame) cancelAnimationFrame(ambientFrame);
       ambientRef.current = null;
@@ -1069,10 +1284,12 @@ export default function GraphCanvas({
     ambientRef.current?.();
   }, [palette]);
 
-  // New fresh documents start their rings.
+  // New marks start their rings; new statuses or filters repaint the dots.
   useEffect(() => {
+    lastPoint.current = "";
+    sigmaRef.current?.refresh({ skipIndexation: true });
     ambientRef.current?.();
-  }, [freshIds]);
+  }, [freshIds, ringIds, statusOf, packIds, dimmed]);
 
   // A new grouping moves the dots (a rebuild in the same render has already done it).
   useEffect(() => {
@@ -1179,12 +1396,45 @@ export default function GraphCanvas({
     const duration = prefersReducedMotion() ? 0 : 250;
     if (action === "in") void camera.zoomIn({ duration });
     else if (action === "out") void camera.zoomOut({ duration });
+    else if (fitRef.current) fitRef.current(prefersReducedMotion() ? 0 : 350);
     else void camera.reset({ duration });
+  };
+
+  /** Flies to one item at `percent` zoom: to its card where the cards sit in clusters at that zoom. Whether
+   * they do is known only once there (too many in view, or too small to read, and the dots stay), so if they
+   * don't, it settles on the item's dot instead. */
+  const flyTo = (key: string, percent: number = CARDS_FROM_PERCENT) => {
+    const sigma = sigmaRef.current;
+    if (!sigma || !sigma.getGraph().hasNode(key)) return;
+    const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, 100 / percent));
+    const layout = cardLayoutRef.current;
+    const carded = hasCardsRef.current && !!layout && !!arrangement && percent >= CARDS_FROM_PERCENT;
+    const card = carded ? cardPosition(key, layout, draggedRef.current) : undefined;
+    const target = card ? sigma.viewportToFramedGraph(sigma.graphToViewport(card)) : sigma.getNodeDisplayData(key);
+    if (!target) return;
+    const camera = sigma.getCamera();
+    const reduced = prefersReducedMotion();
+    const settle = () => {
+      if (!card || clusteredRef.current || sigmaRef.current !== sigma || !sigma.getGraph().hasNode(key)) return;
+      // Only if the camera is still where this flight left it (no later flight, no pan or zoom since).
+      const at = camera.getState();
+      if (Math.abs(at.x - target.x) > 1e-6 || Math.abs(at.y - target.y) > 1e-6 || Math.abs(at.ratio - ratio) > 1e-6) return;
+      const dot = sigma.getNodeDisplayData(key);
+      if (!dot) return;
+      if (reduced) camera.setState({ x: dot.x, y: dot.y });
+      else void camera.animate({ x: dot.x, y: dot.y }, { duration: 250 });
+    };
+    // The overlay works out the cards on the frame after the camera stops.
+    const afterOverlay = () => window.requestAnimationFrame(() => window.requestAnimationFrame(settle));
+    if (reduced) {
+      camera.setState({ x: target.x, y: target.y, ratio });
+      afterOverlay();
+    } else void camera.animate({ x: target.x, y: target.y, ratio }, { duration: FLY_MS }).then(afterOverlay);
   };
 
   useLayoutEffect(() => {
     if (!zoomRef) return;
-    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit") };
+    zoomRef.current = { zoomIn: () => zoom("in"), zoomOut: () => zoom("out"), fit: () => zoom("fit"), flyTo };
     return () => {
       zoomRef.current = null;
     };
@@ -1214,7 +1464,10 @@ export default function GraphCanvas({
 
   return (
     <div
-      className={`relative ${className ?? ""}`}
+      className={`relative ${introHold ? "pointer-events-none opacity-0" : growing ? "graph-canvas-in" : ""} ${className ?? ""}`}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) setGrowing(false);
+      }}
       onPointerMove={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         pointer.current = { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -1225,7 +1478,7 @@ export default function GraphCanvas({
         ambientRef.current?.();
       }}
     >
-      <div className={`relative size-full ${intro ? "graph-canvas-in" : ""}`}>
+      <div className="relative size-full">
         <div ref={container} role="img" aria-label={label} className="size-full" />
         <canvas ref={ambientCanvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
       </div>
@@ -1241,7 +1494,7 @@ export default function GraphCanvas({
             selected,
             focused,
             linked,
-            dimmed: (!!look.focus && !focused && !linked && !selected) || (!!matches && !matches.has(key) && !selected),
+            dimmed: (!!look.focus && !focused && !linked && !selected) || (!!matches && !matches.has(key) && !selected) || (!!dimmed?.has(key) && !selected && !focused),
           };
           return (
             <button
@@ -1284,7 +1537,7 @@ export default function GraphCanvas({
             className="absolute left-0 top-0 z-[5] will-change-transform"
             style={{ width: focusSize.width, height: focusSize.height }}
           >
-            <div key={overlay.focus.key} className="graph-card-pop size-full" style={{ transformOrigin: overlay.focus.below ? "50% 0" : "50% 100%" }}>
+            <div key={overlay.focus.key} className="graph-card-pop size-full" style={{ transformOrigin: FOCUS_ORIGIN[overlay.focus.side] }}>
               <div className="graph-float size-full" style={floatStyle(overlay.focus.key)}>
                 {renderFocus
                   ? renderFocus(overlay.focus.key)
@@ -1293,7 +1546,7 @@ export default function GraphCanvas({
             </div>
           </div>
         )}
-        {overlay.pills.map(({ key, compact }) => {
+        {overlay.pills.map((key) => {
           const group = labelsByKey.get(key);
           if (!group) return null;
           return (
@@ -1303,11 +1556,10 @@ export default function GraphCanvas({
               type="button"
               onClick={() => zoomToGroup(key)}
               title={t("Zoom to {name}", { name: group.label })}
-              aria-label={compact ? t("Zoom to {name}", { name: group.label }) : undefined}
-              className="pointer-events-auto absolute left-0 top-0 z-[4] flex max-w-64 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-sm will-change-transform hover:border-gold"
+              className="graph-pill-in pointer-events-auto absolute left-0 top-0 z-[4] flex max-w-64 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold shadow-sm will-change-transform hover:border-gold"
             >
               <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colorAt(palette, group.color) || theme.muted }} />
-              {!compact && <span className="truncate">{group.label}</span>}
+              <span className="truncate">{group.label}</span>
               <span className="font-normal text-ink-2">{group.count}</span>
             </button>
           );

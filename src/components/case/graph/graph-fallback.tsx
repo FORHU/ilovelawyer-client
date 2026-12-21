@@ -11,15 +11,25 @@ function FallbackItem({
   caseId,
   documentId,
   name,
+  isDocument,
   onOpenDocument,
 }: {
   caseId: string;
   documentId: string;
   name: string;
+  /** A document has a file to open and links to list; a date or a missing item on the case map has neither. */
+  isDocument: boolean;
   onOpenDocument: (documentId: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  if (!isDocument) {
+    return (
+      <li className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+        <span className="truncate">{name}</span>
+      </li>
+    );
+  }
   return (
     <li className="rounded-lg border border-line bg-surface">
       <div className="flex items-center gap-2 px-3 py-2">
@@ -55,12 +65,15 @@ export function GraphFallback({
   caseId,
   graph,
   groups,
+  isDocument,
   onOpenDocument,
 }: {
   caseId: string;
   graph: DocumentGraph;
   /** The groups when grouped, in order, with their names already translated. */
   groups?: readonly { key: string; label: string; documentIds: readonly string[] }[] | null;
+  /** Whether a row is a document; every row is when not given. */
+  isDocument?: (id: string) => boolean;
   onOpenDocument: (documentId: string) => void;
 }) {
   const t = useT();
@@ -77,7 +90,14 @@ export function GraphFallback({
             {section.label && <h3 className="mb-2 font-display text-base">{section.label}</h3>}
             <ul className="space-y-2">
               {section.ids.map((id) => (
-                <FallbackItem key={id} caseId={caseId} documentId={id} name={names.get(id) ?? ""} onOpenDocument={onOpenDocument} />
+                <FallbackItem
+                  key={id}
+                  caseId={caseId}
+                  documentId={id}
+                  name={names.get(id) ?? ""}
+                  isDocument={isDocument ? isDocument(id) : true}
+                  onOpenDocument={onOpenDocument}
+                />
               ))}
             </ul>
           </section>

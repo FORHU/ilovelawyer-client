@@ -151,6 +151,8 @@ export interface GraphZoom {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  /** Flies the camera to one item, at the card zoom (180%) unless `percent` says otherwise. */
+  flyTo?: (key: string, percent?: number) => void;
 }
 
 function Divider({ className = "" }: { className?: string }) {
@@ -172,6 +174,7 @@ export function GraphToolbar({
   onPickGroup,
   lead,
   groupBy,
+  filters,
   zoom,
   shifted = false,
   selection,
@@ -192,10 +195,13 @@ export function GraphToolbar({
   lead?: ReactNode;
   /** The "Group by" menu, first in the bar. */
   groupBy?: ReactNode;
+  /** Quick filters (the case map's Needs you and Today), after Group by. */
+  filters?: ReactNode;
   /** The zoom buttons' actions and level. */
   zoom?: GraphZoom;
   /** A panel is open on the right: the bar centres on the space left of it. */
-  shifted?: boolean;
+  /** A panel is open on the right: the item panel (true) or the narrower assistant panel. */
+  shifted?: boolean | "assistant";
   /** The selected dot's pill, under the bar. */
   selection?: ReactNode;
   /** The groups drawn now, by name and colour place; the graph's own groups when not given. */
@@ -262,8 +268,14 @@ export function GraphToolbar({
         }}
         placeholder={t("Search documents and names")}
         aria-label={t("Search documents and names")}
-        className="h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 pr-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none"
+        className={`h-full w-full min-w-0 text-ellipsis bg-transparent pl-9 text-sm outline-none placeholder:text-ink-2 placeholder:text-ellipsis [&::-webkit-search-cancel-button]:appearance-none ${found != null ? "pr-32" : "pr-9"}`}
       />
+      {/* The count sits in the field, so it never covers a group's name under the bar. Read out as it changes. */}
+      {found != null && (
+        <span role="status" className="pointer-events-none absolute right-10 whitespace-nowrap text-xs text-ink-2">
+          {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
+        </span>
+      )}
       {state.query && (
         <button
           type="button"
@@ -278,13 +290,15 @@ export function GraphToolbar({
     </div>
   );
 
-  const centre = shifted ? "left-1/2 md:left-[calc((100%-24rem)/2)]" : "left-1/2";
+  const centre =
+    shifted === "assistant" ? "left-1/2 min-[760px]:left-[calc((100%-380px)/2)]" : shifted ? "left-1/2 min-[760px]:left-[calc((100%-460px)/2)]" : "left-1/2";
   return (
     <>
       {/* The bar, top centre. */}
       <div
         role="toolbar"
         aria-label={t("Graph controls")}
+        data-graph-chrome="top"
         className={`absolute top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)] transition-[left] duration-500 ${centre}`}
       >
         {lead && (
@@ -299,15 +313,21 @@ export function GraphToolbar({
             <Divider />
           </>
         )}
+        {filters && (
+          <>
+            {filters}
+            <Divider />
+          </>
+        )}
         {zoom && (
           <>
-            <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden sm:grid`}>
+            <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={`${ROUND} hidden min-[760px]:grid`}>
               <Minus aria-hidden className="size-4" />
             </button>
-            <span aria-live="polite" className="hidden min-w-12 text-center text-xs tabular-nums text-ink-2 sm:block">
+            <span aria-live="polite" className="hidden min-w-12 text-center text-xs tabular-nums text-ink-2 min-[760px]:block">
               {zoom.percent}%
             </span>
-            <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden sm:grid`}>
+            <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={`${ROUND} hidden min-[760px]:grid`}>
               <Plus aria-hidden className="size-4" />
             </button>
             <button
@@ -344,6 +364,19 @@ export function GraphToolbar({
               className="absolute right-0 top-full z-20 mt-3 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-1 rounded-2xl border border-line bg-surface p-2 text-sm shadow-lg"
             >
               {search}
+              {zoom && (
+                // Under 760px the zoom steps live here; the bar keeps Fit.
+                <div className="flex min-h-11 items-center gap-1 rounded-xl px-1 min-[760px]:hidden">
+                  <span className="flex-1 px-2 text-ink-2">{t("Zoom")}</span>
+                  <button type="button" onClick={zoom.zoomOut} aria-label={t("Zoom out")} title={t("Zoom out")} className={ROUND}>
+                    <Minus aria-hidden className="size-4" />
+                  </button>
+                  <span className="min-w-12 text-center text-xs tabular-nums text-ink-2">{zoom.percent}%</span>
+                  <button type="button" onClick={zoom.zoomIn} aria-label={t("Zoom in")} title={t("Zoom in")} className={ROUND}>
+                    <Plus aria-hidden className="size-4" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -373,17 +406,12 @@ export function GraphToolbar({
         </div>
       </div>
 
-      {/* Under the bar: the selection's pill, then found counts, read out as they change. */}
-      {(selection || found != null) && (
+      {/* Under the bar: the selection's pill, beneath the bar's menus (More, Group by) where they open over it. */}
+      {selection && (
         <div
-          className={`absolute top-[4.75rem] z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
+          className={`absolute top-[4.75rem] z-[9] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2 transition-[left] duration-500 ${centre}`}
         >
           {selection}
-          {found != null && (
-            <span role="status" className="rounded-full bg-surface px-3 py-1 text-xs text-ink-2 shadow-sm">
-              {found === 0 ? t("Nothing found") : t("{count} found", { count: String(found) })}
-            </span>
-          )}
         </div>
       )}
 

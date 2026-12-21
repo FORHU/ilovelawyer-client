@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownUp, ChevronRight, FileText, FolderPlus, MoreHorizontal, Plus, Search, X } from "lucide-react";
+import { Archive, ArrowDownUp, ChevronRight, Trash2, FileText, FolderPlus, MoreHorizontal, Plus, Search, X } from "lucide-react";
 import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
@@ -13,10 +13,9 @@ import { cn } from "@/lib/cn";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel, type Case } from "@/lib/types";
 import { DraftsSection } from "./drafts";
-import { PendingCases } from "./pending-cases";
+import { PendingCasesList } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, PAGE_SIZE, notesLine, useCasesList, type CaseMenuItem, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
-import { useSite } from "@/components/site/site-provider";
 import { currentLang, currentLocale } from "@/lib/i18n/translate";
 
 // "12 Nov", or "11월 12일" in Korean.
@@ -26,8 +25,6 @@ const shortDate = (iso: string) => new Intl.DateTimeFormat(currentLocale(), { da
 function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean; request?: string; onMenu: () => void }) {
   const note = notesLine(c.notes);
   const t = useT();
-  // KR clients don't pay, so a case's credits mean nothing to them.
-  const kr = useSite().code === "KR";
   const docs = c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length });
   const body = (
     <>
@@ -40,7 +37,6 @@ function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean
           <FileText size={12} aria-hidden="true" />
           {docs}
         </span>
-        {!kr && <span className="tabular-nums">{t("{n} credits", { n: c.credits })}</span>}
       </span>
       <span className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[13px]">
         <span className={cn("font-medium", request ? "text-gold" : "text-muted")}>{request ?? (archived ? t("Archived") : t("No lawyer request"))}</span>
@@ -92,13 +88,14 @@ export function CasesListMobile() {
   const [sorting, setSorting] = useState(false);
   const { status, list, searching } = v;
   const t = useT();
-  const { aiUnlimited } = useSite();
 
   if (v.hidden) return <div className="flex-1" />;
 
   const items: CaseMenuItem[] = menuFor ? v.menuFor(menuFor) : [];
-  const remaining = v.rows.length - v.shownThrough.length;
-  const showControls = v.total > 0 || status === "ARCHIVED" || searching;
+  /** Active or Archived: the case cards. Pending deletion draws its own list. */
+  const caseList = status !== "PENDING";
+  const remaining = caseList ? v.rows.length - v.shownThrough.length : 0;
+  const tabs = v.showPendingTab ? (["ACTIVE", "ARCHIVED", "PENDING"] as const) : (["ACTIVE", "ARCHIVED"] as const);
   const sortWords = v.sort.order === "asc" ? t("{field}, oldest first", { field: t(SORT_LABELS[v.sort.field]) }) : t("{field}, newest first", { field: t(SORT_LABELS[v.sort.field]) });
 
   return (
@@ -107,85 +104,88 @@ export function CasesListMobile() {
         <div className="flex flex-col gap-4 px-4 pb-6 pt-5">
           <div>
             <h1 className="font-display text-[28px] font-normal leading-[1.1] tracking-[-0.02em]">{t("Your cases")}</h1>
-            <p data-tour="cases-credits" className="mt-1.5 text-[14px] leading-[1.45] text-ink-2">
-              {aiUnlimited
-                ? t("{count}. Each case is free.", { count: v.count })
-                : t("{count}. Each case is free and includes {included} chat credits.", { count: v.count, included: v.included })}
+            <p data-tour="cases-count" className="mt-1.5 text-[14px] leading-[1.45] text-ink-2">
+              {t("{count}. Each case is free.", { count: v.count })}
             </p>
           </div>
 
-          {showControls && (
-            <div className="flex flex-col gap-3">
-              <div role="group" aria-label={t("Which cases")} className="grid grid-cols-2 rounded-full border border-line bg-subtle p-1">
-                {(["ACTIVE", "ARCHIVED"] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={status === s}
-                    onClick={() => v.switchStatus(s)}
-                    data-no-tap
-                    className={cn(
-                      "h-10 rounded-full border text-[14px] font-medium transition-colors",
-                      status === s ? "border-line bg-surface text-ink shadow-sm" : "border-transparent text-muted",
-                    )}
-                  >
-                    {s === "ACTIVE" ? t("Active") : t("Archived")}
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative flex items-center">
-                <Search size={18} className="pointer-events-none absolute left-4 text-muted" aria-hidden="true" />
-                <input
-                  type="search"
-                  enterKeyHint="search"
-                  value={v.search}
-                  onChange={(e) => v.updateSearch(e.target.value)}
-                  placeholder={t("Search your cases")}
-                  aria-label={t("Search your cases")}
-                  className="box-border h-12 w-full rounded-full border border-line-input bg-surface pl-11 pr-11 text-base text-ink outline-none transition-colors focus:border-ink-2 [&::-webkit-search-cancel-button]:hidden"
-                />
-                {searching && (
-                  <button
-                    type="button"
-                    aria-label={t("Clear search")}
-                    onClick={() => v.updateSearch("")}
-                    data-no-tap
-                    className="absolute right-1 flex size-11 items-center justify-center rounded-full text-muted active:bg-chip"
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[13px] text-muted" aria-live="polite">
-                  {searching ? (v.rows.length === 1 ? t("{n} match", { n: 1 }) : t("{n} matches", { n: v.rows.length })) : ""}
-                </span>
+          <div className="flex flex-col gap-3">
+            <div role="group" aria-label={t("Which cases")} className={cn("grid rounded-full border border-line bg-subtle p-1", tabs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+              {tabs.map((s) => (
                 <button
+                  key={s}
                   type="button"
-                  onClick={() => setSorting(true)}
-                  aria-haspopup="dialog"
-                  aria-label={t("Sort: {sort}. Change", { sort: sortWords })}
+                  aria-pressed={status === s}
+                  onClick={() => v.switchStatus(s)}
                   data-no-tap
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[14px] font-medium text-ink-2 active:bg-chip"
+                  className={cn(
+                    "min-h-10 rounded-full border px-1 font-medium leading-tight transition-colors",
+                    tabs.length === 3 ? "text-[13px]" : "text-[14px]",
+                    status === s ? "border-line bg-surface text-ink shadow-sm" : "border-transparent text-muted",
+                  )}
                 >
-                  <ArrowDownUp size={16} aria-hidden="true" />
-                  {t(SORT_LABELS[v.sort.field])} · {v.sort.order === "asc" ? t("Oldest") : t("Newest")}
+                  {s === "ACTIVE" ? t("Active") : s === "ARCHIVED" ? t("Archived") : t("Pending deletion")}
                 </button>
-              </div>
+              ))}
             </div>
-          )}
+
+            {v.showSearch && (
+              <>
+                <div className="relative flex items-center">
+                  <Search size={18} className="pointer-events-none absolute left-4 text-muted" aria-hidden="true" />
+                  <input
+                    type="search"
+                    enterKeyHint="search"
+                    value={v.search}
+                    onChange={(e) => v.updateSearch(e.target.value)}
+                    placeholder={t("Search your cases")}
+                    aria-label={t("Search your cases")}
+                    className="box-border h-12 w-full rounded-full border border-line-input bg-surface pl-11 pr-11 text-base text-ink outline-none transition-colors focus:border-ink-2 [&::-webkit-search-cancel-button]:hidden"
+                  />
+                  {searching && (
+                    <button
+                      type="button"
+                      aria-label={t("Clear search")}
+                      onClick={() => v.updateSearch("")}
+                      data-no-tap
+                      className="absolute right-1 flex size-11 items-center justify-center rounded-full text-muted active:bg-chip"
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                {caseList && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-muted" aria-live="polite">
+                      {searching ? (v.rows.length === 1 ? t("{n} match", { n: 1 }) : t("{n} matches", { n: v.rows.length })) : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSorting(true)}
+                      aria-haspopup="dialog"
+                      aria-label={t("Sort: {sort}. Change", { sort: sortWords })}
+                      data-no-tap
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[14px] font-medium text-ink-2 active:bg-chip"
+                    >
+                      <ArrowDownUp size={16} aria-hidden="true" />
+                      {t(SORT_LABELS[v.sort.field])} · {v.sort.order === "asc" ? t("Oldest") : t("Newest")}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
           {status === "ACTIVE" && !searching && <DraftsSection mobile />}
-          {status === "ACTIVE" && !searching && <PendingCases />}
+          {status === "PENDING" && <PendingCasesList mobile search={v.search} />}
 
-          {list.error && <ErrorBox message={list.error.message} />}
+          {caseList && list.error && <ErrorBox message={list.error.message} />}
           {v.restore.error && <ErrorBox message={v.restore.error.message} />}
 
-          {list.isPending && <CardSkeleton />}
+          {caseList && list.isPending && <CardSkeleton />}
 
-          {!list.isPending && !list.error && v.shownThrough.length > 0 && (
+          {caseList && !list.isPending && !list.error && v.shownThrough.length > 0 && (
             <ul className="flex flex-col gap-3">
               {v.shownThrough.map((c) => {
                 const open = v.openRequests?.get(c.id);
@@ -200,23 +200,45 @@ export function CasesListMobile() {
             </Button>
           )}
 
-          {v.emptyAll && status === "ACTIVE" && !searching && (
+          {v.emptyActive === "archived" && (
+            <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-5 py-10 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+                <Archive size={20} aria-hidden="true" />
+              </div>
+              <div className="font-display text-[22px] tracking-[-0.02em]">{t("No active cases")}</div>
+              <div className="text-[14px] leading-[1.55] text-ink-2">{t("Your archived cases are under the Archived tab.")}</div>
+              <Button variant="outline" size="lg" className="mt-1 w-full" onClick={() => v.switchStatus("ARCHIVED")}>
+                {t("View archived cases")}
+              </Button>
+            </div>
+          )}
+          {v.emptyActive === "pending" && (
+            <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-5 py-10 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
+                <Trash2 size={20} aria-hidden="true" />
+              </div>
+              <div className="font-display text-[22px] tracking-[-0.02em]">{t("No active cases")}</div>
+              <div className="text-[14px] leading-[1.55] text-ink-2">{t("A case you deleted can be restored under Pending deletion until its restore date.")}</div>
+              <Button variant="outline" size="lg" className="mt-1 w-full" onClick={() => v.switchStatus("PENDING")}>
+                {t("View pending deletion")}
+              </Button>
+            </div>
+          )}
+          {v.emptyActive === "first" && (
             <div className="flex flex-col items-center gap-3 rounded-modal border border-dashed border-line-input px-5 py-10 text-center">
               <div className="flex size-12 items-center justify-center rounded-full border border-line text-gold">
                 <FolderPlus size={20} aria-hidden="true" />
               </div>
               <div className="font-display text-[22px] tracking-[-0.02em]">{t("Create your first case")}</div>
               <div className="text-[14px] leading-[1.55] text-ink-2">
-                {aiUnlimited
-                  ? t("Each case keeps your details, documents and AI consultation in one place. Free to create.")
-                  : t("Each case keeps your details, documents and AI consultation in one place. Free to create, with {included} chat credits included.", { included: v.included })}
+                {t("Each case keeps your details, documents and AI consultation in one place. Free to create.")}
               </div>
             </div>
           )}
           {v.emptyAll && status === "ARCHIVED" && (
             <div className="py-8 text-center text-[14px] leading-[1.5] text-ink-2">{t("No archived cases. A case you archive waits here until you restore it.")}</div>
           )}
-          {!list.isPending && !list.error && !v.emptyAll && v.rows.length === 0 && (
+          {caseList && !list.isPending && !list.error && !v.emptyAll && v.rows.length === 0 && (
             <div className="py-8 text-center text-[14px] text-ink-2">{t("No cases match “{search}”.", { search: v.search.trim() })}</div>
           )}
         </div>
