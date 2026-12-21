@@ -37,10 +37,6 @@ export interface SiteConfig {
    * AGE_CONFIRMATION_REQUIRED; ilovelawyer-api#771) and asks a Google sign-up for it (the Google
    * step); on UK and PH it doesn't require it, so only this form asks. */
   asksAgeConfirmation: boolean;
-  /** A case is archived before it can be deleted, deleting an archived case is permanent at once, and a
-   * case with an open lawyer request (still up, or accepted) can't be archived. The API refuses the
-   * same (CASE_NOT_ARCHIVED, CASE_HAS_OPEN_REQUEST; FORHU/ilovelawyer-app#1087). */
-  archiveBeforeDelete: boolean;
   /** Settings offers "Close account" and the support chat runs the delete-account flow. Elsewhere the
    * client is pointed to support. */
   selfServiceAccountClosure: boolean;
@@ -62,7 +58,6 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     paysLawyerDirectly: true,
     // Every site's service is for people 18 and over.
     asksAgeConfirmation: true,
-    archiveBeforeDelete: false,
     selfServiceAccountClosure: false,
     lawyerAppUrl: lawyerAppUrl("UK"),
   },
@@ -78,7 +73,6 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     regionQuestion: false,
     paysLawyerDirectly: true,
     asksAgeConfirmation: true,
-    archiveBeforeDelete: false,
     selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("PH"),
   },
@@ -97,7 +91,6 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,
     asksAgeConfirmation: true,
-    archiveBeforeDelete: true,
     selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("KR"),
   },
