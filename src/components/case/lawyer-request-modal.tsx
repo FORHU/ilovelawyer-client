@@ -8,6 +8,7 @@ import { useSession } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
+import { checkboxClass } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { firstName } from "@/lib/format";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
@@ -233,7 +234,7 @@ function LegacyRequestForm({caseId, lawyer, kr, selective, site, consent}: {
       {kr ? <fieldset className="grid min-w-0 gap-3">
         <legend>{lawyer?.name} · {profile.data?.firmName ?? "개인 사무소"} · 등록번호 {profile.data?.registrationNumber ?? "확인 중"}</legend>
         {conflictNamesField}
-        {permissions.map(({ purpose, text }) => <label key={keyFor(purpose)} className="flex gap-2"><input type="checkbox" checked={!!choices[keyFor(purpose)]} onChange={(e) => setChoices({ ...choices, [keyFor(purpose)]: e.target.checked })} />{lawyer?.name} 변호사에게 {text}</label>)}
+        {permissions.map(({ purpose, text }) => <label key={keyFor(purpose)} className="flex items-start gap-2"><input type="checkbox" className={checkboxClass} checked={!!choices[keyFor(purpose)]} onChange={(e) => setChoices({ ...choices, [keyFor(purpose)]: e.target.checked })} /><span className="min-w-0">{lawyer?.name} 변호사에게 {text}</span></label>)}
       </fieldset> : <button
         type="button"
         role="checkbox"
