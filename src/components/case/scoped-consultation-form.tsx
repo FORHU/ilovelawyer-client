@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/site/language-provider";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { checkboxClass } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/fetch";
 import {
   issueConsentScope, useApprovalConsents, useConsentQuery, useConsultationPreview, useCreateLawyerRequestMutation,
@@ -215,7 +216,7 @@ function PurposeChecks({ wording, renewal, saving, onAccept }: { wording: Wordin
   const group = (title: string, permissions: Permission[]) => <fieldset className="grid gap-2">
     <legend className="mb-2 font-semibold">{title}</legend>
     {permissions.map(({purpose, text}) => <label key={purpose} className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={!!checked[purpose]} onChange={(e) => setChecked({...checked, [purpose]: e.target.checked})} />{text}
+      <input type="checkbox" className={checkboxClass} checked={!!checked[purpose]} onChange={(e) => setChecked({...checked, [purpose]: e.target.checked})} /><span className="min-w-0">{text}</span>
     </label>)}
   </fieldset>;
   const required = renewal ? wording.approvalPermissions : [...wording.requests, ...wording.approvalPermissions];
