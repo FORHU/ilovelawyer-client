@@ -1,5 +1,12 @@
 import { storyHandoffPage } from "@/lib/marketing/story-handoff";
 
+/** Someone who opens this address themselves (it only ever receives a post) goes to the home page of
+ * the site they're on. The Location is relative, so it stays on that host: PH, KR or UK, and
+ * whatever host a proxy in front reports. */
+export function GET() {
+  return new Response(null, { status: 307, headers: { Location: "/", "Cache-Control": "no-store" } });
+}
+
 /** Where ilovelawyer.com (ilovelawyer-web) sends a story typed there (a 307, so the browser posts it
  * here itself).
  * It goes on to sign-up; the story stays in the request body, never a URL. */

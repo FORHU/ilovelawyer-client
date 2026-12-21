@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POST } from "@/app/handoff/story/route";
+import { GET, POST } from "@/app/handoff/story/route";
 import { storyHandoffPage } from "../story-handoff";
 
 /** Runs the page's script against a stand-in tab, and says what it stored and where it went. */
@@ -54,5 +54,19 @@ describe("/handoff/story", () => {
 
   it("refuses another website's post", async () => {
     expect((await post("cross-site")).status).toBe(403);
+  });
+
+  it("sends a plain visit to the root of the same client site", () => {
+    const res = GET();
+    expect(res.status).toBe(307);
+    // A relative Location stays on whichever site was opened (PH, KR or UK), whatever host a proxy reports.
+    expect(res.headers.get("location")).toBe("/");
+    for (const host of ["ph-client.ilovelawyer.com", "kr-client.ilovelawyer.com", "uk-client.ilovelawyer.com"]) {
+      expect(new URL(res.headers.get("location")!, `https://${host}/handoff/story`).href).toBe(`https://${host}/`);
+    }
+  });
+
+  it("keeps a visit's redirect out of caches", () => {
+    expect(GET().headers.get("cache-control")).toBe("no-store");
   });
 });
