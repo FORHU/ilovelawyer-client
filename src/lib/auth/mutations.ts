@@ -28,7 +28,7 @@ import { useSession } from "./session";
 import { readSearchText } from "@/lib/marketing/search-prefill";
 import { useSite } from "@/components/site/site-provider";
 import { ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath } from "./after-sign-in";
-import { listCases } from "@/lib/cases/api";
+import { hasAnyCase } from "./has-any-case";
 import { clearConfirmations } from "@/lib/uploads/confirmation";
 
 // TanStack Query hooks for every auth call. The request functions themselves live in ./api.ts;
@@ -40,17 +40,6 @@ export { SIGNED_IN_PATH };
  * into the landing page's search box. */
 export function signedInPath() {
   return afterSignInPath({ isNewAccount: false, hasCases: null, storyIntake: false, searchText: readSearchText() });
-}
-
-/** Whether the account has a case, open or archived: one without goes on to make its first rather
- * than to an empty list. Null when it couldn't be checked (the sign-in isn't held up for it). */
-async function hasAnyCase(): Promise<boolean | null> {
-  try {
-    if ((await listCases()).length) return true;
-    return (await listCases(true)).length > 0;
-  } catch {
-    return null;
-  }
 }
 
 export const authKeys = {
