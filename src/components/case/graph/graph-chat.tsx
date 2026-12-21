@@ -309,7 +309,7 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-2.5">
         <AiMark size={22} />
-        <div className="min-w-0 flex-1 whitespace-pre-line text-sm leading-relaxed">
+        <div className="min-w-0 flex-1 whitespace-pre-line wrap-break-word text-sm leading-relaxed">
           <CitationText text={m.text} />
         </div>
       </div>

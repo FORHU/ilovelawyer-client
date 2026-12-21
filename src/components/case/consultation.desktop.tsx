@@ -111,7 +111,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   <div className="flex gap-3">
                     <AiMark />
                     <div className="flex min-w-0 flex-1 flex-col gap-2.5 text-[15px] leading-[1.7]">
-                      <div className="whitespace-pre-line">
+                      <div className="whitespace-pre-line wrap-break-word">
                         <CitationText text={m.text} />
                       </div>
                       {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}

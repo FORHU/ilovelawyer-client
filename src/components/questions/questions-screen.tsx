@@ -108,7 +108,7 @@ function AiBubble({ text, why }: { text: string; why?: string }) {
       <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-gold font-display text-[15px] leading-none text-white">
         i
       </span>
-      <div className="min-w-0 pt-0.5 text-[15.5px] leading-normal text-ink">
+      <div className="min-w-0 wrap-break-word pt-0.5 text-[15.5px] leading-normal text-ink">
         <span className="sr-only">{t("ilovelawyer AI:")} </span>
         <span className="whitespace-pre-line"><CitationText text={text} /></span>
         {why && (
