@@ -219,9 +219,9 @@ export const useDeleteCaseMutation = () => useCaseRemovalMutation(deleteCase);
 export const useDeleteCaseNow = () => useCaseRemovalMutation(deleteCaseNow);
 export const useRestorePendingCase = () => useCaseRemovalMutation(restorePendingCase);
 
-export function usePendingCases() {
+export function usePendingCases(enabled = true) {
   const userId = useUserId();
-  return useQuery({ queryKey: [...caseKeys.all(userId), "pending-deletion"], queryFn: pendingCases, enabled: !!userId });
+  return useQuery({ queryKey: [...caseKeys.all(userId), "pending-deletion"], queryFn: pendingCases, enabled: !!userId && enabled });
 }
 export const useUnarchiveCaseMutation = () => useCaseRemovalMutation(unarchiveCase);
 

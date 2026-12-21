@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { ArrowRight, Check, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -54,42 +55,47 @@ export function ReadinessBanner({
             {fromApi ? t("{met} of {total} things a lawyer needs", { met, total: criteria.length }) : t("{met} of {total} basics covered", { met, total: criteria.length })}
           </span>
         </div>
+        {/* Bars and labels are two rows on the same column track, so each label starts at its own
+         * bar's left edge. On the phone those columns are too narrow to read a label in, so only
+         * the bars keep the row and the labels stack one per line underneath. */}
         <div
-          className="grid gap-1"
-          style={{
-            gridTemplateColumns: `repeat(${criteria.length}, minmax(0, 1fr))`,
-          }}
-          aria-hidden
+          className="flex flex-col gap-2"
+          style={{ "--readiness-cols": criteria.length } as CSSProperties}
         >
-          {criteria.map((cr) => (
-            <span
-              key={cr.key}
-              className={cn(
-                "h-1.5 rounded-full",
-                cr.met ? "bg-gold" : "bg-line",
-              )}
-            />
-          ))}
+          <div
+            className="grid grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))] gap-1"
+            aria-hidden
+          >
+            {criteria.map((cr) => (
+              <span
+                key={cr.key}
+                className={cn(
+                  "h-1.5 rounded-full",
+                  cr.met ? "bg-gold" : "bg-line",
+                )}
+              />
+            ))}
+          </div>
+          <ul className="grid grid-cols-1 justify-items-start gap-1 md:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]">
+            {criteria.map((cr) => (
+              <li
+                key={cr.key}
+                className={cn(
+                  "flex max-w-full items-center gap-1 break-words rounded-full px-2 py-1 text-xs",
+                  cr.met
+                    ? "bg-success-bg text-success-ink"
+                    : "border border-dashed border-line-input text-ink",
+                )}
+              >
+                {cr.met && <Check size={12} strokeWidth={2.5} className="shrink-0" aria-hidden />}
+                {fromApi ? cr.label : t(cr.label)}
+                <span className="sr-only">
+                  {cr.met ? t(" — done") : t(" — still needed")}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="flex flex-wrap gap-1">
-          {criteria.map((cr) => (
-            <li
-              key={cr.key}
-              className={cn(
-                "flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs",
-                cr.met
-                  ? "bg-success-bg text-success-ink"
-                  : "border border-dashed border-line-input text-ink",
-              )}
-            >
-              {cr.met && <Check size={12} strokeWidth={2.5} aria-hidden />}
-              {fromApi ? cr.label : t(cr.label)}
-              <span className="sr-only">
-                {cr.met ? t(" — done") : t(" — still needed")}
-              </span>
-            </li>
-          ))}
-        </ul>
       </div>
 
       <div className="flex min-w-[240px] flex-[1_1_240px] flex-col items-start gap-2.5">

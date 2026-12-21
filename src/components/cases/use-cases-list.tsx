@@ -12,8 +12,6 @@ import { toast } from "@/lib/toast";
 import { areasLabel, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
-import { useSite } from "@/components/site/site-provider";
-import { offersDelete } from "@/lib/cases/removal";
 import { usePendingCases } from "@/lib/cases/queries";
 import { msg } from "@/lib/i18n/msg";
 import { formatDayLocal } from "@/lib/format";
@@ -68,7 +66,6 @@ export function useCasesList() {
   const list = status === "ARCHIVED" ? archived : active;
   const { data: openRequests } = useOpenLawyerRequestsQuery();
   const restore = useUnarchiveCaseMutation();
-  const { archiveBeforeDelete } = useSite();
 
   // Landing here with no cases at all (open, pending deletion or archived, as at sign-in) goes
   // straight to the chat that starts one (lib/landing.ts). Until the lists have loaded, and while
@@ -88,8 +85,8 @@ export function useCasesList() {
   const hidden = landing && (active.isPending || (activeEmpty && archived.isPending) || noCases);
 
   const total = active.data?.length ?? 0;
-  // A site that archives before it deletes (KR) deletes at once: it has no Pending deletion.
-  const pendingCount = archiveBeforeDelete ? 0 : (pending.data?.length ?? 0);
+  // Every tenant holds a deleted case for 30 days, so every tenant can have cases waiting here (#902).
+  const pendingCount = pending.data?.length ?? 0;
   const hasPending = pendingCount > 0;
   // The tab stays while it is open, so restoring the last case there doesn't pull it away.
   const showPendingTab = hasPending || status === "PENDING";
@@ -137,10 +134,8 @@ export function useCasesList() {
       ? [
           { label: t("Edit details"), icon: <Pencil size={14} />, onSelect: () => setEditing(c) },
           { label: t("Archive case"), icon: <Archive size={14} />, onSelect: () => setRemoving({ c, mode: "archive" }) },
-          // An archive-first site (KR) deletes only from Archived.
-          ...(offersDelete(archiveBeforeDelete, "ACTIVE")
-            ? [{ label: t("Delete case"), icon: <Trash2 size={14} />, onSelect: () => setRemoving({ c, mode: "delete" }), danger: true }]
-            : []),
+          // Delete is offered from Active and from Archived alike, on every tenant (#902).
+          { label: t("Delete case"), icon: <Trash2 size={14} />, onSelect: () => setRemoving({ c, mode: "delete" }), danger: true },
         ]
       : [
           {

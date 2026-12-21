@@ -8,125 +8,20 @@ import { ErrorBox } from "@/components/ui/banner";
 import { Modal } from "@/components/ui/modal";
 import { ApiError } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
-import { useArchiveCaseMutation, useDeleteCaseMutation } from "@/lib/cases/queries";
-import { invalidateLawyerRequests, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
-import { ARCHIVE_BLOCK_TEXT, archiveBlockFor, archiveBlockFromCode, type ArchiveBlock } from "@/lib/cases/removal";
+import { isErasureUnavailable, useArchiveCaseMutation, useDeleteCaseMutation, useDeleteCaseNow } from "@/lib/cases/queries";
+import { invalidateLawyerRequests } from "@/lib/lawyer-requests/api";
 import { toast } from "@/lib/toast";
 import type { Case } from "@/lib/types";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
-import { isErasureUnavailable, useDeleteCaseNow } from "@/lib/cases/queries";
 
 export type RemoveMode = "archive" | "delete";
 
-/** Setting a case aside, or deleting it, with the consequences said first. Mounted only while open. */
+/** Setting a case aside, or deleting it, with the consequences said first. Mounted only while open.
+ * The same on every tenant (#902): archiving is never a step on the way to deleting, so there is one
+ * modal for each, not a flow per site. */
 export function RemoveCaseModal(props: { c: Case; mode: RemoveMode; onClose: () => void }) {
-  const site = useSite();
-  if (site.archiveBeforeDelete) return props.mode === "archive" ? <ArchiveFirstArchiveModal {...props} /> : <PermanentDeleteModal {...props} />;
   return <DefaultRemoveCaseModal {...props} />;
-}
-
-/** Archiving on an archive-first site (KR, #1087): refused while the case has an open lawyer request,
- * which is never withdrawn on the client's behalf. Says so before the button rather than after. */
-function ArchiveFirstArchiveModal({ c, onClose }: { c: Case; onClose: () => void }) {
-  const router = useRouter();
-  const t = useT();
-  const archive = useArchiveCaseMutation();
-  const request = useOpenLawyerRequestQuery(c.id);
-  const [refused, setRefused] = useState<ArchiveBlock | null>(null);
-  const [error, setError] = useState("");
-  const block = refused ?? archiveBlockFor(request.data);
-
-  const confirm = () => {
-    setError("");
-    archive.mutate(c.id, {
-      onSuccess: () => {
-        toast.success(t("Case archived. You can restore it from your cases list."));
-        onClose();
-        router.push("/cases");
-      },
-      onError: (err) => {
-        const code = err instanceof ApiError ? err.code : undefined;
-        const blocked = archiveBlockFromCode(code);
-        if (blocked) setRefused(blocked);
-        else setError(err instanceof Error ? err.message : t("That didn't work. Try again."));
-      },
-    });
-  };
-
-  return (
-    <Modal open onClose={onClose} locked={archive.isPending} title={block ? t("This case can't be archived") : t("Archive this case?")} subtitle={c.title}>
-      {block ? (
-        <p className="text-[13.5px] leading-[1.5] text-ink-2">{t(ARCHIVE_BLOCK_TEXT[block])}</p>
-      ) : (
-        <p className="text-[13.5px] leading-[1.5] text-ink-2">
-          {t("The case moves out of your list and stays safe, with its chat and documents. You can restore it any time, or delete it permanently from Archived.")}
-        </p>
-      )}
-      {error && <ErrorBox message={error} />}
-      <div className="flex justify-end gap-2.5">
-        <Button variant="outline" onClick={onClose} disabled={archive.isPending}>
-          {block ? t("Close") : t("Cancel")}
-        </Button>
-        {block ? (
-          <Button
-            variant="primary"
-            onClick={() => {
-              onClose();
-              router.push(`/cases/${c.id}?tab=lawyer`);
-            }}
-          >
-            {t("Open the Lawyer tab")}
-          </Button>
-        ) : (
-          <Button variant="primary" onClick={confirm} disabled={archive.isPending || request.isPending}>
-            {archive.isPending ? t("Working…") : t("Archive case")}
-          </Button>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-/** Deleting an archived case on an archive-first site (KR, #1087): permanent at once, after a plain
- * Yes / No, like the lawyer app's Delete Case. */
-function PermanentDeleteModal({ c, onClose }: { c: Case; onClose: () => void }) {
-  const t = useT();
-  const remove = useDeleteCaseNow();
-  const [error, setError] = useState("");
-
-  const confirm = () => {
-    setError("");
-    remove.mutate(c.id, {
-      onSuccess: () => {
-        toast.success(t("Case deleted."));
-        onClose();
-      },
-      onError: (err) => {
-        // The chats couldn't be erased: nothing was deleted, and the case is still archived. (apiFetch
-        // hides a 5xx's own message, so this says it.)
-        if (isErasureUnavailable(err)) return setError(t("We couldn't delete this case right now. Nothing was deleted. Try again later."));
-        setError(err instanceof Error ? err.message : t("That didn't work. Try again."));
-      },
-    });
-  };
-
-  return (
-    <Modal open onClose={onClose} locked={remove.isPending} title={t("Are you sure you want to delete this case?")} subtitle={c.title}>
-      <p className="text-[13.5px] leading-[1.5] text-ink-2">
-        {t("This archived case, its chat and its documents will be permanently deleted. This can't be undone.")}
-      </p>
-      {error && <ErrorBox message={error} />}
-      <div className="flex justify-end gap-2.5">
-        <Button variant="outline" onClick={onClose} disabled={remove.isPending}>
-          {t("No")}
-        </Button>
-        <Button variant="danger" onClick={confirm} disabled={remove.isPending}>
-          {remove.isPending ? t("Deleting…") : t("Yes, delete")}
-        </Button>
-      </div>
-    </Modal>
-  );
 }
 
 function DefaultRemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMode; onClose: () => void }) {
@@ -157,7 +52,17 @@ function DefaultRemoveCaseModal({ c, mode, onClose }: { c: Case; mode: RemoveMod
         router.push("/cases");
       },
       onError: (err) => {
-        setBlockedByLawyer(err instanceof ApiError && err.code === "CASE_HAS_ACTIVE_ENGAGEMENT");
+        const blocked = err instanceof ApiError && err.code === "CASE_HAS_ACTIVE_ENGAGEMENT";
+        setBlockedByLawyer(blocked);
+        // Both of these are said here, not passed on from the API: its own text is English only, and
+        // apiFetch hides a 5xx's message altogether.
+        if (blocked) {
+          return setError(deleting
+            ? t("A lawyer has accepted this case, so it can't be deleted yet. End the engagement in the Lawyer tab first.")
+            : t("A lawyer has accepted this case, so it can't be archived. End the engagement in the Lawyer tab first."));
+        }
+        // Delete now couldn't erase the chats, so the case stayed on its 30-day hold.
+        if (isErasureUnavailable(err)) return setError(t("We couldn't delete this case right now. It's pending deletion instead — restore it from Your cases, or try again later."));
         setError(err instanceof Error ? err.message : t("That didn't work. Try again."));
       },
     });
