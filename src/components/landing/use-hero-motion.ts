@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import {
   createPaperSeeds,
+  headerClear,
   heroFace,
   layoutPapers,
   overlapsOval,
@@ -207,7 +208,7 @@ export function useHeroMotion(
         const px = rect && mx !== null ? mx - rect.left : null;
         const py = rect && my !== null ? my - rect.top : null;
         const ease = reduced ? 1 : 1 - Math.pow(0.9, dt / 16);
-        const scene = { W, H, orbit, face, copy };
+        const scene = { W, H, orbit, face, copy, top: headerClear(W, mob) };
         const target = phoneTarget(d, W, H, mob);
 
         papers.forEach((p, k) => {
