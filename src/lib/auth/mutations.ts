@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { resetLanding } from "@/lib/landing";
+import { useSentMessages } from "@/lib/cases/sent-messages";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { tr } from "@/lib/i18n/translate";
 import { toast } from "@/lib/toast";
@@ -195,6 +196,7 @@ function clearAccountData(queryClient: QueryClient) {
   useApp.getState().signOut();
   useWizard.getState().claimFor("");
   useChosenLawyer.getState().clear();
+  useSentMessages.getState().clear();
   resetLanding();
   queryClient.clear();
 }

@@ -31,6 +31,7 @@ import {
 import { runTrackedUpload, uploadFilesInChunks, type UploadHooks, type UploadPlacement } from "@/lib/uploads/upload-loop";
 import { folderOf, topLevelFolder } from "@/lib/uploads/collect-entries";
 import { createFolderTree, folderKeys } from "@/lib/cases/folders";
+import { useSentMessages } from "@/lib/cases/sent-messages";
 
 // TanStack Query hooks for the client's cases. The request functions live in ./api.ts.
 
@@ -225,13 +226,23 @@ export function usePendingCases(enabled = true) {
 }
 export const useUnarchiveCaseMutation = () => useCaseRemovalMutation(unarchiveCase);
 
+/** What was sent is kept (sent-messages.ts) so the chat can show it: here rather than in the view, so it
+ * holds when the client goes to another tab of the case meanwhile. */
 export function useSendMessageMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
     mutationFn: ({ text, documentIds }: { text: string; documentIds?: string[] }) => sendMessage(caseId, text, documentIds),
-    // The case too: sending a message updates it.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) }),
+    onMutate: (message) => useSentMessages.getState().add(caseId, message),
+    onSuccess: ({ messageId }, _message, key) => useSentMessages.getState().update(caseId, key, { messageId }),
+    onError: (_err, _message, key) => {
+      if (key) useSentMessages.getState().remove(caseId, key);
+    },
+    onSettled: async (_data, _err, _message, key) => {
+      // The case too: sending a message updates it.
+      await queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
+      if (key) useSentMessages.getState().update(caseId, key, { settled: true });
+    },
   });
 }
 
