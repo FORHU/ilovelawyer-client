@@ -294,13 +294,15 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
     </div>
   );
   if (m.role === "user") {
+    // Nothing left of it to show (see sent-messages.ts).
+    if (!m.text.trim() && !chipRow) return null;
     // The item it was about, when no chip can stand for it (two items share its title, or it left the map).
     const about = aboutOf(m.text);
     const aboutShown = !about || chips.some((chip) => chip.title.trim().replace(/\[/g, "(").replace(/\]/g, ")").toLowerCase() === about.toLowerCase());
     return (
       <div className="flex flex-col items-end gap-1.5">
         {!aboutShown && <span className="max-w-full truncate rounded-full bg-chip px-2.5 py-1 text-xs text-ink-2">{about}</span>}
-        <div className="max-w-[85%] whitespace-pre-line rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-sm leading-relaxed">{withoutAbout(m.text)}</div>
+        {m.text.trim() && <div className="max-w-[85%] whitespace-pre-line wrap-break-word rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-sm leading-relaxed">{withoutAbout(m.text)}</div>}
         {chipRow}
       </div>
     );

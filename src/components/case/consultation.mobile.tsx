@@ -15,6 +15,7 @@ import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { hasNothingToShow } from "@/lib/cases/sent-messages";
 import { cn } from "@/lib/cn";
 import { caseRegion, type Case } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
@@ -72,15 +73,17 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {messages.map((m) =>
-              m.role === "user" ? (
+              hasNothingToShow(m) ? null : m.role === "user" ? (
                 <div key={m.id} className="group flex flex-col gap-2">
                   <div className="flex max-w-[92%] flex-col items-end gap-1.5 self-end">
                     <div className="flex items-center">
                       <MessageMenu m={m} consultation={consultation} />
-                      <div className="min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]">
-                        <span className="sr-only">{t("You: ")}</span>
-                        {m.text}
-                      </div>
+                      {m.text.trim() && (
+                        <div className="min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]">
+                          <span className="sr-only">{t("You: ")}</span>
+                          {m.text}
+                        </div>
+                      )}
                     </div>
                     {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
                     {(m.documentIds ?? []).length > 0 && (
