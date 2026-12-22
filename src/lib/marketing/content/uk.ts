@@ -14,7 +14,7 @@ const DESCRIPTION =
 export const UK_CONTENT: LandingContent = {
   htmlLang: "en",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "en_GB", siteName: "ilovelawyer" },
-  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start your case", menu: "Menu" },
+  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start your case", myCases: "My cases", menu: "Menu" },
   checklist: {
     link: "View the preparation guide",
     heading: "Prepare for your first solicitor appointment",
