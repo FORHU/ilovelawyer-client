@@ -119,7 +119,7 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
     {draft.source === "FILE" && kindOf(draft.name) === PHOTO && (
       <div className="self-start">
         {kr ? <FilePicker accept=".pdf,.txt" onPick={files => e.upload(files)}>
-          {open => <Button variant="soft" size="sm" disabled={!e.online} onClick={open}>{t("Choose a saved email (PDF or text)")}</Button>}
+          {open => <Button variant="soft" size="sm" className="h-auto! min-h-[38px] max-w-full whitespace-normal! py-2" disabled={!e.online} onClick={open}>{t("Choose a saved email (PDF or text)")}</Button>}
         </FilePicker> : <Button variant="soft" size="sm" disabled={!e.online} onClick={() => e.openEmail(null)}>{t("Find the original email")}</Button>}
       </div>
     )}

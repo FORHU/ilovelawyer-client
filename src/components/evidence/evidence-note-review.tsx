@@ -21,7 +21,7 @@ export function EvidenceNoteReview({ caseId, document: doc, outlined = false }: 
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return <div className="min-w-0">
-    <Button ref={trigger} type="button" variant={outlined ? "soft" : "quiet"} size="sm" className={outlined ? "h-auto! min-h-[38px] max-w-full py-2 text-left [overflow-wrap:anywhere]" : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>{t("Review note for {name}", { name: doc.name })}</Button>
+    <Button ref={trigger} type="button" variant={outlined ? "soft" : "quiet"} size="sm" className={outlined ? "h-auto! min-h-[38px] max-w-full whitespace-normal! py-2 text-left [overflow-wrap:anywhere]" : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>{t("Review note for {name}", { name: doc.name })}</Button>
     {open && <ReviewFields key={doc.id} caseId={caseId} doc={doc} close={() => { setOpen(false); trigger.current?.focus(); }} />}
   </div>;
 }
