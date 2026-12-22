@@ -81,7 +81,8 @@ export function HeroFrame({
         style={{ background: "linear-gradient(180deg, rgba(5,4,3,.88) 0%, rgba(5,4,3,.55) 55%, rgba(5,4,3,0) 100%)" }}
       />
       <HeroCopy ref={copy} headline={model.headline} search={model.search} reduced={model.reduced} style={copyStyle} />
-      {!model.reduced && (
+      {/* On a phone it would cover the disclaimer and the papers: the hero comes to rest by itself there (hero-rest.ts). */}
+      {!mob && !model.reduced && (
         <button
           type="button"
           onClick={model.togglePaused}
