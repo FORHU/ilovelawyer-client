@@ -157,15 +157,23 @@ export const overlapsOval = (x: number, y: number, w: number, h: number, F: Oval
 export const overlapsRect = (x: number, y: number, w: number, h: number, c: Rect, gap: number) =>
   x + w / 2 > c.l - gap && x - w / 2 < c.r + gap && y + h / 2 > c.t - gap && y - h / 2 < c.b + gap;
 
-/** Where a resting paper sits at this point in the orbit, moved off the face and the copy. */
+/** Below 1024px the desktop header's row of links and buttons spans most of the width, so resting
+ * papers keep clear of its 64px band (plus a little air). At 1024px and up, and on a phone, where
+ * the bar is mostly empty, they may slide under it as before. */
+export function headerClear(W: number, mob: boolean): number {
+  return !mob && W < 1024 ? 72 : 0;
+}
+
+/** Where a resting paper sits at this point in the orbit, moved off the face and the copy. `top`
+ * keeps it below the header where the bar is crowded (a narrow desktop window or a tablet). */
 export function paperHomePosition(
   home: PaperHome,
   angle: number,
   w: number,
   h: number,
-  frame: { W: number; H: number; orbit: Orbit; face: Oval; copy: Rect },
+  frame: { W: number; H: number; orbit: Orbit; face: Oval; copy: Rect; top?: number },
 ): [number, number] {
-  const { W, H, orbit: O, face: F, copy: c } = frame;
+  const { W, H, orbit: O, face: F, copy: c, top = 0 } = frame;
   const th = home.th0 + angle;
   let x = O.cx + home.rn * O.rx * Math.cos(th);
   let y = O.cy + home.rn * O.ry * Math.sin(th);
@@ -201,6 +209,8 @@ export function paperHomePosition(
   x = Math.max(w * 0.35, Math.min(W - w * 0.35, x));
   y = Math.max(70 + h * 0.3, Math.min(H + h * 0.05, y));
   push();
+  // A paper's top edge (with room for its tilt) stays below `top`, the header's band, when given.
+  if (top > 0) y = Math.max(y, top + ph * 0.55);
   return [x, y];
 }
 

@@ -28,7 +28,7 @@ const DISCLAIMER =
 export const KR_CONTENT: LandingContent = {
   htmlLang: "ko",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "ko_KR", siteName: "ilovelawyer" },
-  nav: { how: "이용 방법", faq: "자주 묻는 질문", signIn: "로그인", start: "사건 시작하기", menu: "메뉴" },
+  nav: { how: "이용 방법", faq: "자주 묻는 질문", signIn: "로그인", start: "사건 시작하기", myCases: "내 사건", menu: "메뉴" },
   checklist: {
     link: "준비 목록 보기",
     heading: "변호사 상담 전 무엇을 준비해야 할까요?",

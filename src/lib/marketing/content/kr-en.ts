@@ -22,7 +22,7 @@ const DISCLAIMER =
 export const KR_EN_CONTENT: LandingContent = {
   htmlLang: "en",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "en_US", siteName: "ilovelawyer" },
-  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start a case", menu: "Menu" },
+  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start a case", myCases: "My cases", menu: "Menu" },
   checklist: {
     link: "View the preparation checklist",
     heading: "What should I prepare before consulting a lawyer in Korea?",
