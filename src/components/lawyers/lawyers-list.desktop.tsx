@@ -54,7 +54,7 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-5 py-8 md:px-10">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col 2xl:max-w-[1440px] gap-6 px-5 py-8 md:px-10">
         <header className="flex flex-col gap-2">
           <Eyebrow muted>{t("Lawyer marketplace")}</Eyebrow>
           <h1 className="font-display text-[34px] leading-tight">{t("Find a lawyer")}</h1>
@@ -65,15 +65,10 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
           </p>
         </header>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <section className="flex flex-col gap-2 rounded-modal border border-line bg-surface p-6">
-            <h2 className="text-base font-semibold">{t("Pick a lawyer yourself")}</h2>
-            <p className="text-sm leading-[1.6] text-ink-2">
-              {t("Your request stays with the lawyer you choose.")}
-            </p>
-          </section>
-
-        </div>
+        <section className="flex flex-col gap-2 rounded-modal border border-line bg-surface p-6">
+          <h2 className="text-base font-semibold">{t("Pick a lawyer yourself")}</h2>
+          <p className="text-sm leading-[1.6] text-ink-2">{t("Your request stays with the lawyer you choose.")}</p>
+        </section>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
           <aside className="flex flex-col rounded-card border border-line bg-subtle lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-hidden">
@@ -186,8 +181,8 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                 </Button>
               </div>
             ) : isLoading ? (
-              <div aria-hidden className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                {Array.from({ length: 4 }).map((_, i) => (
+              <div aria-hidden className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="h-[300px] animate-pulse rounded-card bg-chip" />
                 ))}
               </div>
@@ -206,10 +201,10 @@ export function LawyersListDesktop({ v }: { v: LawyersList }) {
                     </Button>
                   </div>
                 ) : (
-                  // One column, two from xl, the same grid as the loading cards. An odd last card sits under
-                  // the first column, left-aligned like every other row (#1084). min-w-0 lets a card shrink
-                  // to the screen on a phone.
-                  <div className={cn("grid grid-cols-1 gap-4 transition-opacity xl:grid-cols-2", isPlaceholderData && "opacity-60")}>
+                  // One column, two from xl, three from 2xl (sooner, three would be ~200px each), the same grid
+                  // as the loading cards. A short last row stays left-aligned like every other row (#1084).
+                  // min-w-0 lets a card shrink to the screen on a phone.
+                  <div className={cn("grid grid-cols-1 gap-4 transition-opacity xl:grid-cols-2 2xl:grid-cols-3", isPlaceholderData && "opacity-60")}>
                     {shown.map((l) => (
                       <div key={l.id} className="flex min-w-0">
                         <LawyerCard lawyer={l} />

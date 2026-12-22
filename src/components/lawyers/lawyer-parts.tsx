@@ -2,6 +2,7 @@ import { ShieldCheck, Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { initialsOf } from "@/components/ui/misc";
 import type { LawyerRegulator } from "@/lib/lawyers/marketplace";
+import { areaName } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
@@ -62,8 +63,9 @@ export function Rating({ rating, count }: { rating: number | null; count: number
   );
 }
 
+/** A practice area in the page's language. Never squeezed or cut: put chips in a row that wraps. */
 export function AreaChip({ children }: { children: string }) {
-  return <span className="truncate whitespace-nowrap rounded-full bg-chip px-3 py-1 text-[12.5px] text-ink">{children}</span>;
+  return <span className="max-w-full shrink-0 rounded-full bg-chip px-3 py-1 text-[12.5px] text-ink">{areaName(children)}</span>;
 }
 
 /** A regulator's full name; shown through t() (KR's is the Korean Bar Association). */

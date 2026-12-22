@@ -16,7 +16,7 @@ import { KrRegistrationNote } from "./lawyer-parts";
 import { useRequestCase, type RequestCase } from "./use-request-case";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
-import { areasLabel } from "@/lib/types";
+import { areaName, areasLabel } from "@/lib/types";
 /** Why the request button is off, in words, with the step that fixes it when there is one. */
 interface BlockedReason {
   title: string;
@@ -124,7 +124,7 @@ export function RequestPanel({
     };
   } else if (theCase && availability.canRequest && !fits) {
     const caseAreas = areasLabel(theCase.areas) || t("its type of issue");
-    const handles = lawyer.practiceAreas.join(", ") || t("other areas");
+    const handles = lawyer.practiceAreas.map((a) => areaName(a)).join(", ") || t("other areas");
     blocked = {
       title: t("{name} doesn’t take cases like this one", { name }),
       // The UK's parts of the UK only on the UK: another site's lawyers take its whole country.
