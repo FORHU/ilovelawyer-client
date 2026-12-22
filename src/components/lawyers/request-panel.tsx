@@ -1,21 +1,19 @@
 "use client";
 
-import { useDirectoryCase } from "./case-route";
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Info } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { useCaseAvailability } from "@/components/lawyers/use-case-availability";
-import { useCasesQuery } from "@/lib/cases/queries";
 import { useSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { firstName } from "@/lib/format";
 import { useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
-import { firstConsultationLabel, takesCase, useMarketplaceCase, type ClientLawyer } from "@/lib/lawyers/marketplace";
+import { firstConsultationLabel, takesCase, type ClientLawyer } from "@/lib/lawyers/marketplace";
 
 import { KrRegistrationNote } from "./lawyer-parts";
+import { useRequestCase, type RequestCase } from "./use-request-case";
 import { useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 import { areasLabel } from "@/lib/types";
@@ -49,26 +47,25 @@ function BlockedNotice({ reason, onLeave }: { reason: BlockedReason; onLeave?: (
  * the case's open request says so here. On the lawyer's profile, and in the marketplace card's
  * Request modal. `available` is the profile's; a listed lawyer is always taking requests. `onLeave`
  * runs before the request form opens or a link is followed, so a modal holding this can close first.
+ * `requestCase` is passed by a page that also shows the chosen case itself; without it the panel
+ * keeps its own.
  */
 export function RequestPanel({
   lawyer,
   id,
   className,
   onLeave,
+  requestCase,
 }: {
   lawyer: ClientLawyer & { available?: boolean };
   id?: string;
   className?: string;
   onLeave?: () => void;
+  requestCase?: RequestCase;
 }) {
   const t = useT();
-  const { data: cases = [], isPending, refetch } = useCasesQuery();
-  const requestedCase = useDirectoryCase();
-  const picked = useMarketplaceCase((s) => s.caseId);
-  const [chosen, setChosen] = useState<string | null>(null);
-  // An explicit link stays bound to its case; independent browsing may choose a case.
-  const caseId = requestedCase ?? chosen ?? (cases.some((c) => c.id === picked) ? picked : null) ?? cases[0]?.id ?? null;
-  const theCase = cases.find((c) => c.id === caseId) ?? null;
+  const ownCase = useRequestCase();
+  const { cases, isPending, refetch, requestedCase, caseId, theCase, setChosen } = requestCase ?? ownCase;
   const availability = useCaseAvailability(theCase?.id ?? null);
   const { data: open } = useOpenLawyerRequestQuery(theCase?.id ?? "");
   const available = lawyer.available ?? true;

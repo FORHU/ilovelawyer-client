@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { directoryHref, useDirectoryCase } from "./case-route";
+import { directoryHref } from "./case-route";
 import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { ScreenScroller } from "@/components/shell/pull-to-refresh";
 import { Eyebrow } from "@/components/ui/misc";
+import { cn } from "@/lib/cn";
 import { formatDay, firstName } from "@/lib/format";
 import { firstConsultationLabel, toneFor, type ClientLawyerProfile } from "@/lib/lawyers/marketplace";
 import { KrRegistrationNote, AreaChip, LawyerAvatar, REGULATORS, Stars, VerifiedBadge, monthOf } from "./lawyer-parts";
 import { RequestPanel } from "./request-panel";
+import { useRequestCase } from "./use-request-case";
 
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
@@ -35,7 +37,8 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 /** The phone's lawyer profile: who they are and what a first call costs up top, the detail in
  * sections below, and Request always in reach in a bar at the bottom. */
 export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile }) {
-  const requestedCase = useDirectoryCase();
+  const requestCase = useRequestCase();
+  const { requestedCase, theCase } = requestCase;
   const t = useT();
   const kr = useSite().code === "KR";
   // A link ending in #request wants the request open: here that is the sheet. This only mounts once
@@ -60,7 +63,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
     <div className="flex min-h-0 flex-1 flex-col">
       <ScreenScroller>
         <Link href={directoryHref(requestedCase)} data-no-tap className="flex min-h-11 items-center gap-1.5 px-4 text-[13px] font-medium">
-          <ArrowLeft size={16} aria-hidden="true" /> All lawyers
+          <ArrowLeft size={16} aria-hidden="true" /> {t("All lawyers")}
         </Link>
 
         <header className="flex flex-col gap-4 px-4 pb-5 pt-1">
@@ -180,20 +183,38 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
       </ScreenScroller>
 
       {/* Always in reach: the screen above scrolls, this doesn't. */}
-      <div className="flex shrink-0 items-center gap-3 border-t border-line bg-surface px-4 py-3">
+      <div className={cn("flex shrink-0 border-t border-line bg-surface px-4 py-3", kr ? "flex-col gap-2" : "items-center gap-3")}>
         {!kr && <div className="flex min-w-0 flex-col">
           <span className="text-[12px] text-ink-2">{t("First consultation")}</span>
           <span className="truncate text-[16px] font-semibold">{firstConsultationLabel(lawyer)}</span>
         </div>}
         {kr && <KrRegistrationNote />}
-        <Button variant="dark" size="xl" className="ml-auto min-w-0 flex-1 !text-[14px]" onClick={() => setRequesting(true)} data-no-tap>
+        {kr && theCase && (
+          <div className="flex items-center gap-3 text-[14px]">
+            <span className="min-w-0 truncate">{t("Case: {title}", { title: theCase.title })}</span>
+            {/* A linked case stays bound to the request, so there is nothing to change. */}
+            {!requestedCase && (
+              <button
+                type="button"
+                aria-label={t("Change case")}
+                aria-haspopup="dialog"
+                onClick={() => setRequesting(true)}
+                data-no-tap
+                className="-my-2 flex min-h-11 shrink-0 items-center font-medium text-gold underline underline-offset-4"
+              >
+                {t("Change")}
+              </button>
+            )}
+          </div>
+        )}
+        <Button variant="dark" size="xl" className={cn("!text-[14px]", kr ? "w-full shrink-0" : "ml-auto min-w-0 flex-1")} onClick={() => setRequesting(true)} data-no-tap>
           <span className="truncate">{t("Request {name}", { name: kr ? lawyer.name : name })}</span>
         </Button>
       </div>
 
       <BottomSheet open={requesting} onClose={() => setRequesting(false)} title={t("Request {name}", { name: lawyer.name })}>
         <div className="px-3 pb-2">
-          <RequestPanel lawyer={lawyer} onLeave={() => setRequesting(false)} />
+          <RequestPanel lawyer={lawyer} requestCase={requestCase} onLeave={() => setRequesting(false)} />
         </div>
       </BottomSheet>
     </div>
