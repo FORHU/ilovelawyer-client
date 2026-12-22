@@ -253,6 +253,33 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 </button>
               )}
             </FilePicker>
+            <textarea
+              ref={textareaRef}
+              value={input}
+              rows={1}
+              onChange={(e) => setInput(e.target.value)}
+              onPaste={onPaste}
+              onKeyDown={(e) => {
+                // isComposing is true while an IME (Japanese/Chinese/Korean input, etc.) is still
+                // resolving a character — Enter there confirms the composition, it doesn't submit.
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send(input);
+                }
+              }}
+              placeholder={t("Tell me what's going on…")}
+              aria-label={t("Tell me what's going on")}
+              className="my-1.5 min-w-0 flex-1 resize-none bg-transparent px-3.5 text-[15px] leading-[1.5] text-ink outline-none"
+            />
+            <span className="mb-1.5 whitespace-nowrap self-end text-[11px] text-muted">
+              {recorder.phase === "recording"
+                ? t("Recording…")
+                : recorder.phase === "transcribing"
+                  ? t("Transcribing…")
+                  : upload.isPending || attachmentPending
+                    ? t("Uploading…")
+                    : null}
+            </span>
             {recorder.phase === "recording" ? (
               <>
                 <button
@@ -289,33 +316,6 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 <Mic size={15} />
               </button>
             )}
-            <textarea
-              ref={textareaRef}
-              value={input}
-              rows={1}
-              onChange={(e) => setInput(e.target.value)}
-              onPaste={onPaste}
-              onKeyDown={(e) => {
-                // isComposing is true while an IME (Japanese/Chinese/Korean input, etc.) is still
-                // resolving a character — Enter there confirms the composition, it doesn't submit.
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  send(input);
-                }
-              }}
-              placeholder={t("Tell me what's going on…")}
-              aria-label={t("Tell me what's going on")}
-              className="my-1.5 min-w-0 flex-1 resize-none bg-transparent px-3.5 text-[15px] leading-[1.5] text-ink outline-none"
-            />
-            <span className="mb-1.5 whitespace-nowrap self-end text-[11px] text-muted">
-              {recorder.phase === "recording"
-                ? t("Recording…")
-                : recorder.phase === "transcribing"
-                  ? t("Transcribing…")
-                  : upload.isPending || attachmentPending
-                    ? t("Uploading…")
-                    : null}
-            </span>
             {thinking ? (
               <button
                 key="stop"
@@ -325,7 +325,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 disabled={!canStop}
                 onClick={stop}
                 data-no-tap
-                className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:opacity-60"
+                className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:bg-chip disabled:text-muted"
               >
                 <Square size={13} className="fill-current" />
               </button>
@@ -336,14 +336,14 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 aria-label={t("Send")}
                 disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                 data-no-tap
-                className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:opacity-60"
+                className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:bg-chip disabled:text-muted"
               >
                 <ArrowUpRight size={14} />
               </button>
             )}
           </form>
           <div className="text-center text-[11px] text-muted">
-            {t("I collect your information and put it in order for a lawyer; I’m not a lawyer myself.")}
+            {t("I’m not a lawyer and can’t give legal advice.")}
           </div>
         </div>
       </div>

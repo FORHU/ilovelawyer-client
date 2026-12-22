@@ -105,7 +105,7 @@ function AccountTab() {
           </Button>
         ) : <Button
           variant="danger"
-          size="md"
+          size="lg"
           onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN", startFlowId: DELETE_ACCOUNT_FLOW_ID })}
         >
           {t("Close account…")}
