@@ -23,11 +23,15 @@ const variants: Record<Variant, string> = {
     "border border-dashed border-line-input text-ink-2 tracking-[1px] hover:border-line-hover",
 };
 
+/** On a phone the tall sizes (lg, xl) carry larger text: 15px, or 14px for the variants in capitals,
+ * which run wider. */
+const SENTENCE_CASE: ReadonlySet<Variant> = new Set(["dark", "soft", "quiet"]);
+
 const sizes: Record<Size, string> = {
   sm: "h-[38px] px-5 text-[11px]",
   md: "h-[42px] px-[22px] text-[11px]",
-  lg: "h-12 px-6 text-[11px]",
-  xl: "h-[52px] px-6 text-[12px]",
+  lg: "h-12 px-6 text-[11px] max-md:text-[14px]",
+  xl: "h-[52px] px-6 text-[12px] max-md:text-[14px]",
 };
 
 export function buttonClass(
@@ -35,7 +39,8 @@ export function buttonClass(
   size: Size = "md",
   className?: string,
 ) {
-  return cn(base, variants[variant], sizes[size], className);
+  const tall = size === "lg" || size === "xl";
+  return cn(base, variants[variant], sizes[size], tall && SENTENCE_CASE.has(variant) && "max-md:!text-[15px]", className);
 }
 
 /** ComponentProps, not ButtonHTMLAttributes: it carries `ref`, which React 19 passes like any prop. */
