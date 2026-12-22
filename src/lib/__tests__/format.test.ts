@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { afterEach } from "vitest";
-import { formatBytes, firstName, formatDateTime, formatDay, formatEventDate, timeAgo } from "../format";
+import { formatBytes, firstName, formatDateTime, formatDay, formatEventDate, timeAgo, titleInitials } from "../format";
 import { setCurrentLang, setCurrentLocale } from "../i18n/translate";
 
 describe("formatBytes", () => {
@@ -104,5 +104,28 @@ describe("in Korean (the KR site)", () => {
     const now = new Date("2026-11-12T12:00:00Z");
     expect(timeAgo("2026-11-12T11:55:00Z", now)).toBe("5분 전");
     expect(timeAgo("2026-11-10T12:00:00Z", now)).toBe("2일 전");
+  });
+});
+
+describe("titleInitials", () => {
+  it("takes the first letter of the first two words", () => {
+    expect(titleInitials("wage claim against Hanbit")).toBe("WC");
+    expect(titleInitials("Dismissal")).toBe("D");
+  });
+
+  it("skips punctuation", () => {
+    expect(titleInitials("[QA test] Hanbit")).toBe("QT");
+    expect(titleInitials("(draft) #12 rent")).toBe("D1");
+    expect(titleInitials("Smith & Jones")).toBe("SJ");
+  });
+
+  it("takes a whole Hangul syllable", () => {
+    expect(titleInitials("[테스트] 부당해고 상담")).toBe("테부");
+    expect(titleInitials("부당해고 상담".normalize("NFD"))).toBe("부상");
+  });
+
+  it("is empty for a title with no letter or number", () => {
+    expect(titleInitials("")).toBe("");
+    expect(titleInitials("  [ ] ")).toBe("");
   });
 });

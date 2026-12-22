@@ -17,8 +17,9 @@ import { PendingCasesList } from "./pending-cases";
 import { SORT_FIELDS, SORT_LABELS, formatDate, notesLine, useCasesList, type SortField, type SortOrder } from "./use-cases-list";
 import { useT } from "@/components/site/language-provider";
 
-/** Name, created, updated, lawyer, menu. */
-const GRID = "grid grid-cols-[minmax(180px,2fr)_104px_104px_150px_44px] items-center gap-4";
+/** Name, created, updated, lawyer, menu. Tighter below 1280px, so every column fits a tablet. */
+const GRID =
+  "grid grid-cols-[minmax(140px,1fr)_120px_120px_110px_44px] items-center gap-3 xl:grid-cols-[minmax(180px,1fr)_120px_120px_150px_44px] xl:gap-4";
 
 const toggleTrack = "flex items-center gap-1 rounded-full border border-line bg-subtle p-1";
 const toggleButton = (active: boolean) =>
@@ -81,7 +82,7 @@ export function CasesListDesktop() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-      <div className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col gap-6 px-10 pb-8 pt-8">
+      <div className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col gap-6 px-6 pb-8 pt-8 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <Eyebrow>{t("Case portfolio")}</Eyebrow>
@@ -146,7 +147,7 @@ export function CasesListDesktop() {
 
         {caseList && !list.isPending && !list.error && shown.length > 0 && (
           <div className="overflow-x-auto">
-            <div className={cn("min-w-[720px] border-b border-line px-4 py-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted", GRID)}>
+            <div className={cn("min-w-[614px] xl:min-w-[720px] border-b border-line px-4 py-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted", GRID)}>
               <span>{t("Case")}</span>
               {SORT_FIELDS.map((f) => (
                 <SortHeader key={f} field={f} sort={sort} onSort={switchSort} />
@@ -154,7 +155,7 @@ export function CasesListDesktop() {
               <span>{t("Lawyer")}</span>
               <span />
             </div>
-            <div className="min-w-[720px]">
+            <div className="min-w-[614px] xl:min-w-[720px]">
               {shown.map((c) => {
                 const openRequest = openRequests?.get(c.id);
                 const note = notesLine(c.notes);
@@ -190,8 +191,8 @@ export function CasesListDesktop() {
                       <div className="flex min-w-0 flex-col gap-1">{title}</div>
                     )}
                     <div className="contents">
-                      <span className="text-[13px] text-ink">{formatDate(c.createdAt)}</span>
-                      <span className="text-[13px] text-ink">{formatDate(c.updatedAt)}</span>
+                      <span className="whitespace-nowrap text-[13px] text-ink">{formatDate(c.createdAt)}</span>
+                      <span className="whitespace-nowrap text-[13px] text-ink">{formatDate(c.updatedAt)}</span>
                     </div>
                     <div className="contents">
                       <span className={cn("text-[13px]", openRequest ? "text-gold" : "text-muted")}>
