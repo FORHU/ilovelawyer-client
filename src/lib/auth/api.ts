@@ -105,6 +105,13 @@ export function fetchMe() {
   return apiFetch<SessionUser>("/api/users/me");
 }
 
+/** The longest name the API takes (updateMeSchema). */
+export const NAME_MAX_LENGTH = 100;
+
+export function updateName(name: string) {
+  return apiFetch<SessionUser>("/api/users/me", { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
 let restoring: Promise<void> | null = null;
 
 /** Runs once per page load: resumes the session from the refresh cookie (refresh → /users/me) when
