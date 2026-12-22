@@ -147,5 +147,14 @@
   "Uploading {n} files": "파일 {n}개 업로드 중",
   "Uploads complete": "업로드 완료",
   "Show uploads": "업로드 보기",
-  "Hide uploads": "업로드 숨기기"
+  "Hide uploads": "업로드 숨기기",
+  "Resolves:": "해결된 항목:",
+  "Processing…": "처리 중…",
+  "Couldn't be read": "읽지 못했습니다",
+  "Key fact": "핵심 사실",
+  "Goal": "원하는 결과",
+  "Worry": "걱정되는 점",
+  "Question": "질문",
+  "Upload failed": "업로드하지 못했습니다",
+  "Couldn't upload {name}. Try again.": "{name}을(를) 업로드하지 못했습니다. 다시 시도하세요."
 }

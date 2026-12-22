@@ -41,7 +41,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           </p>
         </div>
       ) : (
-        <div ref={scroller} role="log" aria-label="Interview" aria-live="polite" className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={scroller} role="log" aria-label={t("Interview")} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-4 px-4 py-4">
             {missing > 0 && !thinking && (
               <div className="flex flex-col items-center gap-2">
@@ -55,7 +55,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                   {missing === 1 ? t("1 thing still to cover. See the Overview tab, or tap to ask here") : t("{n} things still to cover. See the Overview tab, or tap to ask here", { n: missing })}
                 </button>
                 {showMissing && (
-                  <div role="group" aria-label="Still to cover" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+                  <div role="group" aria-label={t("Still to cover")} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
                     {missingGaps.map((gap) => (
                       <button
                         key={gap.id}
@@ -78,7 +78,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                     <div className="flex items-center">
                       <MessageMenu m={m} consultation={consultation} />
                       <div className="min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]">
-                        <span className="sr-only">You: </span>
+                        <span className="sr-only">{t("You: ")}</span>
                         {m.text}
                       </div>
                     </div>
@@ -88,13 +88,13 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                         {(m.documentIds ?? []).map((id) => (
                           <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[12px] text-ink-2">
                             <FileText size={11} className="shrink-0" aria-hidden="true" />
-                            <span className="truncate">{documentById.get(id)?.name ?? "Document"}</span>
+                            <span className="truncate">{documentById.get(id)?.name ?? t("Document")}</span>
                           </span>
                         ))}
                       </div>
                     )}
                     {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[13px] text-muted">You stopped this answer.</div>
+                      <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>
                     )}
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
@@ -120,7 +120,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 </div>
               ),
             )}
-            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">That didn&apos;t go through. Try asking again.</div>}
+            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">{t("That didn't go through. Try asking again.")}</div>}
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}
@@ -129,7 +129,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                answer instead. Suppressed while RegionPrompt is showing: that card already covers
                this exact question. */}
             {suggestions.length > 0 && !thinking && !regionPromptShowing && (
-              <div role="group" aria-label="Suggested replies" className="ml-[38px] flex flex-wrap gap-1.5">
+              <div role="group" aria-label={t("Suggested replies")} className="ml-[38px] flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <PromptChip key={`${s}-${i}`} onClick={() => send(s)} data-no-tap className="shrink-0 whitespace-nowrap">
                     {s}
@@ -138,11 +138,11 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {thinking && (
-              <div className="flex gap-2.5" role="status" aria-label="The assistant is typing">
+              <div className="flex gap-2.5" role="status" aria-label={t("The assistant is typing")}>
                 <AiMark size={28} />
                 <div className="flex items-center gap-1 py-2.5">
                   <TypingDots />
-                  {!connected && <span className="ml-2 text-[13px] text-muted">Reconnecting…</span>}
+                  {!connected && <span className="ml-2 text-[13px] text-muted">{t("Reconnecting…")}</span>}
                 </div>
               </div>
             )}
@@ -187,10 +187,10 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                   )}
                 >
                   <FileText size={13} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{failed ? `Couldn't read ${d?.name ?? "document"}` : (d?.name ?? "Document")}</span>
+                  <span className="truncate">{failed ? t("Couldn't read {name}", { name: d?.name ?? t("document") }) : (d?.name ?? t("Document"))}</span>
                   <button
                     type="button"
-                    aria-label={`Remove ${d?.name ?? "document"}`}
+                    aria-label={t("Remove {name}", { name: d?.name ?? t("document") })}
                     onClick={() => removeAttached(id)}
                     data-no-tap
                     className="flex size-9 shrink-0 items-center justify-center rounded-full opacity-80 active:opacity-100"
@@ -204,7 +204,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
         )}
         {recorder.error && (
           <div role="alert" className="mb-2 px-1 text-[13px] text-error">
-            {recorder.error}
+            {t(recorder.error)}
           </div>
         )}
         <form
@@ -217,14 +217,14 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           <ComposerPill>
             {recorder.phase === "recording" ? (
               <>
-                <ComposerButton onClick={recorder.cancel} aria-label="Cancel recording">
+                <ComposerButton onClick={recorder.cancel} aria-label={t("Cancel recording")}>
                   <X size={20} aria-hidden="true" />
                 </ComposerButton>
-                <div role="status" aria-label="Recording" className="flex min-h-11 flex-1 items-center justify-center gap-2.5 text-[14px]">
+                <div role="status" aria-label={t("Recording")} className="flex min-h-11 flex-1 items-center justify-center gap-2.5 text-[14px]">
                   <span aria-hidden className="size-2.5 rounded-full bg-error motion-safe:animate-pulse" />
-                  <span className="text-ink-2">Recording</span>
+                  <span className="text-ink-2">{t("Recording")}</span>
                 </div>
-                <ComposerButton tone="send" onClick={recorder.stop} aria-label="Stop and send recording">
+                <ComposerButton tone="send" onClick={recorder.stop} aria-label={t("Stop and send recording")}>
                   <Square size={16} className="fill-current" aria-hidden="true" />
                 </ComposerButton>
               </>
@@ -232,7 +232,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               <>
                 <FilePicker onPick={attach}>
                   {(open) => (
-                    <ComposerButton onClick={open} disabled={upload.isPending} aria-label="Attach a document">
+                    <ComposerButton onClick={open} disabled={upload.isPending} aria-label={t("Attach a document")}>
                       <Paperclip size={20} aria-hidden="true" />
                     </ComposerButton>
                   )}
@@ -252,12 +252,12 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 <ComposerButton
                   onClick={recorder.start}
                   disabled={thinking || upload.isPending || recorder.phase === "transcribing"}
-                  aria-label="Record a voice message"
+                  aria-label={t("Record a voice message")}
                 >
                   <Mic size={20} aria-hidden="true" />
                 </ComposerButton>
                 {thinking ? (
-                  <ComposerButton key="stop" tone="send" onClick={stop} disabled={!canStop} aria-label="Stop the answer">
+                  <ComposerButton key="stop" tone="send" onClick={stop} disabled={!canStop} aria-label={t("Stop the answer")}>
                     <Square size={16} className="fill-current" aria-hidden="true" />
                   </ComposerButton>
                 ) : (
@@ -265,7 +265,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                     key="send"
                     type="submit"
                     tone="send"
-                    aria-label="Send"
+                    aria-label={t("Send")}
                     disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                   >
                     <ArrowUp size={20} aria-hidden="true" />

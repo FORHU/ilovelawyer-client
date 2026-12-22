@@ -60,7 +60,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
             </header>
 
             <Section title={t("About")}>
-              <p className="whitespace-pre-line text-[16px] leading-[1.65]">{lawyer.bio.trim() || `${name} hasn’t written about their practice yet.`}</p>
+              <p className="whitespace-pre-line text-[16px] leading-[1.65]">{lawyer.bio.trim() || t("{name} hasn’t written about their practice yet.", { name })}</p>
               {lawyer.practiceAreas.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {lawyer.practiceAreas.map((a) => (
@@ -75,7 +75,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
                 <span className="text-ink-2">{t("First consultation")}</span>
                 <span className="font-semibold">{firstConsultationLabel(lawyer)}</span>
               </div>
-              <p className="text-[13px] text-ink-2">Agree any further fees directly with {name} before instructing them.</p>
+              <p className="text-[13px] text-ink-2">{t("Agree any further fees directly with {name} before instructing them.", { name })}</p>
             </Section>}
 
             {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
@@ -87,7 +87,7 @@ export function LawyerProfileDesktop({ lawyer }: { lawyer: ClientLawyerProfile }
                     <div className="flex flex-col items-center">
                       <span className="font-display text-[44px] leading-none">{lawyer.rating.toFixed(1)}</span>
                       <span className="text-[13px] text-ink-2">
-                        {lawyer.reviewCount} {lawyer.reviewCount === 1 ? "review" : "reviews"}
+                        {lawyer.reviewCount === 1 ? t("{n} review", { n: 1 }) : t("{n} reviews", { n: lawyer.reviewCount })}
                       </span>
                     </div>
                     <div className="flex flex-1 flex-col gap-1.5">

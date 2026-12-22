@@ -26,6 +26,12 @@ export function parseNotes(notes: string): IntakeNotes {
   return { happened: before.replace(HAPPENED, "").trim(), wants: wants.trim() };
 }
 
+/** The notes as the client wrote them, without the labels above: for showing, never for saving. */
+export function notesText(notes: string): string {
+  const { happened, wants } = parseNotes(notes);
+  return [happened, wants].filter(Boolean).join("\n\n");
+}
+
 /** Per field, in step with the API's CLIENT_CASE_NOTES_MAX_LENGTH (2000) across both. */
 export const NOTES_FIELD_MAX = 900;
 

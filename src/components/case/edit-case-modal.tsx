@@ -87,7 +87,7 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
     <Modal open onClose={onClose} locked={update.isPending} title={t("Edit case details")} subtitle={t("Changes apply to what the AI and any lawyer see from now on.")}>
       {locked && (
         <div className="rounded-input border border-line bg-subtle px-4 py-3 text-[13px] leading-[1.5] text-ink-2">
-          A lawyer is working on your request, so the type of issue, the part of the UK and the people involved can&apos;t change now.
+          {t("A lawyer is working on your request, so the type of issue, the part of the UK and the people involved can't change now.")}
         </div>
       )}
       <div className="flex flex-col gap-2">

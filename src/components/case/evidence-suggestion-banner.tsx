@@ -4,6 +4,7 @@ import { Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import type { MissingEvidenceItem } from "@/lib/types";
+import { useT } from "@/components/site/language-provider";
 
 /** #159: the one next-most-useful upload to suggest, from the case's open CaseMissingEvidence
  * gaps (lib/documents/evidence-gaps.ts, nextSuggestedGap) and CW's phrased ask for it. There's no
@@ -20,6 +21,7 @@ export function EvidenceSuggestionBanner({
   message: string | null;
   onUpload: (gapId: string, file: File) => void;
 }) {
+  const t = useT();
   if (!gap) return null;
   return (
     <div
@@ -29,14 +31,14 @@ export function EvidenceSuggestionBanner({
       <Lightbulb size={15} className="mt-px shrink-0 text-ink-2" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2.5">
         <div>
-          <span className="font-medium">Worth adding: </span>
+          <span className="font-medium">{t("Worth adding:")}</span>{" "}
           {message || gap.label}
           {gap.detail && <span className="text-ink-2"> — {gap.detail}</span>}
         </div>
         <FilePicker multiple={false} onPick={(files) => files[0] && onUpload(gap.id, files[0])}>
           {(open) => (
             <Button type="button" variant="soft" size="sm" onClick={open}>
-              Upload
+              {t("Upload")}
             </Button>
           )}
         </FilePicker>

@@ -8,6 +8,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { Eyebrow } from "@/components/ui/misc";
+import { notesText } from "@/lib/cases/notes";
 import { cn } from "@/lib/cn";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { areasLabel } from "@/lib/types";
@@ -166,7 +167,7 @@ export function CasesListDesktop() {
                       {c.others.length > 0 ? c.others.map((o) => o.name).join(" · ") : t("No other party listed")}
                     </span>
                     {note && (
-                      <span className="truncate text-[12px] text-muted" title={c.notes}>
+                      <span className="truncate text-[12px] text-muted" title={notesText(c.notes)}>
                         {note}
                       </span>
                     )}

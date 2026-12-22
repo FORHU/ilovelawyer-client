@@ -1,6 +1,7 @@
 import { apiFetch, apiFetchBlob } from "@/lib/api/fetch";
 import type { ClientBudget } from "@/lib/cases/budget";
 import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
+import { tr } from "@/lib/i18n/translate";
 
 // The client app's own routes (/api/client, ilovelawyer-api's client.route.ts). They only answer
 // a client account, and always work in that client's personal workspace, so no organization
@@ -232,5 +233,5 @@ export async function putDocumentBytes(uploadUrl: string, file: File, contentTyp
     return null;
   });
   if (put && !put.ok) console.error(`Upload of ${file.name} to S3 failed with ${put.status}`);
-  if (!put?.ok) throw new Error(`Couldn't upload ${file.name}. Try again.`);
+  if (!put?.ok) throw new Error(tr("Couldn't upload {name}. Try again.", { name: file.name }));
 }

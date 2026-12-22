@@ -37,7 +37,7 @@ export function OverviewMobile({ c, onOpenDocument, onOpenChat, onOpenLawyer }: 
     true,
   );
 
-  const empties = editableTimeline ? allEmpties.filter(section => section.title !== "Timeline") : allEmpties;
+  const empties = editableTimeline ? allEmpties.filter(section => section.title !== t("Timeline")) : allEmpties;
   return (
     <ScreenScroller>
       <div className="flex w-full flex-col gap-4 px-4 pb-[max(32px,env(safe-area-inset-bottom))] pt-4">

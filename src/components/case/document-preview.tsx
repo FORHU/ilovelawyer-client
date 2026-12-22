@@ -128,7 +128,7 @@ export function DocumentPreview({ name, url }: { name: string; url: string }) {
         <Media src={url} controls preload="metadata" aria-label={name} onError={() => setFailed(true)} className="max-h-full w-full max-w-3xl" />
         <a href={url} download={name} className="inline-flex items-center gap-1.5 text-[13px] font-medium">
           <Download size={14} aria-hidden />
-          Download
+          {t("Download")}
         </a>
       </div>
     );

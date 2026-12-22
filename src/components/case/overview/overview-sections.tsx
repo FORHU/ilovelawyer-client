@@ -58,13 +58,13 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
   };
 
   const summary = section(
-    "Summary",
+    t("Summary"),
     !!intake.summary,
-    <>Once you&apos;ve told us a bit about your case, you&apos;ll get a short AI summary of it here.</>,
+    t("Once you've told us a bit about your case, you'll get a short AI summary of it here."),
     () => (
       <SectionCard
-        title="Summary"
-        aside={<span className="rounded-full bg-chip px-2 py-0.5 text-[11px] text-ink-2">AI-written · check it against what you said</span>}
+        title={t("Summary")}
+        aside={<span className="rounded-full bg-chip px-2 py-0.5 text-[11px] text-ink-2">{t("AI-written · check it against what you said")}</span>}
       >
         <p className="font-display text-[19px] leading-[1.5] tracking-[-0.01em] text-balance">{intake.summary}</p>
       </SectionCard>
@@ -72,31 +72,31 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
   );
 
   const caseDraft = section(
-    "Case draft",
+    t("Case draft"),
     true,
     null,
     () => <SectionCard title={t("Case draft")}>{caseDraftRows(intake.formFields, t)}</SectionCard>,
   );
 
-  const timelineItems = intake.timeline.map((t, i) => (
-    <li key={`${t.id}-${i}`} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[96px_minmax(0,1fr)]">
-      <span className="text-[12.5px] text-ink-2">{t.date ? formatEventDate(t.date, t.datePrecision) : ""}</span>
+  const timelineItems = intake.timeline.map((item, i) => (
+    <li key={`${item.id}-${i}`} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[96px_minmax(0,1fr)]">
+      <span className="text-[12.5px] text-ink-2">{item.date ? formatEventDate(item.date, item.datePrecision) : ""}</span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span>{t.text}</span>
-        <SourceBadge sources={t.sources} {...sourceProps} />
+        <span>{item.text}</span>
+        <SourceBadge sources={item.sources} {...sourceProps} />
       </div>
     </li>
   ));
   const timeline = section(
-    "Timeline",
+    t("Timeline"),
     intake.timeline.length > 0,
-    <>As you tell us what happened and when, we&apos;ll put together a timeline here.</>,
+    t("As you tell us what happened and when, we'll put together a timeline here."),
     () => (
-      <SectionCard title="Timeline" className="gap-3.5">
+      <SectionCard title={t("Timeline")} className="gap-3.5">
         <ol className="flex flex-col gap-4 border-l border-line pl-[18px]">
-          {compact ? <ShowMore items={timelineItems} what="events" /> : timelineItems}
+          {compact ? <ShowMore items={timelineItems} showMore={(n) => t("Show {n} more events", { n })} /> : timelineItems}
         </ol>
-        <span className="text-[11.5px] text-ink-2">Dates show only as precisely as they were given — a month you mentioned stays a month.</span>
+        <span className="text-[11.5px] text-ink-2">{t("Dates show only as precisely as they were given — a month you mentioned stays a month.")}</span>
       </SectionCard>
     ),
   );
@@ -108,22 +108,22 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
     </li>
   ));
   const facts = section(
-    "Key facts",
+    t("Key facts"),
     intake.facts.length > 0,
-    <>Important facts you mention or that come up in your documents will be collected here.</>,
+    t("Important facts you mention or that come up in your documents will be collected here."),
     () => (
-      <SectionCard title="Key facts">
-        <ul className="flex flex-col">{compact ? <ShowMore items={factItems} what="facts" /> : factItems}</ul>
+      <SectionCard title={t("Key facts")}>
+        <ul className="flex flex-col">{compact ? <ShowMore items={factItems} showMore={(n) => t("Show {n} more facts", { n })} /> : factItems}</ul>
       </SectionCard>
     ),
   );
 
   const people = section(
-    "People involved",
+    t("People involved"),
     intake.people.length > 0,
-    <>Anyone else involved — an employer, a landlord, a witness — will show up here as you mention them.</>,
+    t("Anyone else involved — an employer, a landlord, a witness — will show up here as you mention them."),
     () => (
-      <SectionCard title="People involved">
+      <SectionCard title={t("People involved")}>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
           {intake.people.map((p, i) => (
             <li key={`${p.id}-${i}`} className="flex flex-col gap-0.5 rounded-input border border-line bg-subtle px-3.5 py-3">
@@ -138,23 +138,23 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
   );
 
   const goals = section(
-    "Your goals and concerns",
+    t("Your goals and concerns"),
     intake.goals.length > 0 || intake.concerns.length > 0,
-    <>Tell us what you&apos;re hoping for and what&apos;s worrying you, and we&apos;ll list it here for your lawyer.</>,
+    t("Tell us what you're hoping for and what's worrying you, and we'll list it here for your lawyer."),
     () => (
       <section className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5 rounded-card border border-line bg-surface px-5 py-[22px] md:px-6">
-        {intake.goals.length > 0 && <BulletColumn title="What you want" items={intake.goals} sourceProps={sourceProps} />}
-        {intake.concerns.length > 0 && <BulletColumn title="What worries you" items={intake.concerns} sourceProps={sourceProps} />}
+        {intake.goals.length > 0 && <BulletColumn title={t("What you want")} items={intake.goals} sourceProps={sourceProps} />}
+        {intake.concerns.length > 0 && <BulletColumn title={t("What worries you")} items={intake.concerns} sourceProps={sourceProps} />}
       </section>
     ),
   );
 
   const questions = section(
-    "Questions for your lawyer",
+    t("Questions for your lawyer"),
     intake.questionsForLawyer.length > 0,
-    <>Ask the AI anything you&apos;d like a lawyer&apos;s view on — it can&apos;t answer for them, but it will save the question here.</>,
+    t("Ask the AI anything you'd like a lawyer's view on — it can't answer for them, but it will save the question here."),
     () => (
-      <SectionCard title="Questions for your lawyer">
+      <SectionCard title={t("Questions for your lawyer")}>
         <ul className="flex flex-col gap-2.5">
           {intake.questionsForLawyer.map((q, i) => (
             <li key={`${q.id}-${i}`} className="flex flex-col gap-0.5 rounded-input border border-dashed border-line-input px-3.5 py-3">
@@ -168,11 +168,11 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
   );
 
   const stillNeeded = section(
-    "Still needed",
+    t("Still needed"),
     intake.missing.length > 0,
-    <>Nothing obvious is missing yet.</>,
+    t("Nothing obvious is missing yet."),
     () => (
-      <AsideCard title="Still needed">
+      <AsideCard title={t("Still needed")}>
         <ol className="flex flex-col gap-3.5">
           {intake.missing.map((g, i) => (
             <li key={`${g.id}-${i}`} className="flex gap-2.5">
@@ -183,7 +183,7 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
                 <span>{g.question}</span>
                 {g.why && <span className="text-[12.5px] text-ink-2">{g.why}</span>}
                 <button type="button" onClick={onOpenChat} className="self-start text-left text-[12.5px] font-medium text-gold underline underline-offset-2 hover:text-gold-hover">
-                  Answer in the interview →
+                  {t("Answer in the interview →")}
                 </button>
               </div>
             </li>
@@ -194,14 +194,14 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
   );
 
   const doubleCheck = section(
-    "Things to double-check",
+    t("Things to double-check"),
     intake.conflicts.length > 0,
-    <>If something you&apos;ve said doesn&apos;t match a document — or two documents disagree — we&apos;ll flag it here rather than guess which is right.</>,
+    t("If something you've said doesn't match a document — or two documents disagree — we'll flag it here rather than guess which is right."),
     () => (
       <section className="flex flex-col gap-2.5 rounded-card border border-warn-line bg-warn-bg px-[18px] py-4 text-warn-ink">
         <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
           <TriangleAlert size={14} aria-hidden />
-          Double-check
+          {t("Double-check")}
         </h3>
         <ul className="flex flex-col gap-3">
           {intake.conflicts.map((cf, i) => (
@@ -217,17 +217,17 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
 
   const deadlineList = compact ? urgentFirst(intake.deadlines) : intake.deadlines;
   const deadlines = section(
-    "Deadlines you've mentioned",
+    t("Deadlines you've mentioned"),
     intake.deadlines.length > 0,
-    <>A deadline, hearing date or time limit you or a document mentions will show up here — exactly as stated, never worked out for you.</>,
+    t("A deadline, hearing date or time limit you or a document mentions will show up here — exactly as stated, never worked out for you."),
     () => (
-      <AsideCard title="Dates you've mentioned" className="gap-2.5">
+      <AsideCard title={t("Dates you've mentioned")} className="gap-2.5">
         <ul className="flex flex-col gap-2.5">
           {deadlineList.map((d, i) => (
             <Deadline key={`${d.id}-${i}`} text={d.text} date={d.date} sources={d.sources} sourceProps={sourceProps} />
           ))}
         </ul>
-        <span className="text-[11.5px] text-ink-2">Shown exactly as stated — never worked out for you.</span>
+        <span className="text-[11.5px] text-ink-2">{t("Shown exactly as stated — never worked out for you.")}</span>
       </AsideCard>
     ),
   );
@@ -263,8 +263,9 @@ function caseDraftRows(f: IntakeFormFields, t: T) {
   );
 }
 
-/** The first few items of a long list, and a 44px button for the rest. */
-function ShowMore({ items, what }: { items: ReactNode[]; what: string }) {
+/** The first few items of a long list, and a 44px button for the rest (`showMore` words it). */
+function ShowMore({ items, showMore }: { items: ReactNode[]; showMore: (n: number) => string }) {
+  const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, COMPACT_LIST_LIMIT);
   return (
@@ -279,7 +280,7 @@ function ShowMore({ items, what }: { items: ReactNode[]; what: string }) {
             data-no-tap
             className="min-h-11 w-full rounded-full border border-line-input text-[13px] font-medium text-ink-2 active:bg-chip"
           >
-            {all ? "Show fewer" : `Show ${items.length - COMPACT_LIST_LIMIT} more ${what}`}
+            {all ? t("Show fewer") : showMore(items.length - COMPACT_LIST_LIMIT)}
           </button>
         </li>
       )}
@@ -306,6 +307,7 @@ function BulletColumn({ title, items, sourceProps }: { title: string; items: Int
 }
 
 function Deadline({ text, date, sources, sourceProps }: { text: string; date: string | null; sources: IntakeItem["sources"]; sourceProps: SourceProps }) {
+  const t = useT();
   const { days, passed, urgent } = deadlineStatus(date);
   return (
     <li
@@ -320,10 +322,14 @@ function Deadline({ text, date, sources, sourceProps }: { text: string; date: st
       </div>
       {urgent && (
         <span className="text-xs font-medium">
-          {days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`} — check this with a lawyer soon.
+          {days === 0
+            ? t("Today — check this with a lawyer soon.")
+            : days === 1
+              ? t("Tomorrow — check this with a lawyer soon.")
+              : t("In {n} days — check this with a lawyer soon.", { n: days ?? 0 })}
         </span>
       )}
-      {passed && <span className="text-xs text-ink-2">This date has passed. Mention it to your lawyer.</span>}
+      {passed && <span className="text-xs text-ink-2">{t("This date has passed. Mention it to your lawyer.")}</span>}
       <SourceBadge sources={sources} {...sourceProps} />
     </li>
   );
