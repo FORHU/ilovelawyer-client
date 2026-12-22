@@ -15,6 +15,7 @@ import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu, useMessageLongPress } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { hasNothingToShow } from "@/lib/cases/sent-messages";
 import { cn } from "@/lib/cn";
 import { caseRegion, type Case, type ChatMessage } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
@@ -72,7 +73,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {messages.map((m) =>
-              m.role === "user" ? (
+              hasNothingToShow(m) ? null : m.role === "user" ? (
                 <UserMessage key={m.id} m={m} consultation={consultation} />
               ) : (
                 <AnswerMessage key={m.id} m={m} consultation={consultation} />
@@ -249,27 +250,35 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
 }
 
 /** The client's own message. On a phone there's no "…" to tap: a long press on the bubble opens its
- * menu (#425). The "…" stays in the DOM, hidden, for screen readers and keyboards. */
+ * menu (#425). The "…" stays in the DOM, hidden, for screen readers and keyboards. A message with no
+ * text (a voice note or documents only) has no bubble, so the long press is on what it does show. */
 function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
   const t = useT();
   const { documentById } = consultation;
   const { anchor, bind, pressedClass, menu } = useMessageLongPress();
+  const hasText = m.text.trim() !== "";
   return (
     <div className="group flex flex-col gap-2">
-      <div className="flex max-w-[92%] flex-col items-end gap-1.5 self-end">
+      <div
+        ref={hasText ? undefined : anchor}
+        {...(hasText ? {} : bind)}
+        className={cn("flex max-w-[92%] flex-col items-end gap-1.5 self-end", !hasText && pressedClass)}
+      >
         <div className="flex items-center">
           <MessageMenu m={m} consultation={consultation} longPress={menu} />
-          <div
-            ref={anchor}
-            {...bind}
-            className={cn(
-              "min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]",
-              pressedClass,
-            )}
-          >
-            <span className="sr-only">{t("You: ")}</span>
-            {m.text}
-          </div>
+          {hasText && (
+            <div
+              ref={anchor}
+              {...bind}
+              className={cn(
+                "min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]",
+                pressedClass,
+              )}
+            >
+              <span className="sr-only">{t("You: ")}</span>
+              {m.text}
+            </div>
+          )}
         </div>
         {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
         {(m.documentIds ?? []).length > 0 && (

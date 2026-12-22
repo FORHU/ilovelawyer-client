@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import {
   useCancelMessageMutation,
   useDeleteMessageMutation,
@@ -10,6 +10,7 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { useSentMessages, useSentOnCase, withSentText } from "@/lib/cases/sent-messages";
 import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
@@ -73,15 +74,21 @@ export function useConsultation(c: Case) {
   // message, no editable review step, no AI voice reply (there's no voice turn to reply to).
   const recorder = useDictation({ onText: (text) => send(text) });
 
-  const messages = data?.messages ?? [];
+  // The API lists the client's message empty until it is answered: their words come from what was sent.
+  const saved = data?.messages;
+  const sent = useSentOnCase(c.id);
+  const messages = useMemo(() => withSentText(saved ?? [], sent), [saved, sent]);
+  useEffect(() => {
+    if (saved) useSentMessages.getState().dropSaved(c.id, saved);
+  }, [saved, c.id]);
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
-  const thinking = sendMessage.isPending || !!data?.replying;
+  const thinking = sendMessage.isPending || !!data?.replying || sent.some((m) => !m.settled);
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
   const latestAnswer = messages.findLast((m) => m.role === "ai");
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
   // per answer: after it succeeds the button stays off until the refetch drops `thinking` (send()
   // resets it for the next answer).
-  const pendingId = pendingTurnId(messages);
+  const pendingId = pendingTurnId(saved ?? []);
   const canStop = thinking && !!pendingId && !cancel.isPending && !cancel.isSuccess;
   // #157: the Overview's open gaps, in full (not just the count) — kept here as the list rather
   // than re-deriving it in each view, and alongside `missing` for the places that only need the

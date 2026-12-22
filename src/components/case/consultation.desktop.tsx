@@ -13,6 +13,7 @@ import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice"
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { hasNothingToShow } from "@/lib/cases/sent-messages";
 import { caseRegion, type Case } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
@@ -77,14 +78,16 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               </div>
             )}
             {messages.map((m) =>
-              m.role === "user" ? (
+              hasNothingToShow(m) ? null : m.role === "user" ? (
                 <div key={m.id} className="group flex flex-col gap-2">
                   <div className="flex max-w-[80%] flex-col items-end gap-1.5 self-end">
                     <div className="flex items-center gap-1">
                       <MessageMenu m={m} consultation={consultation} />
-                      <div className="min-w-0 rounded-[18px_18px_4px_18px] border border-line bg-bubble px-4 py-3 text-[15px] leading-[1.6]">
-                        {m.text}
-                      </div>
+                      {m.text.trim() && (
+                        <div className="min-w-0 whitespace-pre-wrap wrap-break-word rounded-[18px_18px_4px_18px] border border-line bg-bubble px-4 py-3 text-[15px] leading-[1.6]">
+                          {m.text}
+                        </div>
+                      )}
                     </div>
                     {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
                     {(m.documentIds ?? []).length > 0 && (
