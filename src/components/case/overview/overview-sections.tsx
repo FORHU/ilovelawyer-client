@@ -21,6 +21,7 @@ import { pickAnotherLawyer, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer"
 import { useChosenLawyerCard } from "@/lib/lawyers/use-chosen-lawyer-card";
 import { isInvitePending, useCaseLawyerInviteQuery } from "@/lib/cases/lawyer-invites/api";
 import { areasLabel, type CaseIntake, type CaseDocument, type IntakeFormFields, type IntakeItem } from "@/lib/types";
+import { shownText } from "@/lib/cases/case-file";
 import { useQuestionsUnderway } from "@/lib/cases/questions";
 import { ChooseLawyerLink } from "@/components/lawyers/choose-lawyer-link";
 
@@ -238,7 +239,7 @@ export function buildSections(rawIntake: CaseIntake, running: boolean, sourcePro
  * nothing's been said yet (never a guess). Timeline isn't repeated here: it already has its own
  * dedicated section above. */
 function caseDraftRows(f: IntakeFormFields, t: T) {
-  const joined = (items: IntakeItem[]) => items.map((i) => i.text).join(" · ");
+  const joined = (items: IntakeItem[]) => items.map(shownText).join(" · ");
   const rows: { label: string; value: string }[] = [
     { label: t("Type of action"), value: f.typeOfAction.map((area) => t(area)).join(", ") },
     { label: t("Venue"), value: f.venue ?? "" },
@@ -293,7 +294,7 @@ function BulletColumn({ title, items, sourceProps }: { title: string; items: Int
       <ul className="flex list-disc flex-col gap-1.5 pl-[18px]">
         {items.map((it, i) => (
           <li key={`${it.id}-${i}`}>
-            {it.text}
+            {shownText(it)}
             <div>
               <SourceBadge sources={it.sources} {...sourceProps} />
             </div>

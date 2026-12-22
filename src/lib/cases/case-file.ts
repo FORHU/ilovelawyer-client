@@ -1,5 +1,5 @@
 import { msg } from "@/lib/i18n/msg";
-import type { Case, IntakeFormFields, IntakePerson } from "@/lib/types";
+import type { Case, IntakeFormFields, IntakeItem, IntakePerson } from "@/lib/types";
 import { collapseSameEntities } from "./entity-names";
 import type { QuestionDetail, QuestionsState } from "./questions";
 
@@ -35,6 +35,14 @@ export function isOpponent(person: { role: string; kind?: IntakePerson["kind"] }
   return person.kind ? person.kind === "opponent" : /^(?:the )?(?:opposing party|opponent|other side)$/i.test(person.role);
 }
 
+/** An item as the case file shows it: worded as a fact when the reading gave one, else as said. */
+export function shownText(item: Pick<IntakeItem, "text" | "display">): string {
+  return item.display ?? item.text;
+}
+
+/** Details told in sentences. The others are names and places, shown as given. */
+const WORDED: ReadonlySet<QuestionDetail> = new Set(["relationship", "terms", "reasonGiven", "status", "goal"]);
+
 function fromStory(detail: QuestionDetail, f: IntakeFormFields): string {
   switch (detail) {
     case "otherSide":
@@ -45,18 +53,22 @@ function fromStory(detail: QuestionDetail, f: IntakeFormFields): string {
     case "witnesses":
       return collapseSameEntities(f.witnesses).map((p) => p.name).join(", ");
     case "terms":
-      return (f.roleAndTerms ?? []).map((i) => i.text).join(" · ");
+      return joinedOnce(f.roleAndTerms ?? []);
     case "relationship":
-      return (f.relationship ?? []).map((i) => i.text).join(" · ");
+      return joinedOnce(f.relationship ?? []);
     case "reasonGiven":
-      return (f.reasonGiven ?? []).map((i) => i.text).join(" · ");
+      return joinedOnce(f.reasonGiven ?? []);
     case "status":
-      return (f.currentStatus ?? []).map((i) => i.text).join(" · ");
+      return joinedOnce(f.currentStatus ?? []);
     case "goal":
-      return (f.clientGoals ?? []).map((i) => i.text).join(" · ");
+      return joinedOnce(f.clientGoals ?? []);
     default:
       return "";
   }
+}
+
+function joinedOnce(items: IntakeItem[]): string {
+  return [...new Set(items.map((i) => shownText(i).trim()).filter(Boolean))].join(" · ");
 }
 
 /** An amount written as a currency sign and bare digits ("₩3000000") with its thousands separated
@@ -72,9 +84,16 @@ export function withSeparators(text: string, locale?: string): string {
  * mentioned yet aren't listed: the questions are the way to them.
  */
 export function caseFileOf(questions: Pick<QuestionsState, "history" | "current" | "correctedDetails"> | null | undefined, fields: IntakeFormFields | null | undefined,
-  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">, ukRegion = true): CaseFileRow[] {
+  casePlace?: Pick<Case, "where" | "ukJurisdiction" | "outsideUk">, ukRegion = true, fieldsCurrent = false): CaseFileRow[] {
   const rows: CaseFileRow[] = [];
   for (const { detail, label } of DETAILS) {
+    // An up-to-date reading already includes every answer and correction, worded as facts.
+    // While it is behind, the answers and corrections themselves are the newer word.
+    const read = fieldsCurrent && fields && WORDED.has(detail) ? fromStory(detail, fields).trim() : "";
+    if (read) {
+      rows.push({ detail, label, value: withSeparators(read, "en"), state: "filled" });
+      continue;
+    }
     const asked = (questions?.history ?? []).filter((h) => detailOf(h.id) === detail);
     const corrected = questions?.correctedDetails?.[detail];
     const regionOnly = detail === "place" && ukRegion && !!corrected && corrected === casePlace?.ukJurisdiction && !casePlace.outsideUk;
