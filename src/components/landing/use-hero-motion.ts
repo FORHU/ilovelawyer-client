@@ -13,6 +13,7 @@ import {
   type PaperHome,
   type Rect,
 } from "@/lib/marketing/hero-geometry";
+import { heroAtRest } from "@/lib/marketing/hero-rest";
 import { heroExit, paperFlight, phoneTarget } from "@/lib/marketing/how-timeline";
 import type { StoryScroll } from "./story";
 import { useLandingContent } from "./landing-content";
@@ -151,6 +152,7 @@ export function useHeroMotion(
       window.addEventListener("mousemove", onMove, { passive: true });
       document.documentElement.addEventListener("mouseleave", onLeave);
 
+      let autoChanges = 0;
       let angle = 0;
       let drift = 0;
       let zTop = els.length;
@@ -180,13 +182,14 @@ export function useHeroMotion(
         const dt = Math.min(64, deltaTime);
         const now = performance.now();
         const state = live.current;
-        const moving = !reduced && !state.paused && !document.hidden;
+        const moving = !reduced && !state.paused && !document.hidden && !heroAtRest(mob, autoChanges, state.pending);
 
         if (moving && hovered < 0 && state.pending === null && !state.busy && exit.arrive <= 0.005 && now - state.selectedAt > IDLE_BEFORE_NEXT_MS && now - state.userAt > USER_HOLD_MS) {
           let k: number;
           do k = Math.floor(Math.random() * papers.length);
           while (k === state.selected);
           state.pending = k;
+          autoChanges++;
         }
 
         if (moving) {
