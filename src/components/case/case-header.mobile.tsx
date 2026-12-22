@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
+import { cn } from "@/lib/cn";
 import { CaseMenuSheet } from "./case-menu-sheet";
+import { Fold } from "./fold";
 import { useCaseActions } from "./use-case-actions";
 import { useT } from "@/components/site/language-provider";
 
 /** The phone's case header: one row (back, title, menu), plus a full-width "Get a lawyer"
- * row only when there is one. */
-export function CaseHeaderMobile({ c }: { c: Case }) {
+ * row only when there is one. `collapsed` (the client has scrolled the tab's content down, #409)
+ * folds it to back, a one-line title and the menu, so the case itself gets the screen. */
+export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?: boolean }) {
   const router = useRouter();
   const { items, modal } = useCaseActions(c);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,11 +33,13 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           <ArrowLeft size={20} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">
-            {areasLabel(c.areas)}
-            {` · ${c.where || regionLabel(c)}`}
-          </div>
-          <h1 className="line-clamp-2 break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]">{c.title}</h1>
+          <Fold folded={collapsed}>
+            <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">
+              {areasLabel(c.areas)}
+              {` · ${c.where || regionLabel(c)}`}
+            </div>
+          </Fold>
+          <h1 className={cn("break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]", collapsed ? "line-clamp-1" : "line-clamp-2")}>{c.title}</h1>
         </div>
         <button
           type="button"
@@ -49,9 +54,11 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           <MoreHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
-      <div className="flex empty:hidden [&:not(:empty)]:mt-2">
-        <GetLawyerAction caseId={c.id} />
-      </div>
+      <Fold folded={collapsed}>
+        <div className="flex empty:hidden [&:not(:empty)]:mt-2">
+          <GetLawyerAction caseId={c.id} />
+        </div>
+      </Fold>
       <CaseMenuSheet open={menuOpen} title={c.title} items={items} onClose={() => setMenuOpen(false)} />
       {modal}
     </div>

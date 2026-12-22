@@ -56,10 +56,13 @@ export function ReadinessBanner({
           </span>
         </div>
         {/* Bars and labels are two rows on the same column track, so each label starts at its own
-         * bar's left edge. On the phone those columns are too narrow to read a label in, so only
-         * the bars keep the row and the labels stack one per line underneath. */}
+         * bar's left edge. Where those columns are too narrow to read a label in (the phone, and a
+         * tablet beside the sidebar, #409), only the bars keep the row and the labels stack one per
+         * line underneath. The switch goes by the banner's own width, not the screen's, and needs
+         * more room the more labels there are, so a column is never squeezed under about 100 px:
+         * enough for the longest Korean label on two lines. */}
         <div
-          className="flex flex-col gap-2"
+          className="@container flex flex-col gap-2"
           style={{ "--readiness-cols": criteria.length } as CSSProperties}
         >
           <div
@@ -76,7 +79,7 @@ export function ReadinessBanner({
               />
             ))}
           </div>
-          <ul className="grid grid-cols-1 justify-items-start gap-1 md:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]">
+          <ul className={cn("grid grid-cols-1 justify-items-start gap-1", labelColumns(criteria.length))}>
             {criteria.map((cr) => (
               <li
                 key={cr.key}
@@ -128,6 +131,15 @@ export function ReadinessBanner({
       </div>
     </section>
   );
+}
+
+/** From what width of the banner the labels sit in columns under their bars (see above). Whole
+ * class names, so Tailwind finds them. */
+function labelColumns(count: number): string {
+  if (count <= 4) return "@min-[28rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
+  if (count === 5) return "@min-[34rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
+  if (count === 6) return "@min-[40rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
+  return "@min-[48rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
 }
 
 function Freshness({
