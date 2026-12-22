@@ -10,6 +10,7 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { withOffCase } from "@/lib/cases/off-case-messages";
 import { useSentMessages, useSentOnCase, withSentText } from "@/lib/cases/sent-messages";
 import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
@@ -31,6 +32,8 @@ export const PROMPTS = [
   msg("Add someone involved"),
   msg("I have a question for a lawyer"),
 ];
+
+const NOT_AGREED = msg("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use.");
 
 /** Up to this many of the case's own documents can go with one message (the API's own cap). */
 const MAX_ATTACHED_DOCUMENTS = 5;
@@ -75,7 +78,8 @@ export function useConsultation(c: Case) {
   const recorder = useDictation({ onText: (text) => send(text) });
 
   // The API lists the client's message empty until it is answered: their words come from what was sent.
-  const saved = data?.messages;
+  // What was kept off the case comes back with the rest, where it was said.
+  const saved = useMemo(() => data && withOffCase(data.messages, data.accountMessages), [data]);
   const sent = useSentOnCase(c.id);
   const messages = useMemo(() => withSentText(saved ?? [], sent), [saved, sent]);
   useEffect(() => {
@@ -84,7 +88,8 @@ export function useConsultation(c: Case) {
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
   const thinking = sendMessage.isPending || !!data?.replying || sent.some((m) => !m.settled);
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
-  const latestAnswer = messages.findLast((m) => m.role === "ai");
+  // The case's own: the lawyer check is asked again after each, and a reply kept off the case tells it nothing.
+  const latestAnswer = messages.findLast((m) => m.role === "ai" && !m.offCase);
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
   // per answer: after it succeeds the button stays off until the refetch drops `thinking` (send()
   // resets it for the next answer).
@@ -136,6 +141,20 @@ export function useConsultation(c: Case) {
     textareaRef.current?.focus();
   };
 
+  /** What to say when a message did not go. */
+  const sendFailure = (err: unknown): string => {
+    if (isSensitiveInfoConsentError(err)) {
+      // The API says it hasn't been agreed to: read the answer again, so the next send asks.
+      void refreshConsents();
+      return tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again.");
+    }
+    // The chat is free, so the API bounds it by a rate limit instead (#291).
+    if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
+      return tr("You've sent a lot of messages just now. Wait a few minutes and try again.");
+    }
+    return err instanceof Error ? err.message : tr("Couldn't send that. Try again.");
+  };
+
   /** Sends what was typed; true once it is on its way (it can still fail, see `onFailed`). */
   const send = async (raw: string, { about = null, onFailed }: SendOptions = {}): Promise<boolean> => {
     const text = raw.trim();
@@ -165,7 +184,7 @@ export function useConsultation(c: Case) {
       asking.current = false;
     });
     if (!agreed) {
-      setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use."));
+      setNotice(tr(NOT_AGREED));
       onFailed?.();
       return false;
     }
@@ -193,22 +212,43 @@ export function useConsultation(c: Case) {
           setInput(text);
           setAttachedIds(allAttachedIds);
           onFailed?.();
-          if (isSensitiveInfoConsentError(err)) {
-            // The API says it hasn't been agreed to: read the answer again, so the next send asks.
-            void refreshConsents();
-            setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
-            return;
-          }
-          // The chat is free, so the API bounds it by a rate limit instead (#291).
-          if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
-            setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
-            return;
-          }
-          setNotice(err instanceof Error ? err.message : tr("Couldn't send that. Try again."));
+          setNotice(sendFailure(err));
         },
       },
     );
     return true;
+  };
+
+  // The last message failed and its words are still here to send again.
+  const failed = lastFailed && lastMessage?.text.trim() ? lastMessage : null;
+  /** Sends it again as it was: what is being typed now stays in the box. */
+  const resend = async ({ id: messageId, text, documentIds }: ChatMessage) => {
+    if (thinking || asking.current) return;
+    asking.current = true;
+    const agreed = await ensureAgreed({ askAgain: true }).finally(() => {
+      asking.current = false;
+    });
+    if (!agreed) {
+      setNotice(tr(NOT_AGREED));
+      return;
+    }
+    setNotice("");
+    cancel.reset();
+    // Only documents still on the case and read: the API refuses the message over any other.
+    const ready = documentIds.filter((id) => documentById.get(id)?.status === "READY");
+    // The new one takes the failed one's place in the chat.
+    const store = useSentMessages.getState();
+    const old = sent.find((m) => m.messageId === messageId);
+    if (old) store.remove(c.id, old.key);
+    sendMessage.mutate(
+      { text, documentIds: ready.length ? ready : undefined },
+      {
+        onError: (err) => {
+          store.restore(c.id, { messageId, text, documentIds });
+          setNotice(sendFailure(err));
+        },
+      },
+    );
   };
 
   /** The Stop button: the API keeps what was written so far. */
@@ -304,7 +344,7 @@ export function useConsultation(c: Case) {
     messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions,
     attachmentPending, failedAttachedIds, sendableAttachedIds,
     removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
-    stop, canStop,
+    stop, canStop, retry: failed ? () => void resend(failed) : null,
     confirmingId, setConfirmingId, removeMessage, deleting: remove.isPending, canDelete,
   };
 }

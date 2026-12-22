@@ -173,6 +173,19 @@ export interface ChatMessage {
    * absent/empty when CW isn't confident enough to suggest any. Assumed field name; CW/#158's
    * payload wasn't landed yet when this was written. Only ever meaningful on the latest AI turn. */
   suggestions?: string[];
+  /** Kept in the client's account and never added to the case (withOffCase). */
+  offCase?: boolean;
+}
+
+/** GET messages' `accountMessages`: what was said in the chat but not added to the case. */
+export interface AccountMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  documentIds?: string[];
+  suggestions?: string[];
+  audioUrl?: string;
+  createdAt: string;
 }
 
 /** POST /api/client/cases/:caseId/messages/:messageId/cancel (the Stop button). CANCELLED means this

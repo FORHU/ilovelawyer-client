@@ -27,6 +27,10 @@ describe("canDeleteMessage", () => {
     expect(canDeleteMessage(msg("u1", "user", "DONE"), true)).toBe(false);
   });
 
+  it("never allows deleting what isn't on the case", () => {
+    expect(canDeleteMessage({ ...msg("u1", "user", "DONE"), offCase: true }, false)).toBe(false);
+  });
+
   it("never allows deleting a message that's waiting on its answer", () => {
     expect(canDeleteMessage(msg("u1", "user", "PENDING"), false)).toBe(false);
   });

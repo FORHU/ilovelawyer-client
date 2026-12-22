@@ -15,6 +15,8 @@ import { useT } from "@/components/site/language-provider";
  * message it sits in must be a `group`. */
 export function MessageMenu({ m, consultation, className }: { m: ChatMessage; consultation: Consultation; className?: string }) {
   const t = useT();
+  // Deleting is all it offers, and only what is on the case can be.
+  if (m.offCase) return null;
   return (
     <ActionMenu
       quiet

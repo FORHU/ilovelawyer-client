@@ -5,6 +5,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { getAppSocket } from "@/lib/socket";
 import { caseKeys } from "./queries";
+import { useSentMessages } from "./sent-messages";
 
 // AI chat replies, on the app's shared socket (lib/socket.ts). The API generates a reply in the
 // background (its client chat queue) and, once the reply is saved, pushes chat:done to the
@@ -19,6 +20,8 @@ import { caseKeys } from "./queries";
 export interface ChatSocketEvent {
   caseId?: string | null;
   messageId?: string;
+  /** chat:error only: the client's own words, which the case keeps none of. */
+  text?: string;
 }
 
 // chat:voice-transcribed fires once a voice turn's recording has been transcribed, ahead of the
@@ -48,6 +51,9 @@ export function refreshForChatEvent(
 ) {
   const caseId = payload?.caseId;
   if (!caseId) return refreshAllChats(queryClient, userId);
+  if (event === "chat:error" && payload.messageId && payload.text) {
+    useSentMessages.getState().restore(caseId, { messageId: payload.messageId, text: payload.text });
+  }
   const refreshes = [queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) })];
   if (event === "chat:error" || event === "chat:cancelled") {
     refreshes.push(

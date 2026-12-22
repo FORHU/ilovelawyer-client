@@ -13,6 +13,7 @@ import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
+import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { hasNothingToShow } from "@/lib/cases/sent-messages";
@@ -23,7 +24,7 @@ import { PROMPTS, type Consultation } from "./use-consultation";
 export function ConsultationMobile({ c, consultation }: { c: Case; consultation: Consultation }) {
   const t = useT();
   const {
-    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, lastFailed, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
+    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
   } = consultation;
   const [showMissing, setShowMissing] = useState(false);
   // See consultation.desktop.tsx's identical note: RegionPrompt only shows while the case has no
@@ -99,6 +100,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                     {m.replyStatus === "CANCELLED" && (
                       <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>
                     )}
+                    <OffCaseNote m={m} />
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
                 </div>
@@ -112,6 +114,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                         <CitationText text={m.text} />
                       </div>
                       {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+                      <OffCaseNote m={m} />
                       <div className="-mb-2 flex justify-end">
                         <MessageMenu m={m} consultation={consultation} />
                       </div>
@@ -123,7 +126,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 </div>
               ),
             )}
-            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">{t("That didn't go through. Try asking again.")}</div>}
+            <FailedAnswer consultation={consultation} className="ml-[38px] text-[14px]" />
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}

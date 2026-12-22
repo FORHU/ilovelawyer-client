@@ -1,6 +1,6 @@
 import { apiFetch, apiFetchBlob } from "@/lib/api/fetch";
 import type { ClientBudget } from "@/lib/cases/budget";
-import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
+import type { AccountMessage, CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
 import { tr } from "@/lib/i18n/translate";
 
 // The client app's own routes (/api/client, ilovelawyer-api's client.route.ts). They only answer
@@ -32,6 +32,8 @@ export interface CaseMessages {
   /** The AI is still answering the last message. */
   replying: boolean;
   messages: ChatMessage[];
+  /** What was said here but not added to the case. Missing from an API older than this app. */
+  accountMessages?: AccountMessage[];
 }
 
 function post<T>(path: string, body: unknown): Promise<T> {
@@ -81,7 +83,7 @@ export function restorePendingCase(id: string) {
 }
 
 export function listMessages(caseId: string) {
-  return apiFetch<CaseMessages>(`/api/client/cases/${caseId}/messages`);
+  return apiFetch<CaseMessages>(`/api/client/cases/${caseId}/messages?account=true`);
 }
 
 /** The Overview tab's content and status — a plain read, no AI call. */

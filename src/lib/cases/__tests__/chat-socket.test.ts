@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { refreshAllChats, refreshForChatEvent } from "../chat-socket";
 import { caseKeys } from "../queries";
+import { useSentMessages } from "../sent-messages";
 
 const USER = "u1";
 
@@ -39,6 +40,14 @@ describe("refreshForChatEvent", () => {
   it("chat:error refetches that case's chat (which then shows the reply failed) and the case", async () => {
     await refreshForChatEvent(queryClient, USER, "chat:error", { caseId: "case-a" });
     expect(invalidated()).toEqual([messagesA, detailA, list].map((k) => JSON.stringify(k)));
+  });
+
+  it("chat:error keeps the client's words it carries, so they can be sent again", async () => {
+    useSentMessages.getState().clear();
+    await refreshForChatEvent(queryClient, USER, "chat:error", { caseId: "case-a", messageId: "m-1", text: "We were let go." });
+    expect(useSentMessages.getState().byCase["case-a"]).toMatchObject([{ messageId: "m-1", text: "We were let go.", settled: true }]);
+    await refreshForChatEvent(queryClient, USER, "chat:done", { caseId: "case-b", messageId: "m-2", text: "x" });
+    expect(useSentMessages.getState().byCase["case-b"]).toBeUndefined();
   });
 
   it("chat:cancelled refetches that case's chat and the case", async () => {
