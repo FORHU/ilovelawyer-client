@@ -29,6 +29,18 @@ export function formatDayLocal(iso: string): string {
   return new Intl.DateTimeFormat(currentLocale(), { day: "numeric", month: month(), year: "numeric" }).format(new Date(iso));
 }
 
+/** "QT" for "[QA test] Hanbit": the first letter, number or Hangul syllable of a title's first two
+ * words, for the collapsed sidebar's round buttons. Punctuation is skipped. */
+export function titleInitials(title: string): string {
+  return title
+    .normalize("NFC")
+    .split(/\s+/)
+    .flatMap((word) => word.match(/[\p{L}\p{N}]/u) ?? [])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 /** "just now", "5 minutes ago", "2 hours ago", "3 days ago" — how long ago something happened. */
 export function timeAgo(iso: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));

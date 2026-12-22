@@ -8,6 +8,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
 import { draftHref, draftTitle, draftWhen, useOwnDrafts, type SavedDraft } from "@/lib/cases/drafts";
+import { titleInitials } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { deleteDraft, openDraft, startNewCase, useWizard } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
@@ -97,12 +98,7 @@ export function SidebarDrafts({ collapsed }: { collapsed: boolean }) {
                 nav.isOpen(d) ? "border-gold bg-chip" : "border-line-input bg-surface",
               )}
             >
-              {title
-                .split(" ")
-                .slice(0, 2)
-                .map((w) => w[0])
-                .join("")
-                .toUpperCase()}
+              {titleInitials(title)}
             </Link>
           );
         })}
