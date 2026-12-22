@@ -731,7 +731,7 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   const caseId = s.caseId!;
   return (
     <>
-      <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
+      <Link href={`/cases/${encodeURIComponent(caseId)}?tab=chat`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
       {s.reading === "unread" && <Link href={`/cases/${encodeURIComponent(caseId)}/evidence`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Add your proof")}</Link>}
       <Button variant="soft" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
       {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}
