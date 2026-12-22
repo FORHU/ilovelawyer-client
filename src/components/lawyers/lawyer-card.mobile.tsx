@@ -32,7 +32,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
           <h2 className="text-[16px] font-semibold leading-snug">
             <Link href={directoryHref(requestedCase, lawyer.id)} className="text-ink no-underline after:absolute after:inset-0 after:content-[''] hover:text-ink">
               {lawyer.name}
-              <span className="sr-only">, view profile</span>
+              <span className="sr-only">{t(", view profile")}</span>
             </Link>
           </h2>
           <p className="truncate text-[13px] text-ink-2">{place}</p>
@@ -48,7 +48,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
           {chips.map((a) => (
             <AreaChip key={a}>{a}</AreaChip>
           ))}
-          {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">+{more} more</span>}
+          {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">{t("+{more} more", { more })}</span>}
         </div>
       )}
 

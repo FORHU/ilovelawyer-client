@@ -59,7 +59,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                   {missing === 1 ? t("1 thing still to cover. See the Overview tab, or tap to ask here") : t("{n} things still to cover. See the Overview tab, or tap to ask here", { n: missing })}
                 </button>
                 {showMissing && (
-                  <div role="group" aria-label="Still to cover" className="flex max-w-[640px] flex-wrap justify-center gap-1.5">
+                  <div role="group" aria-label={t("Still to cover")} className="flex max-w-[640px] flex-wrap justify-center gap-1.5">
                     {missingGaps.map((gap) => (
                       <button
                         key={gap.id}
@@ -94,14 +94,14 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                           return (
                             <span key={id} className="inline-flex items-center gap-1 rounded-full bg-chip px-2 py-0.5 text-[11px] text-ink-2">
                               <FileText size={10} />
-                              {d?.name ?? "Document"}
+                              {d?.name ?? t("Document")}
                             </span>
                           );
                         })}
                       </div>
                     )}
                     {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[12px] text-muted">You stopped this answer.</div>
+                      <div className="text-[12px] text-muted">{t("You stopped this answer.")}</div>
                     )}
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
@@ -129,7 +129,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             )}
             {lastFailed && !thinking && (
               <div className="ml-[38px] text-[13px] text-error">
-                That didn&apos;t go through. Try asking again.
+                {t("That didn't go through. Try asking again.")}
               </div>
             )}
             {latestAnswer && !thinking && !openRequest && (
@@ -140,7 +140,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                answer instead. Nothing renders when there are none. Suppressed while RegionPrompt
                is showing: that card already covers this exact question. */}
             {suggestions.length > 0 && !thinking && !regionPromptShowing && (
-              <div role="group" aria-label="Suggested replies" className="ml-[38px] flex flex-wrap gap-1.5">
+              <div role="group" aria-label={t("Suggested replies")} className="ml-[38px] flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <PromptChip key={`${s}-${i}`} onClick={() => send(s)} data-no-tap>
                     {s}
@@ -149,7 +149,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               </div>
             )}
             {thinking && (
-              <div className="flex gap-3" role="status" aria-label="The assistant is typing">
+              <div className="flex gap-3" role="status" aria-label={t("The assistant is typing")}>
                 <AiMark />
                 <div className="flex items-center gap-1 py-2.5">
                   {[0, 1, 2].map((d) => (
@@ -159,7 +159,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                       style={{ animationDelay: `${d * 150}ms` }}
                     />
                   ))}
-                  {!connected && <span className="ml-2 text-[12.5px] text-muted">Reconnecting…</span>}
+                  {!connected && <span className="ml-2 text-[12.5px] text-muted">{t("Reconnecting…")}</span>}
                 </div>
               </div>
             )}
@@ -177,7 +177,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-composer border-2 border-dashed border-gold bg-subtle/95 text-[13px] font-medium text-ink">
-            Drop to attach
+            {t("Drop to attach")}
           </div>
         )}
         <div className="mx-auto flex max-w-[768px] flex-col gap-2">
@@ -200,7 +200,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
           {loadError && <ErrorBox message={loadError.message} />}
           <SensitiveInfoNotice />
           {notice && <div className="text-center text-[12.5px] text-ink-2">{notice}</div>}
-          {recorder.error && <div className="text-center text-[12.5px] text-error">{recorder.error}</div>}
+          {recorder.error && <div className="text-center text-[12.5px] text-error">{t(recorder.error)}</div>}
           {attachedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {attachedIds.map((id) => {
@@ -214,10 +214,10 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                     }`}
                   >
                     <FileText size={12} />
-                    {failed ? `Couldn't read ${d?.name ?? "document"}` : (d?.name ?? "Document")}
+                    {failed ? t("Couldn't read {name}", { name: d?.name ?? t("document") }) : (d?.name ?? t("Document"))}
                     <button
                       type="button"
-                      aria-label={`Remove ${d?.name ?? "document"}`}
+                      aria-label={t("Remove {name}", { name: d?.name ?? t("document") })}
                       onClick={() => removeAttached(id)}
                       data-no-tap
                       className="-mr-1 flex size-4 items-center justify-center rounded-full opacity-80 hover:opacity-100"
@@ -242,8 +242,8 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               {(open) => (
                 <button
                   type="button"
-                  title="Attach a document"
-                  aria-label="Attach a document"
+                  title={t("Attach a document")}
+                  aria-label={t("Attach a document")}
                   disabled={upload.isPending}
                   onClick={open}
                   data-no-tap
@@ -257,8 +257,8 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               <>
                 <button
                   type="button"
-                  title="Cancel recording"
-                  aria-label="Cancel recording"
+                  title={t("Cancel recording")}
+                  aria-label={t("Cancel recording")}
                   onClick={recorder.cancel}
                   data-no-tap
                   className="flex size-9 shrink-0 items-center justify-center self-end rounded-full border border-line text-muted"
@@ -267,8 +267,8 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 </button>
                 <button
                   type="button"
-                  title="Stop and send"
-                  aria-label="Stop and send recording"
+                  title={t("Stop and send")}
+                  aria-label={t("Stop and send recording")}
                   onClick={recorder.stop}
                   data-no-tap
                   className="flex size-9 shrink-0 animate-pulse items-center justify-center self-end rounded-full bg-error text-white"
@@ -279,8 +279,8 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             ) : (
               <button
                 type="button"
-                title="Record a voice message"
-                aria-label="Record a voice message"
+                title={t("Record a voice message")}
+                aria-label={t("Record a voice message")}
                 disabled={thinking || recorder.phase === "transcribing"}
                 onClick={recorder.start}
                 data-no-tap
@@ -309,19 +309,19 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
             />
             <span className="mb-1.5 whitespace-nowrap self-end text-[11px] text-muted">
               {recorder.phase === "recording"
-                ? "Recording…"
+                ? t("Recording…")
                 : recorder.phase === "transcribing"
-                  ? "Transcribing…"
+                  ? t("Transcribing…")
                   : upload.isPending || attachmentPending
-                    ? "Uploading…"
+                    ? t("Uploading…")
                     : null}
             </span>
             {thinking ? (
               <button
                 key="stop"
                 type="button"
-                title="Stop the answer"
-                aria-label="Stop the answer"
+                title={t("Stop the answer")}
+                aria-label={t("Stop the answer")}
                 disabled={!canStop}
                 onClick={stop}
                 data-no-tap
@@ -333,7 +333,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               <button
                 key="send"
                 type="submit"
-                aria-label="Send"
+                aria-label={t("Send")}
                 disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                 data-no-tap
                 className="flex size-9 shrink-0 items-center justify-center self-end rounded-full bg-gold text-white disabled:opacity-60"

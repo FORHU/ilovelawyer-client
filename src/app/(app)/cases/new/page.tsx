@@ -43,6 +43,7 @@ import { useWizard } from "@/lib/wizard-store";
 import { pickableRegion } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { tr } from "@/lib/i18n/translate";
 
 type ChatState = { chat: DraftChat; files: File[] };
 
@@ -233,7 +234,7 @@ function NewCase() {
       created = await createCaseDirect.mutateAsync(describeCasePayload(text, caseAreas ?? [], site.regionQuestion));
     } catch (err) {
       setChatCreating(false);
-      setChatError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
+      setChatError(err instanceof Error && err.message ? err.message : tr("We couldn't create the case. Try again."));
       return;
     }
     if (!isCurrentAccount(userId)) return;

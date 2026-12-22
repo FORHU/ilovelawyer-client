@@ -265,7 +265,7 @@ function DocumentPanel({
       </div>
       {resolvedGap && (
         <div className="rounded-xl bg-chip px-3 py-2.5 text-xs text-ink-2">
-          Resolves: <span className="text-ink">{resolvedGap.label}</span>
+          {t("Resolves:")} <span className="text-ink">{resolvedGap.label}</span>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">

@@ -406,5 +406,15 @@
   "Please upload a supported file format or replace the affected documents if you want the lawyer to review them.": "변호사가 검토하기를 원하시면 지원되는 파일 형식으로 올리거나 해당 서류를 교체해 주세요.",
   "Still being read. It may not be sent.": "아직 읽는 중입니다. 전달되지 않을 수 있습니다.",
   "We couldn't process this file. Try again or upload it again from Documents.": "이 파일을 처리하지 못했습니다. 서류 탭에서 다시 시도하거나 파일을 다시 올려 주세요.",
-  "Go to Documents": "서류로 이동"
+  "Go to Documents": "서류로 이동",
+  "+{more} more": "+{more}개",
+  "{n} review": "후기 {n}개",
+  "{n} reviews": "후기 {n}개",
+  "Show all {n} reviews": "후기 {n}개 모두 보기",
+  ", view profile": ", 프로필 보기",
+  "Agree any further fees directly with {name} before instructing them.": "추가 보수는 의뢰하기 전에 {name} 변호사와 직접 합의하세요.",
+  "This case already has an open request. Withdraw it from the case’s Lawyer tab to send a new one.": "이 사건에는 이미 진행 중인 요청이 있습니다. 새 요청을 보내려면 사건의 변호사 탭에서 기존 요청을 취소하세요.",
+  "Before you hire · they see an anonymised summary": "선임 전 · 변호사에게는 익명 처리된 요약만 보입니다",
+  "Don't share {name}": "{name} 공유 취소",
+  "Couldn't send your message. Try again.": "메시지를 보내지 못했습니다. 다시 시도하세요."
 }

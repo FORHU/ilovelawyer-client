@@ -197,7 +197,7 @@ export function useConsultation(c: Case) {
             setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
             return;
           }
-          setNotice(err instanceof Error ? err.message : "Couldn't send that. Try again.");
+          setNotice(err instanceof Error ? err.message : tr("Couldn't send that. Try again."));
         },
       },
     );
@@ -210,7 +210,7 @@ export function useConsultation(c: Case) {
     setNotice("");
     cancel.mutate(pendingId, {
       onSuccess: (res) => setNotice(stopNotice(res)),
-      onError: (err) => setNotice(err instanceof Error ? err.message : "Couldn't stop it. Try again."),
+      onError: (err) => setNotice(err instanceof Error ? err.message : tr("Couldn't stop it. Try again.")),
     });
   };
 
@@ -220,7 +220,7 @@ export function useConsultation(c: Case) {
       onSuccess: () => setConfirmingId(null),
       onError: (err) => {
         setConfirmingId(null);
-        setNotice(err instanceof Error ? err.message : "Couldn't delete that. Try again.");
+        setNotice(err instanceof Error ? err.message : tr("Couldn't delete that. Try again."));
       },
     });
   };
@@ -244,8 +244,12 @@ export function useConsultation(c: Case) {
       onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
-          const one = added.length === 1;
-          parts.push(`Added ${added.map((d) => d.name).join(", ")}. The AI will use ${one ? "it" : "them"} once ${one ? "it's" : "they're"} read.`);
+          const names = added.map((d) => d.name).join(", ");
+          parts.push(
+            added.length === 1
+              ? tr("Added {names}. The AI will use it once it's read.", { names })
+              : tr("Added {names}. The AI will use them once they're read.", { names }),
+          );
           // Attached and ready to send without an extra click — up to the existing cap.
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }

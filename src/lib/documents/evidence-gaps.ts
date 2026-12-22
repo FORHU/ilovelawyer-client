@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { caseKeys } from "@/lib/cases/queries";
 import type { CaseDocument, MissingEvidenceItem, MissingEvidenceResponse } from "@/lib/types";
+import { tr } from "@/lib/i18n/translate";
 
 export function getMissingEvidence(caseId: string) {
   return apiFetch<MissingEvidenceResponse>(`/api/client/cases/${caseId}/missing-evidence`);
@@ -34,23 +35,23 @@ export function useMissingEvidenceQuery(caseId: string) {
 export function documentSyncLabel(d: CaseDocument): string {
   switch (d.syncStatus) {
     case "uploading":
-      return "Uploading…";
+      return tr("Uploading…");
     case "processing":
-      return "Processing…";
+      return tr("Processing…");
     case "done":
-      return "Ready";
+      return tr("Ready");
     case "failed":
-      return "Couldn't be read";
+      return tr("Couldn't be read");
     default:
       break;
   }
   switch (d.status) {
     case "PENDING":
-      return "Processing…";
+      return tr("Processing…");
     case "FAILED":
-      return "Couldn't be read";
+      return tr("Couldn't be read");
     case "READY":
-      return "Ready";
+      return tr("Ready");
   }
 }
 

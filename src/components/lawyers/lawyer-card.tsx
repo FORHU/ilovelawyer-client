@@ -52,7 +52,7 @@ export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
             {chips.map((a) => (
               <AreaChip key={a}>{a}</AreaChip>
             ))}
-            {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">+{more} more</span>}
+            {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">{t("+{more} more", { more })}</span>}
           </>
         )}
       </div>

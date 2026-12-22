@@ -5,6 +5,7 @@ import { chunk, mapPoolSettled, putFileToS3, putPartToS3, uploadId, UPLOAD_BATCH
 import { useUploadsStore } from "./uploads-store";
 import { useSession } from "@/lib/auth/session";
 import { confirmUploads } from "./confirmation";
+import { tr } from "@/lib/i18n/translate";
 
 /** Where one file goes: its folder, and a category that stops AI categorization (a folder upload's
  * top-level folder name). */
@@ -124,7 +125,7 @@ export async function uploadFilesInChunks({
       items = res.items;
       if (!items || items.length !== group.length) throw new Error("Presign batch size mismatch");
     } catch (err) {
-      group.forEach((file) => fail(file, err instanceof Error ? err.message : "Upload failed"));
+      group.forEach((file) => fail(file, err instanceof Error ? err.message : tr("Upload failed")));
       continue;
     }
 
@@ -158,7 +159,7 @@ export async function uploadFilesInChunks({
       } catch (err) {
         sentOk.forEach(({ file, item }) => {
           unconfirmed.push(item);
-          fail(file, err instanceof Error ? err.message : "Upload failed");
+          fail(file, err instanceof Error ? err.message : tr("Upload failed"));
         });
         await release(caseId, unconfirmed, ownerId);
         continue;

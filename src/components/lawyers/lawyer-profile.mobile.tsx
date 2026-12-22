@@ -127,7 +127,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
         </Section>
 
         {!kr && <Section title={t("Fees")}>
-          <p className="text-[14px] leading-[1.55] text-ink-2">Agree any further fees directly with {name} before instructing them.</p>
+          <p className="text-[14px] leading-[1.55] text-ink-2">{t("Agree any further fees directly with {name} before instructing them.", { name })}</p>
         </Section>}
 
         {!kr && <Section title={t("Reviews")} aside={t("From clients whose engagement has ended")}>
@@ -139,7 +139,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
                 <div className="flex flex-col items-center">
                   <span className="font-display text-[40px] leading-none">{lawyer.rating.toFixed(1)}</span>
                   <span className="text-[12.5px] text-ink-2">
-                    {lawyer.reviewCount} {lawyer.reviewCount === 1 ? "review" : "reviews"}
+                    {lawyer.reviewCount === 1 ? t("{n} review", { n: 1 }) : t("{n} reviews", { n: lawyer.reviewCount })}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -163,7 +163,7 @@ export function LawyerProfileMobile({ lawyer }: { lawyer: ClientLawyerProfile })
               ))}
               {lawyer.reviews.length > REVIEWS_FOLD && (
                 <Button variant="soft" size="lg" className="w-full" onClick={() => setAllReviews((o) => !o)} aria-expanded={allReviews}>
-                  {allReviews ? t("Show fewer reviews") : `Show all ${lawyer.reviews.length} reviews`}
+                  {allReviews ? t("Show fewer reviews") : t("Show all {n} reviews", { n: lawyer.reviews.length })}
                 </Button>
               )}
             </>

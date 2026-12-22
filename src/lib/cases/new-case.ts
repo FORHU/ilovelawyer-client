@@ -96,7 +96,7 @@ export function useCreateCaseFromWizard() {
       created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR", site.regionQuestion));
     } catch (err) {
       setCreating(false);
-      return setError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
+      return setError(err instanceof Error && err.message ? err.message : tr("We couldn't create the case. Try again."));
     }
     if (!isCurrentAccount(userId)) return;
     // It's a case now, not a draft.
