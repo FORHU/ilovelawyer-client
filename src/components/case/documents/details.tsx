@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useSite } from "@/components/site/site-provider";
@@ -87,7 +88,7 @@ export function DocumentDetails({
       )}
       {retry.error && <p role="alert">{retry.error.message}</p>}
       {doc.note && <p className="whitespace-pre-wrap break-words text-sm">{doc.note}</p>}
-      {site.code === "KR" && <EvidenceNoteReview caseId={caseId} document={doc} />}
+      {site.code === "KR" && <EvidenceNoteReview caseId={caseId} document={doc} outlined />}
       {gap && (
         <p className="text-sm">
           {t("Resolved evidence gap")}: {gap.label}
@@ -111,24 +112,31 @@ export function DocumentDetails({
           "Only you can see this file. A lawyer sees it once you confirm them — before that, they only see an anonymised summary.",
         )}
       </p>
+      {/* #410: Remove looks like a button and reads as destructive, like Delete case. */}
       {confirm ? (
-        <div>
-          <p>{t("Remove this document? The overview will need updating.")}</p>
-          <div className="mt-2 flex gap-2">
+        <div className="flex flex-col gap-3 rounded-xl border border-error-line bg-error-bg p-3">
+          <p className="text-sm text-error-ink">{t("Remove this document? The overview will need updating.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="soft" autoFocus disabled={remove.isPending} onClick={() => setConfirm(false)}>
+              {t("Cancel")}
+            </Button>
             <Button
-              variant="soft"
+              variant="danger"
+              className="normal-case! text-[13px]! tracking-normal"
               disabled={remove.isPending}
               onClick={() => remove.mutate(doc.id, { onSuccess: close })}
             >
-              {t("Remove")}
-            </Button>
-            <Button variant="quiet" onClick={() => setConfirm(false)}>
-              {t("Cancel")}
+              {remove.isPending ? t("Removing…") : t("Remove")}
             </Button>
           </div>
         </div>
       ) : (
-        <Button variant="quiet" onClick={() => setConfirm(true)}>
+        <Button
+          variant="soft"
+          className="self-start border-error-line! text-error! hover:bg-error-bg"
+          onClick={() => setConfirm(true)}
+        >
+          <Trash2 size={15} aria-hidden />
           {t("Remove")}
         </Button>
       )}

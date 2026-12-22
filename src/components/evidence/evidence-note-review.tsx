@@ -14,12 +14,14 @@ import { NOTE_WAIT_MS, reviewNote, reviewOf, type NoteAction } from "@/lib/cases
 import type { Case, CaseDocument } from "@/lib/types";
 import { NoteDictation } from "./note-tools";
 
-export function EvidenceNoteReview({ caseId, document: doc }: { caseId: string; document: CaseDocument }) {
+/** `outlined`: the trigger as a soft outline button (#410, the Documents tab's file sheet) instead of quiet text.
+ * Its label carries the file name, so it may wrap there. */
+export function EvidenceNoteReview({ caseId, document: doc, outlined = false }: { caseId: string; document: CaseDocument; outlined?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return <div className="min-w-0">
-    <Button ref={trigger} type="button" variant="quiet" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{t("Review note for {name}", { name: doc.name })}</Button>
+    <Button ref={trigger} type="button" variant={outlined ? "soft" : "quiet"} size="sm" className={outlined ? "h-auto! min-h-[38px] max-w-full py-2 text-left [overflow-wrap:anywhere]" : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>{t("Review note for {name}", { name: doc.name })}</Button>
     {open && <ReviewFields key={doc.id} caseId={caseId} doc={doc} close={() => { setOpen(false); trigger.current?.focus(); }} />}
   </div>;
 }
