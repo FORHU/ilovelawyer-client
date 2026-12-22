@@ -11,6 +11,7 @@ import { useT } from "@/components/site/language-provider";
 import { aboutOf, canAsk, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
 import { CHAT_DROP_ATTR } from "./chat-drop";
 import type { Case, ChatMessage } from "@/lib/types";
+import { FailedAnswer, OffCaseNote } from "../message-notes";
 import { useConsultation, type Consultation } from "../use-consultation";
 
 /** Set on the stage while the chat bar shows: how far up the bar reaches, plus the gap the legend keeps. */
@@ -221,7 +222,7 @@ function Composer({ consultation, target, onTargetChange, onOpenChange }: GraphC
 function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) {
   const t = useT();
   const { items, onPick, onOpenChange, consultation } = props;
-  const { messages, thinking, lastFailed, notice, scroller } = consultation;
+  const { messages, thinking, notice, scroller } = consultation;
   const chipsOf = useMemo(() => new Map(messages.map((m) => [m.id, itemChips(m, items)])), [messages, items]);
 
   // Opens on the latest message.
@@ -264,7 +265,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
                 {t("Thinking…")}
               </div>
             )}
-            {lastFailed && !thinking && <p className="text-[13px] text-error">{t("That didn't go through. Try asking again.")}</p>}
+            <FailedAnswer consultation={consultation} className="text-[13px]" />
           </div>
         )}
       </div>
@@ -304,6 +305,7 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
         {!aboutShown && <span className="max-w-full truncate rounded-full bg-chip px-2.5 py-1 text-xs text-ink-2">{about}</span>}
         {m.text.trim() && <div className="max-w-[85%] whitespace-pre-line wrap-break-word rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-sm leading-relaxed">{withoutAbout(m.text)}</div>}
         {chipRow}
+        <OffCaseNote m={m} />
       </div>
     );
   }
@@ -316,6 +318,11 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
         </div>
       </div>
       {chipRow}
+      {m.offCase && (
+        <div className="pl-8">
+          <OffCaseNote m={m} />
+        </div>
+      )}
     </div>
   );
 }

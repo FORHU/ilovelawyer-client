@@ -13,6 +13,7 @@ import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu, useMessageLongPress } from "@/components/case/message-actions";
+import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { hasNothingToShow } from "@/lib/cases/sent-messages";
@@ -23,7 +24,7 @@ import { PROMPTS, type Consultation } from "./use-consultation";
 export function ConsultationMobile({ c, consultation }: { c: Case; consultation: Consultation }) {
   const t = useT();
   const {
-    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, lastFailed, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
+    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
   } = consultation;
   const [showMissing, setShowMissing] = useState(false);
   // See consultation.desktop.tsx's identical note: RegionPrompt only shows while the case has no
@@ -79,7 +80,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 <AnswerMessage key={m.id} m={m} consultation={consultation} />
               ),
             )}
-            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">{t("That didn't go through. Try asking again.")}</div>}
+            <FailedAnswer consultation={consultation} className="ml-[38px] text-[14px]" />
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}
@@ -255,7 +256,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
 function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
   const t = useT();
   const { documentById } = consultation;
-  const { anchor, bind, pressedClass, menu } = useMessageLongPress();
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress(!m.offCase);
   const hasText = m.text.trim() !== "";
   return (
     <div className="group flex flex-col gap-2">
@@ -292,6 +293,7 @@ function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consul
           </div>
         )}
         {m.replyStatus === "CANCELLED" && <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>}
+        <OffCaseNote m={m} />
       </div>
       <DeleteConfirm m={m} consultation={consultation} />
     </div>
@@ -300,7 +302,7 @@ function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consul
 
 /** One of the AI's answers: a long press on its text opens the menu, like the client's own messages. */
 function AnswerMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
-  const { anchor, bind, pressedClass, menu } = useMessageLongPress();
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress(!m.offCase);
   return (
     <div className="group flex flex-col gap-2">
       <div className="flex gap-2.5">
@@ -311,6 +313,7 @@ function AnswerMessage({ m, consultation }: { m: ChatMessage; consultation: Cons
             <CitationText text={m.text} />
           </div>
           {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+          <OffCaseNote m={m} />
           <MessageMenu m={m} consultation={consultation} longPress={menu} className="self-end" />
         </div>
       </div>

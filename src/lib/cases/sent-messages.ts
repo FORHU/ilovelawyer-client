@@ -22,6 +22,8 @@ interface SentMessagesState {
   /** Keeps a message as it is sent; returns its key. */
   add: (caseId: string, message: { text: string; documentIds?: string[] }) => string;
   update: (caseId: string, key: string, change: Partial<Pick<SentMessage, "messageId" | "settled">>) => void;
+  /** Puts back the words of a message the API has the id of but failed to answer, unless they are here. */
+  restore: (caseId: string, message: { messageId: string; text: string; documentIds?: string[] }) => void;
   /** It did not go. */
   remove: (caseId: string, key: string) => void;
   /** Drops the copies of messages the API now has the words of. */
@@ -43,6 +45,13 @@ export const useSentMessages = create<SentMessagesState>()((set) => {
       return key;
     },
     update: (caseId, key, changes) => change(caseId, (sent) => sent.map((m) => (m.key === key ? { ...m, ...changes } : m))),
+    restore: (caseId, { messageId, text, documentIds = [] }) =>
+      change(caseId, (sent) =>
+        // One still without its id is this one: the API can say it failed before its reply to Send arrives.
+        sent.some((m) => m.messageId === messageId || (!m.messageId && !m.settled))
+          ? sent
+          : [...sent, { key: `sent-${messageId}`, text, documentIds, createdAt: new Date().toISOString(), messageId, settled: true }],
+      ),
     remove: (caseId, key) => change(caseId, (sent) => sent.filter((m) => m.key !== key)),
     dropSaved: (caseId, messages) =>
       set((s) => {

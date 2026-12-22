@@ -6,9 +6,10 @@ export function pendingTurnId(messages: ChatMessage[]): string | null {
   return messages.findLast((m) => m.role === "user" && m.replyStatus === "PENDING")?.id ?? null;
 }
 
-/** Whether a message can be deleted right now. Nothing can be while the AI is answering. */
+/** Whether a message can be deleted right now. Nothing can be while the AI is answering, and what
+ * isn't on the case can't be deleted from it. */
 export function canDeleteMessage(m: ChatMessage, thinking: boolean): boolean {
-  return !thinking && !(m.role === "user" && m.replyStatus === "PENDING");
+  return !thinking && !m.offCase && !(m.role === "user" && m.replyStatus === "PENDING");
 }
 
 /** What to tell the client after Stop. Empty when it simply worked: the chat shows that itself. */

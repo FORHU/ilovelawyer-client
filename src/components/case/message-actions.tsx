@@ -16,7 +16,7 @@ import { useT } from "@/components/site/language-provider";
  * held, and pass `menu` to its MessageMenu. */
 export interface MessageLongPress {
   anchor: RefObject<HTMLDivElement | null>;
-  bind: ReturnType<typeof useLongPress>["bind"];
+  bind: Partial<ReturnType<typeof useLongPress>["bind"]>;
   pressedClass: string;
   menu: { open: boolean; onOpenChange: (open: boolean) => void; anchor: RefObject<HTMLDivElement | null> };
 }
@@ -26,7 +26,8 @@ export interface MessageLongPress {
 const PRESSABLE = "select-none [-webkit-touch-callout:none] transition-[scale,opacity] duration-150 motion-reduce:transition-none";
 const PRESSED = "scale-[0.98] opacity-70 motion-reduce:scale-100";
 
-export function useMessageLongPress(): MessageLongPress {
+/** `enabled` is false for a message with no menu to open (MessageMenu): it stays plain, selectable text. */
+export function useMessageLongPress(enabled = true): MessageLongPress {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const onLongPress = useCallback(() => {
@@ -37,8 +38,8 @@ export function useMessageLongPress(): MessageLongPress {
   const { pressing, bind } = useLongPress(onLongPress);
   return {
     anchor,
-    bind,
-    pressedClass: cn(PRESSABLE, pressing && PRESSED),
+    bind: enabled ? bind : {},
+    pressedClass: enabled ? cn(PRESSABLE, pressing && PRESSED) : "",
     menu: { open, onOpenChange: setOpen, anchor },
   };
 }
@@ -60,6 +61,8 @@ export function MessageMenu({
   longPress?: MessageLongPress["menu"];
 }) {
   const t = useT();
+  // Deleting is all it offers, and only what is on the case can be.
+  if (m.offCase) return null;
   return (
     <ActionMenu
       quiet

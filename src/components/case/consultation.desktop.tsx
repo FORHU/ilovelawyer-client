@@ -11,6 +11,7 @@ import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-ans
 import { CitationText } from "@/components/case/citation-text";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
+import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { hasNothingToShow } from "@/lib/cases/sent-messages";
@@ -21,7 +22,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
   const t = useT();
   const {
     openRequest, loadError, upload, connected, input, setInput, notice, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions, attachmentPending, failedAttachedIds,
+    messages, documentById, thinking, latestAnswer, missing, missingGaps, suggestions, attachmentPending, failedAttachedIds,
     sendableAttachedIds, attachedIds, removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop,
   } = consultation;
@@ -106,6 +107,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                     {m.replyStatus === "CANCELLED" && (
                       <div className="text-[12px] text-muted">{t("You stopped this answer.")}</div>
                     )}
+                    <OffCaseNote m={m} />
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
                 </div>
@@ -118,6 +120,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                         <CitationText text={m.text} />
                       </div>
                       {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+                      <OffCaseNote m={m} />
                       <div className="flex items-center justify-between gap-3">
                         <div className="text-xs text-muted">{t("I collect your information and put it in order for a lawyer. I can’t give legal advice.")}</div>
                         <MessageMenu m={m} consultation={consultation} />
@@ -130,11 +133,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                 </div>
               ),
             )}
-            {lastFailed && !thinking && (
-              <div className="ml-[38px] text-[13px] text-error">
-                {t("That didn't go through. Try asking again.")}
-              </div>
-            )}
+            <FailedAnswer consultation={consultation} className="ml-[38px] text-[13px]" />
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}

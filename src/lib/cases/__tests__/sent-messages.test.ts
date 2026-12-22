@@ -82,6 +82,19 @@ describe("useSentMessages", () => {
     expect(store().byCase.c1.map((s) => s.messageId)).toEqual(["u2"]);
   });
 
+  it("puts back the words of a failed message sent from elsewhere, and never twice", () => {
+    store().restore("c1", { messageId: "u1", text: said, documentIds: ["d1"] });
+    store().restore("c1", { messageId: "u1", text: said });
+    expect(store().byCase.c1).toMatchObject([{ text: said, documentIds: ["d1"], messageId: "u1", settled: true }]);
+    expect(shown([row({ replyStatus: "FAILED" })], ...store().byCase.c1)).toEqual([said]);
+  });
+
+  it("leaves a message still on its way alone when its failure arrives first", () => {
+    store().add("c1", { text: said });
+    store().restore("c1", { messageId: "u1", text: said });
+    expect(store().byCase.c1).toHaveLength(1);
+  });
+
   it("is empty after sign-out", () => {
     store().add("c1", { text: said });
     store().clear();
