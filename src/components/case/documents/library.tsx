@@ -37,21 +37,36 @@ export function DocumentDiscovery({ recent, open }: { recent: CaseDocument[]; op
       <h3 className="mb-3 text-lg font-semibold">{t("Recent files")}</h3>
       <div className="grid grid-flow-col auto-cols-[min(70%,230px)] snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid-flow-row sm:grid-cols-3">
         {recent.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => open(d.id)}
-            className="min-w-0 snap-start rounded-xl border border-line bg-surface text-left hover:border-line-hover"
-          >
-            <FileIcon name={d.name} large />
-            <span className="block truncate px-3 pt-2 text-sm font-semibold">{d.name}</span>
-            <span className="block truncate px-3 pb-3 text-xs text-ink-2">
-              {t(documentKindLabels[documentKind(d.name)])} · {d.folderName || t("Unfiled")}
-            </span>
-          </button>
+          <RecentCard key={d.id} doc={d} open={() => open(d.id)} />
         ))}
       </div>
     </section>
+  );
+}
+
+/** #410 (QA L7): the status a file shows while it isn't ready, the same in the recent card and the
+ * list row, so the two never disagree about one file. Null once it's ready. */
+function useStatusText(doc: CaseDocument) {
+  const t = useT(),
+    status = useDocumentStatus(doc);
+  return doc.status === "READY" ? null : t(status.text);
+}
+
+function RecentCard({ doc, open }: { doc: CaseDocument; open: () => void }) {
+  const t = useT(),
+    statusText = useStatusText(doc);
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="min-w-0 snap-start rounded-xl border border-line bg-surface text-left hover:border-line-hover"
+    >
+      <FileIcon name={doc.name} large />
+      <span className="block truncate px-3 pt-2 text-sm font-semibold">{doc.name}</span>
+      <span className="block truncate px-3 pb-3 text-xs text-ink-2">
+        {t(documentKindLabels[documentKind(doc.name)])} · {statusText ?? (doc.folderName || t("Unfiled"))}
+      </span>
+    </button>
   );
 }
 
@@ -99,7 +114,7 @@ export function LibraryRow({
   highlighted: boolean;
 }) {
   const t = useT(),
-    status = useDocumentStatus(doc);
+    statusText = useStatusText(doc);
   return (
     <button
       type="button"
@@ -112,7 +127,7 @@ export function LibraryRow({
           <b className="block truncate text-sm">{doc.name}</b>
           <small className="block truncate text-ink-2">
             {doc.note || t(documentKindLabels[documentKind(doc.name)])}
-            {doc.status !== "READY" && ` · ${t(status.text)}`}
+            {statusText && ` · ${statusText}`}
           </small>
         </span>
       </span>
