@@ -4,6 +4,9 @@ import { StoryUploadStatus } from "@/components/story/story-files";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaseHeader } from "@/components/case/case-header";
+import { Fold } from "@/components/case/fold";
+import { useHeaderCollapse } from "@/components/case/use-header-collapse";
+import { useDevice } from "@/components/device/device-provider";
 import { Consultation } from "@/components/case/consultation";
 import { LawyerTab } from "@/components/case/lawyer-tab";
 import { Documents } from "@/components/case/overview-docs";
@@ -65,6 +68,14 @@ function Case() {
     setTab(hasLawyerTab ? "lawyer" : "chat");
   }
 
+  const active = (tab === "lawyer" && !hasLawyerTab) || (tab === "graph" && graphOff) ? "chat" : tab;
+  // On the phone, the header and the evidence banner fold away once a tab's content is scrolled
+  // down, leaving the tabs (#409). Not in the Interview: the chat opens at its newest message, and
+  // the keyboard already moves the header aside there.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const phone = useDevice() === "mobile";
+  const headerCollapsed = useHeaderCollapse(root, phone && active !== "chat", active);
+
   const notFound = error instanceof ApiError && error.status === 404;
   useEffect(() => {
     if (notFound) router.replace("/cases");
@@ -79,7 +90,6 @@ function Case() {
     );
   }
 
-  const active = (tab === "lawyer" && !hasLawyerTab) || (tab === "graph" && graphOff) ? "chat" : tab;
   const tabs: TabDef[] = [
     { id: "chat", label: t("Interview") },
     { id: "overview", label: t("Overview") },
@@ -89,10 +99,12 @@ function Case() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <CaseHeader c={c} />
+    <div ref={setRoot} className="flex min-h-0 flex-1 flex-col">
+      <CaseHeader c={c} collapsed={headerCollapsed} />
       <StoryUploadStatus caseId={c.id} pendingOnly />
-      <EvidenceBanner caseId={c.id} />
+      <Fold folded={headerCollapsed}>
+        <EvidenceBanner caseId={c.id} />
+      </Fold>
       <Tabs tabs={tabs} active={active} onChange={setTab} />
       {active === "chat" && <Consultation c={c} />}
       {active === "overview" && (
