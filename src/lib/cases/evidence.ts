@@ -49,6 +49,21 @@ export function getEvidence(caseId: string) {
   return apiFetch<EvidenceState | null>(`/api/client/cases/${caseId}/evidence-suggestions`);
 }
 
+/** Why the suggestions couldn't be had, for the screen: AI use switched off (403 CONSENT_REQUIRED),
+ * too many tries (429), or anything else (the AI didn't answer, 502 EVIDENCE_FAILED). Shown through t(). */
+export function evidenceErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === "CONSENT_REQUIRED") return msg("We can’t suggest proof until you allow AI use. You can turn it on in Settings under AI use, or add what you have.");
+  if (err instanceof ApiError && (err.status === 429 || err.code === "EVIDENCE_RATE_LIMITED")) return msg("You’ve asked for suggestions a lot just now. Wait a few minutes and try again. You can still add what you have.");
+  return msg("We couldn’t suggest anything just now. You can still add what you have.");
+}
+
+/** The suggestions for the evidence screen: read first, started only when the case has none. The
+ * screen loads this again after every add, note or dismissal, and a start counts against the API's
+ * AI rate limit and needs AI consent even when the list already exists (#412). */
+export async function loadEvidence(caseId: string): Promise<EvidenceState> {
+  return (await getEvidence(caseId)) ?? startEvidence(caseId);
+}
+
 /** "I don't have this" (true), or taking it back. */
 export function setSuggestionDismissed(caseId: string, suggestionId: string, dismissed: boolean) {
   return patch<EvidenceState>(`/api/client/cases/${caseId}/evidence-suggestions/${suggestionId}`, { dismissed });
@@ -175,7 +190,7 @@ export function useEvidenceQuery(caseId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: evidenceKey(userId, caseId),
-    queryFn: () => startEvidence(caseId),
+    queryFn: () => loadEvidence(caseId),
     enabled: !!userId,
     staleTime: Infinity,
     refetchOnWindowFocus: false,

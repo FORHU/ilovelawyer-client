@@ -13,7 +13,7 @@ import { useDevice } from "@/components/device/device-provider";
 import { useT } from "@/components/site/language-provider";
 import { cn } from "@/lib/cn";
 import { msg } from "@/lib/i18n/msg";
-import { SOURCE_ACCEPT, SOURCE_ACTION, checklistOf, type EvidenceSuggestion } from "@/lib/cases/evidence";
+import { SOURCE_ACCEPT, SOURCE_ACTION, checklistOf, evidenceErrorMessage, type EvidenceSuggestion } from "@/lib/cases/evidence";
 import type { CaseDocument } from "@/lib/types";
 import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
@@ -167,9 +167,10 @@ function Collect({ e }: { e: EvidenceController }) {
             <Loader2 size={16} className="text-gold motion-safe:animate-spin" aria-hidden="true" />
             {t("Finding what would help your case…")}
           </p>
-        ) : e.evidence.isError ? (
+        ) : e.evidence.isError && !e.evidence.data ? (
+          // A refresh that fails keeps the list already shown; only a list never had shows the error.
           <div className="flex flex-wrap items-center gap-3 text-[14px] text-ink-2">
-            <span role="alert">{t("We couldn’t suggest anything just now. You can still add what you have.")}</span>
+            <span role="alert">{t(evidenceErrorMessage(e.evidence.error))}</span>
             <Button variant="soft" size="sm" onClick={() => void e.evidence.refetch()} disabled={e.evidence.isFetching}>
               {t("Try again")}
             </Button>
@@ -514,6 +515,8 @@ function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
   );
 }
 
+/** The bar under the proof. One main button: Skip while nothing is added, then Done (or Add N, or
+ * Continue), with Skip shrunk to a text link beside it, so a phone's bar stays one button high (#412). */
 function CollectActions({ e }: { e: EvidenceController }) {
   const t = useT();
   const mobile = useDevice() === "mobile";
@@ -521,24 +524,37 @@ function CollectActions({ e }: { e: EvidenceController }) {
   const allDismissed = e.suggestions.length > 0 && e.suggestions.every((s) => s.state === "DISMISSED");
   const label = "!normal-case !text-[15px] !tracking-normal";
   const hasProof = added > 0 || allDismissed || e.drafts.length > 0;
-  return <div className="flex flex-wrap items-center gap-2">
-    {e.drafts.length > 0 && <p className="w-full text-sm text-ink-2">{t("If you skip, the selected items stay here for review.")}</p>}
-    {hasProof && (
-      <Button
-        variant="primary"
-        size="lg"
-        className={cn(label, mobile && "w-full")}
-        onClick={e.finish}
-        disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
-        aria-busy={e.finishing}
-      >
-        {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
-        {e.drafts.length ? t("Add {count} to my case", { count: e.drafts.length }) : added ? t("Done · {count} added", { count: added }) : t("Continue")}
+  const skipDisabled = e.finishing || e.editingDraft || e.savingDraftNote || e.dropping || e.uploading.length > 0;
+  if (!hasProof) {
+    return (
+      <Button variant="soft" size="lg" className={cn(label, mobile && "w-full")} disabled={skipDisabled} onClick={e.skip}>
+        {t("Skip proof for now")}
       </Button>
-    )}
-    <Button variant="soft" size="lg" className={cn(label, mobile && "w-full")} disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.dropping || e.uploading.length > 0} onClick={e.skip}>
-      {t("Skip proof for now")}
+    );
+  }
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    {/* A phone keeps the bar one button high, so the note is a desktop line only. */}
+    {e.drafts.length > 0 && !mobile && <p className="w-full text-sm text-ink-2">{t("If you skip, the selected items stay here for review.")}</p>}
+    <Button
+      variant="primary"
+      size="lg"
+      className={cn(label, mobile && "min-w-0 flex-1")}
+      onClick={e.finish}
+      disabled={e.finishing || e.editingDraft || e.savingDraftNote || e.loadingDrafts || e.dropping || e.uploading.length > 0 || e.failed.length > 0 || !e.online}
+      aria-busy={e.finishing}
+    >
+      {e.finishing && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />}
+      {e.drafts.length ? t("Add {count} to my case", { count: e.drafts.length }) : added ? t("Done · {count} added", { count: added }) : t("Continue")}
     </Button>
+    <button
+      type="button"
+      onClick={e.skip}
+      disabled={skipDisabled}
+      title={e.drafts.length > 0 ? t("If you skip, the selected items stay here for review.") : undefined}
+      className="min-h-11 shrink-0 px-1 text-[14px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+    >
+      {t("Skip")}
+    </button>
   </div>;
 }
 
