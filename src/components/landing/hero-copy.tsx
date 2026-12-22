@@ -2,6 +2,7 @@
 
 import { forwardRef, useMemo, useRef, type CSSProperties } from "react";
 import Link from "next/link";
+import { headlineSwap } from "@/lib/marketing/headline-swap";
 import { twoLines } from "@/lib/marketing/problems";
 import { useLandingContent } from "./landing-content";
 import { gsap, useGSAP } from "./use-gsap-setup";
@@ -28,17 +29,18 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
       if (shown.current === null) {
         for (const { key } of HEADLINES) {
           const el = item(key);
-          if (el) gsap.set(el, { yPercent: key === headline ? 0 : 110, opacity: key === headline ? 1 : 0, filter: "blur(0px)" });
+          if (el) gsap.set(el, { yPercent: key === headline ? 0 : 110, opacity: key === headline ? 1 : 0 });
         }
       } else if (shown.current !== headline) {
         const outgoing = item(shown.current);
-        const time = reduced ? 0 : 1;
-        if (outgoing) gsap.to(outgoing, { yPercent: -110, opacity: 0, filter: "blur(8px)", duration: 0.7 * time, ease: "landingLeave", overwrite: true });
+        const swap = headlineSwap(reduced);
+        // One headline at a time: the outgoing one is gone before the incoming one rises.
+        if (outgoing) gsap.to(outgoing, { yPercent: -110, opacity: 0, duration: swap.out.duration, ease: "landingLeave", overwrite: true });
         if (incoming) {
           gsap.fromTo(
             incoming,
-            { yPercent: 110, opacity: 0, filter: "blur(0px)" },
-            { yPercent: 0, opacity: 1, duration: 1.1 * time, delay: 0.12 * time, ease: "landingRise", overwrite: true },
+            { yPercent: 110, opacity: 0 },
+            { yPercent: 0, opacity: 1, duration: swap.in.duration, delay: swap.in.delay, ease: "landingRise", overwrite: true },
           );
         }
       }
@@ -60,16 +62,19 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
         aria-label={label}
         className="font-archivo relative -my-[.13em] grid overflow-hidden px-[.04em] pb-[.12em] pt-[.14em] text-[clamp(28px,3.4vw,58px)] font-[250] leading-none tracking-[-0.045em] [text-shadow:0_2px_24px_rgba(0,0,0,.5)]"
       >
+        {/* Every headline sits in the same grid cell, so the box is as wide as the widest one and an
+            outgoing headline is never cut at the sides. Lines wrap (between words) if a screen is
+            narrower than a line. */}
         {HEADLINES.map(({ key, lines }) => (
           <span
             key={key}
             data-line={key}
             aria-hidden
-            className="inset-x-0 bottom-[.12em] flex flex-col items-center"
-            style={{ position: key === headline ? "relative" : "absolute", opacity: key === startProblem ? 1 : 0 }}
+            className="col-start-1 row-start-1 flex flex-col items-center self-end"
+            style={{ opacity: key === startProblem ? 1 : 0 }}
           >
             {lines.map((line) => (
-              <span key={line} className="whitespace-nowrap">
+              <span key={line} className="max-w-full text-balance">
                 {line}
               </span>
             ))}
