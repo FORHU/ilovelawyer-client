@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
 import { cn } from "@/lib/cn";
+import { CaseMenuSheet } from "./case-menu-sheet";
 import { Fold } from "./fold";
 import { useCaseActions } from "./use-case-actions";
 import { useT } from "@/components/site/language-provider";
@@ -16,6 +17,7 @@ import { useT } from "@/components/site/language-provider";
 export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?: boolean }) {
   const router = useRouter();
   const { items, modal } = useCaseActions(c);
+  const [menuOpen, setMenuOpen] = useState(false);
   const t = useT();
 
   return (
@@ -39,13 +41,25 @@ export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?
           </Fold>
           <h1 className={cn("break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]", collapsed ? "line-clamp-1" : "line-clamp-2")}>{c.title}</h1>
         </div>
-        <ActionMenu label={t("More actions")} tourId="case-menu" items={items} />
+        <button
+          type="button"
+          aria-label={t("More actions")}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          data-tour="case-menu"
+          onClick={() => setMenuOpen(true)}
+          data-no-tap
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink-2 active:bg-chip"
+        >
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
       </div>
       <Fold folded={collapsed}>
         <div className="flex empty:hidden [&:not(:empty)]:mt-2">
           <GetLawyerAction caseId={c.id} />
         </div>
       </Fold>
+      <CaseMenuSheet open={menuOpen} title={c.title} items={items} onClose={() => setMenuOpen(false)} />
       {modal}
     </div>
   );

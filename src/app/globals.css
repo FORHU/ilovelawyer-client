@@ -144,6 +144,16 @@ body {
 }
 
 @layer base {
+  /* Korean breaks between words, not inside them (the landing has the same rule in landing.css).
+     <html lang> follows the chosen language (language-provider.tsx), so this covers every page.
+     break-word, not anywhere: a long URL or ID still wraps when it would overflow, but it doesn't
+     let a flex item shrink to one character wide, which would split Korean words again. In the
+     base layer so utilities such as break-all and wrap-anywhere still win where a component sets them. */
+  :lang(ko) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
   a {
     color: var(--color-gold);
     text-decoration: underline;

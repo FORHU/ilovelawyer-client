@@ -302,9 +302,9 @@ function NewCase() {
               type="button"
               onClick={() => router.push("/cases")}
               data-no-tap
-              className="flex min-h-11 items-center gap-2 text-[10px] font-semibold uppercase tracking-[1.2px] text-ink-2 md:hidden"
+              className="flex min-h-11 items-center gap-2 text-[14px] font-medium text-ink-2 md:hidden"
             >
-              <ArrowLeft size={14} aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               {t("Cases")}
             </button>
             {/* The phone has no top bar on this screen, so the guide is here. A desktop has it in the app header. */}

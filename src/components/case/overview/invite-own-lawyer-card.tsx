@@ -159,7 +159,7 @@ export function InviteOwnLawyerCard({ caseId }: { caseId: string }) {
               aria-label={t("Lawyer's email")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-10 text-[13px]"
+              className="h-10 min-w-0 text-[13px]"
             />
             <Button variant="soft" size="sm" type="submit" disabled={createEmail.isPending || !email.trim()}>
               {t("Send invite")}
@@ -199,7 +199,7 @@ export function InviteOwnLawyerCard({ caseId }: { caseId: string }) {
             value={linkInvite.url}
             aria-label={t("Invite link")}
             onFocus={(e) => e.currentTarget.select()}
-            className="h-10 text-[13px]"
+            className="h-10 min-w-0 text-[13px]"
           />
           <Button variant="soft" size="sm" onClick={copyLinkAgain}>
             {copied ? t("Copied!") : t("Copy")}

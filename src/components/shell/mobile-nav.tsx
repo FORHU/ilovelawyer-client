@@ -42,7 +42,10 @@ export function MobileTopBar({ name }: { name: string }) {
         <ThemeCycleButton />
         <GuideButton variant="bar" />
         <SignOutButton compact />
-        <Avatar initials={initialsOf(name || t("You"))} size={36} />
+        {/* A 44px tap area around the 36px circle, taking no more room in the bar than the circle. */}
+        <Link href="/settings?section=profile" aria-label={t("Profile")} className="-m-1 flex rounded-full p-1 text-ink no-underline hover:text-ink">
+          <Avatar initials={initialsOf(name || t("You"))} size={36} />
+        </Link>
       </div>
     </header>
   );
@@ -70,7 +73,7 @@ export function BottomTabBar() {
             href={href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-medium transition-colors active:bg-subtle",
+              "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-medium no-underline transition-colors active:bg-subtle",
               on ? "text-ink" : "text-ink-2",
             )}
           >

@@ -68,8 +68,9 @@ export function KrAiChoices({
           answer?.status === "granted" && !!notice.data && answer.version !== notice.data.version);
         const granted = answer?.status === "granted" && !outdated;
         return (
-          <fieldset key={purpose} className="grid gap-2 rounded border p-3">
-            <legend>{title}</legend>
+          <fieldset key={purpose} className="grid min-w-0 gap-3 rounded-card border border-line bg-surface p-5 text-sm leading-[1.6]">
+            {/* Floated, a legend is laid out inside the box instead of across its top border. */}
+            <legend className="float-left text-[15px] font-semibold">{title}</legend>
             <p>{text}</p>
             {purpose === "OVERSEAS_TRANSFER_AI" && disclosure && (
               <>

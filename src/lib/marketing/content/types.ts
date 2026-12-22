@@ -174,7 +174,7 @@ export interface LandingContent {
   /** The <html lang>. */
   htmlLang: string;
   meta: { title: string; description: string; ogLocale: string; siteName: string };
-  nav: { how: string; faq: string; signIn: string; start: string; menu: string };
+  nav: { how: string; faq: string; signIn: string; start: string; myCases: string; menu: string };
   hero: {
     sectionLabel: string;
     groupLabel: string;

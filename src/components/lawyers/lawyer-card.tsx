@@ -6,17 +6,19 @@ import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { firstConsultationLabel, toneFor, type ClientLawyer } from "@/lib/lawyers/marketplace";
+import { areaName } from "@/lib/types";
 import { KrRegistrationNote, AreaChip, LawyerAvatar, Rating, VerifiedBadge } from "./lawyer-parts";
 import { RequestLawyerModal } from "./request-lawyer-modal";
 
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
-/** Practice-area chips shown before "+N": one row, so every card is the same height. */
+/** Practice-area chips shown before "+N". */
 const MAX_CHIPS = 3;
 
 /** One lawyer in the marketplace grid. View profile opens their profile; Request opens the request
  * panel in a modal (RequestLawyerModal), without leaving the list.
- * Every slot is always there and one line tall, whatever the lawyer filled in, so cards line up. */
+ * Languages and practice areas wrap rather than being cut; the grid stretches a row's cards to one
+ * height and the buttons sit at the bottom, so cards line up. */
 export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
   const requestedCase = useDirectoryCase();
   const t = useT();
@@ -36,15 +38,14 @@ export function LawyerCard({ lawyer }: { lawyer: ClientLawyer }) {
           <div className="h-[18px]">{lawyer.regulator && <VerifiedBadge regulator={lawyer.regulator} verifiedAt={lawyer.verifiedAt} />}</div>
         </div>
       </div>
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap text-[13px] text-ink-2">
-        <span className="shrink-0">
+      <div className="flex flex-col gap-1 text-[13px] text-ink-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Rating rating={lawyer.rating} count={lawyer.reviewCount} />
-        </span>
-        <span className="truncate" title={[...lawyer.qualifiedJurisdictions, ...lawyer.languages].join(", ")}>
-          {[lawyer.qualifiedJurisdictions.join(", "), lawyer.languages.join(", ")].filter(Boolean).join(" · ")}
-        </span>
+          {lawyer.qualifiedJurisdictions.length > 0 && <span>{lawyer.qualifiedJurisdictions.join(", ")}</span>}
+        </div>
+        {lawyer.languages.length > 0 && <p>{lawyer.languages.join(", ")}</p>}
       </div>
-      <div className="flex h-[30px] flex-nowrap items-center gap-2 overflow-hidden" title={lawyer.practiceAreas.join(", ")}>
+      <div className="flex min-h-[30px] flex-wrap items-center gap-2" title={lawyer.practiceAreas.map((a) => areaName(a)).join(", ")}>
         {chips.length === 0 ? (
           <span className="text-[13px] text-ink-2">{t("No practice areas listed")}</span>
         ) : (

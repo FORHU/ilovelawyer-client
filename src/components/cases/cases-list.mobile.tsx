@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Archive, ArrowDownUp, ChevronRight, Trash2, FileText, FolderPlus, MoreHorizontal, Plus, Search, X } from "lucide-react";
+import { CaseMenuSheet } from "@/components/case/case-menu-sheet";
 import { EditCaseModal } from "@/components/case/edit-case-modal";
 import { RemoveCaseModal } from "@/components/case/remove-case-modal";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
@@ -251,23 +252,7 @@ export function CasesListMobile() {
         </Button>
       </div>
 
-      <BottomSheet open={menuFor !== null} onClose={() => setMenuFor(null)} title={menuFor?.title ?? t("Case")}>
-        <div role="menu" aria-label={t("Case actions")}>
-          {items.map((item) => (
-            <SheetRow
-              key={item.label}
-              icon={item.icon}
-              danger={item.danger}
-              onSelect={() => {
-                setMenuFor(null);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </SheetRow>
-          ))}
-        </div>
-      </BottomSheet>
+      <CaseMenuSheet open={menuFor !== null} title={menuFor?.title ?? t("Case")} items={items} onClose={() => setMenuFor(null)} />
 
       <BottomSheet open={sorting} onClose={() => setSorting(false)} title={t("Sort cases")}>
         <div role="group" aria-label={t("Sort by")}>

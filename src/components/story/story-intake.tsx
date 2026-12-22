@@ -229,7 +229,7 @@ function StorySuggestions({ onPick, onOther, grouped }: { onPick: (text: string)
   );
 }
 
-/** The big mic on a phone's first screen. A flat halo (no blur) marks it as the way in without a glow. */
+/** The big mic and its label, one button. A flat halo (no blur) marks it as the way in without a glow. */
 function TalkButton({ s }: { s: StoryController }) {
   const t = useT();
   return (
@@ -237,10 +237,12 @@ function TalkButton({ s }: { s: StoryController }) {
       type="button"
       onClick={s.startTalking}
       data-no-tap
-      aria-label={t("Tap to start talking")}
-      className="flex size-18 shrink-0 items-center justify-center rounded-full bg-gold text-white shadow-[0_0_0_8px_var(--color-gold-soft)] transition-[background-color,transform] hover:bg-gold-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-[12px] focus-visible:outline-gold motion-reduce:transition-none"
+      className="group flex flex-col items-center gap-5 rounded-2xl text-[15px] font-medium text-ink outline-none"
     >
-      <Mic size={28} aria-hidden="true" />
+      <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-gold text-white shadow-[0_0_0_8px_var(--color-gold-soft)] transition-[background-color,transform] group-hover:bg-gold-hover group-active:scale-95 group-focus-visible:outline-2 group-focus-visible:outline-offset-[12px] group-focus-visible:outline-gold motion-reduce:transition-none">
+        <Mic size={28} aria-hidden="true" />
+      </span>
+      {t("Tap to start talking")}
     </button>
   );
 }
@@ -267,7 +269,6 @@ function TalkChoice({ s }: { s: StoryController }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-8 md:py-12">
       <TalkButton s={s} />
-      <p className="mt-2 text-[15px] font-medium text-ink">{t("Tap to start talking")}</p>
       <Button variant="soft" size="md" onClick={s.typeInstead}>
         <Keyboard size={18} aria-hidden="true" />{t("Type it instead")}
       </Button>

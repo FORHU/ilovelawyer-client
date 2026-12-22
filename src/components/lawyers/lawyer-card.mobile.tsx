@@ -10,7 +10,7 @@ import { RequestLawyerModal } from "./request-lawyer-modal";
 
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
-/** Practice-area chips shown before "+N": one row, so cards stay short and the same height. */
+/** Practice-area chips shown before "+N", so cards stay short. */
 const MAX_CHIPS = 2;
 
 /** One lawyer on a phone. The whole card opens the profile (the name is the link, stretched over
@@ -44,7 +44,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
       </div>
 
       {chips.length > 0 && (
-        <div className="flex flex-nowrap items-center gap-2 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
           {chips.map((a) => (
             <AreaChip key={a}>{a}</AreaChip>
           ))}

@@ -12,11 +12,12 @@ import { TypingDots } from "@/components/ui/typing-dots";
 import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/mobile/chat";
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
-import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
+import { DeleteConfirm, MessageMenu, useMessageLongPress } from "@/components/case/message-actions";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { hasNothingToShow } from "@/lib/cases/sent-messages";
 import { cn } from "@/lib/cn";
-import { caseRegion, type Case } from "@/lib/types";
+import { caseRegion, type Case, type ChatMessage } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
 export function ConsultationMobile({ c, consultation }: { c: Case; consultation: Consultation }) {
@@ -72,52 +73,10 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {messages.map((m) =>
-              m.role === "user" ? (
-                <div key={m.id} className="group flex flex-col gap-2">
-                  <div className="flex max-w-[92%] flex-col items-end gap-1.5 self-end">
-                    <div className="flex items-center">
-                      <MessageMenu m={m} consultation={consultation} />
-                      <div className="min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]">
-                        <span className="sr-only">{t("You: ")}</span>
-                        {m.text}
-                      </div>
-                    </div>
-                    {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-                    {(m.documentIds ?? []).length > 0 && (
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {(m.documentIds ?? []).map((id) => (
-                          <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[12px] text-ink-2">
-                            <FileText size={11} className="shrink-0" aria-hidden="true" />
-                            <span className="truncate">{documentById.get(id)?.name ?? t("Document")}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>
-                    )}
-                  </div>
-                  <DeleteConfirm m={m} consultation={consultation} />
-                </div>
+              hasNothingToShow(m) ? null : m.role === "user" ? (
+                <UserMessage key={m.id} m={m} consultation={consultation} />
               ) : (
-                <div key={m.id} className="group flex flex-col gap-2">
-                  <div className="flex gap-2.5">
-                    <AiMark size={28} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 break-words text-[15px] leading-[1.6]">
-                      <span className="sr-only">ilovelawyer AI: </span>
-                      <div className="whitespace-pre-line">
-                        <CitationText text={m.text} />
-                      </div>
-                      {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-                      <div className="-mb-2 flex justify-end">
-                        <MessageMenu m={m} consultation={consultation} />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="pl-[38px]">
-                    <DeleteConfirm m={m} consultation={consultation} />
-                  </div>
-                </div>
+                <AnswerMessage key={m.id} m={m} consultation={consultation} />
               ),
             )}
             {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">{t("That didn't go through. Try asking again.")}</div>}
@@ -287,5 +246,77 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
         </p>
       </ChatBar>
     </ChatScreen>
+  );
+}
+
+/** The client's own message. On a phone there's no "…" to tap: a long press on the bubble opens its
+ * menu (#425). The "…" stays in the DOM, hidden, for screen readers and keyboards. A message with no
+ * text (a voice note or documents only) has no bubble, so the long press is on what it does show. */
+function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
+  const t = useT();
+  const { documentById } = consultation;
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress();
+  const hasText = m.text.trim() !== "";
+  return (
+    <div className="group flex flex-col gap-2">
+      <div
+        ref={hasText ? undefined : anchor}
+        {...(hasText ? {} : bind)}
+        className={cn("flex max-w-[92%] flex-col items-end gap-1.5 self-end", !hasText && pressedClass)}
+      >
+        <div className="flex items-center">
+          <MessageMenu m={m} consultation={consultation} longPress={menu} />
+          {hasText && (
+            <div
+              ref={anchor}
+              {...bind}
+              className={cn(
+                "min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]",
+                pressedClass,
+              )}
+            >
+              <span className="sr-only">{t("You: ")}</span>
+              {m.text}
+            </div>
+          )}
+        </div>
+        {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+        {(m.documentIds ?? []).length > 0 && (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {(m.documentIds ?? []).map((id) => (
+              <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[12px] text-ink-2">
+                <FileText size={11} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{documentById.get(id)?.name ?? t("Document")}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        {m.replyStatus === "CANCELLED" && <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>}
+      </div>
+      <DeleteConfirm m={m} consultation={consultation} />
+    </div>
+  );
+}
+
+/** One of the AI's answers: a long press on its text opens the menu, like the client's own messages. */
+function AnswerMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress();
+  return (
+    <div className="group flex flex-col gap-2">
+      <div className="flex gap-2.5">
+        <AiMark size={28} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1 break-words text-[15px] leading-[1.6]">
+          <span className="sr-only">ilovelawyer AI: </span>
+          <div ref={anchor} {...bind} className={cn("whitespace-pre-line", pressedClass)}>
+            <CitationText text={m.text} />
+          </div>
+          {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+          <MessageMenu m={m} consultation={consultation} longPress={menu} className="self-end" />
+        </div>
+      </div>
+      <div className="pl-[38px]">
+        <DeleteConfirm m={m} consultation={consultation} />
+      </div>
+    </div>
   );
 }

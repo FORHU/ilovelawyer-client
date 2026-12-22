@@ -55,7 +55,7 @@ export function ClientSettings({ section }: { section: string | null }) {
             {entries.map(({ slug, label, icon: Icon }) => (
               <li key={slug}>
                 <Link href={`/settings?section=${slug}`} replace={!mobile} aria-current={selected?.slug === slug ? "page" : undefined}
-                  className={cn("flex min-h-11 items-center gap-3 rounded-input px-3 py-2.5 text-sm text-ink hover:bg-chip focus-visible:outline-2 focus-visible:outline-gold", selected?.slug === slug && "bg-chip font-semibold")}>
+                  className={cn("flex min-h-11 items-center gap-3 rounded-input px-3 py-2.5 text-sm text-ink no-underline hover:bg-chip hover:text-ink focus-visible:outline-2 focus-visible:outline-gold", selected?.slug === slug && "bg-chip font-semibold")}>
                   <Icon size={17} strokeWidth={1.6} aria-hidden className="shrink-0" />{t(label)}
                   {mobile && <ChevronRight size={16} aria-hidden className="ml-auto shrink-0 text-muted" />}
                 </Link>

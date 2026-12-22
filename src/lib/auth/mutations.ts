@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { resetLanding } from "@/lib/landing";
+import { useSentMessages } from "@/lib/cases/sent-messages";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { tr } from "@/lib/i18n/translate";
 import { toast } from "@/lib/toast";
@@ -20,6 +21,7 @@ import {
   restoreSession,
   sendOtp,
   signup,
+  updateName,
   validateResetToken,
   verifyOtp,
   type AuthResponse,
@@ -194,6 +196,7 @@ function clearAccountData(queryClient: QueryClient) {
   useApp.getState().signOut();
   useWizard.getState().claimFor("");
   useChosenLawyer.getState().clear();
+  useSentMessages.getState().clear();
   resetLanding();
   queryClient.clear();
 }
@@ -224,6 +227,19 @@ export function useDeleteAccountMutation() {
       useSession.getState().clear();
       clearAccountData(queryClient);
       leaveToLogin(DELETED_ACCOUNT_PATH);
+    },
+  });
+}
+
+/** Settings > Profile. Only the name is taken from the answer: it leaves out some of what
+ * /users/me sends (the privacy notice's state), which replacing the whole user would drop. */
+export function useUpdateNameMutation() {
+  return useMutation({
+    mutationFn: updateName,
+    onSuccess: (updated) => {
+      const { user, setUser } = useSession.getState();
+      if (user?.id === updated.id) setUser({ ...user, name: updated.name });
+      toast.success(tr("Your name is updated."));
     },
   });
 }
