@@ -55,6 +55,19 @@ describe.each(["PH", "UK", "KR"] as const)("%s client settings", (site) => {
     expect(html).not.toContain("section=profile");
   });
 
+  it("lets the client edit their name but not their email", () => {
+    const html = render(site, "mobile", "profile");
+    expect(html).toContain('aria-label="Edit name"');
+    expect(html).toContain("Test Client");
+    expect(html).not.toContain("<input");
+  });
+
+  it("shows its rows without the default link underline", () => {
+    const rows = [...render(site, "mobile").matchAll(/<a [^>]*section=[^>]*>/g)];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const [row] of rows) expect(row).toContain("no-underline");
+  });
+
   it("offers the site's account closure action", () => {
     const html = render(site, "mobile", "account");
     // PH and KR (#1087) clients close their own account; UK ones contact support.

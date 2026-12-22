@@ -23,5 +23,9 @@
   "Profile": "프로필",
   "Terms & privacy": "약관 및 개인정보",
   "The language ilovelawyer shows on this device.": "이 기기에서 ilovelawyer에 표시할 언어입니다.",
-  "your Gmail account": "Gmail 계정"
+  "your Gmail account": "Gmail 계정",
+  "Edit name": "이름 수정",
+  "Save": "저장",
+  "Couldn’t save your name. Try again.": "이름을 저장하지 못했습니다. 다시 시도하세요.",
+  "Your name is updated.": "이름을 변경했습니다."
 }

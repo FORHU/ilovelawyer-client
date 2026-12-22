@@ -70,7 +70,7 @@ export function BottomTabBar() {
             href={href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-medium transition-colors active:bg-subtle",
+              "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-medium no-underline transition-colors active:bg-subtle",
               on ? "text-ink" : "text-ink-2",
             )}
           >

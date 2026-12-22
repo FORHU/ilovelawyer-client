@@ -20,6 +20,7 @@ import {
   restoreSession,
   sendOtp,
   signup,
+  updateName,
   validateResetToken,
   verifyOtp,
   type AuthResponse,
@@ -224,6 +225,19 @@ export function useDeleteAccountMutation() {
       useSession.getState().clear();
       clearAccountData(queryClient);
       leaveToLogin(DELETED_ACCOUNT_PATH);
+    },
+  });
+}
+
+/** Settings > Profile. Only the name is taken from the answer: it leaves out some of what
+ * /users/me sends (the privacy notice's state), which replacing the whole user would drop. */
+export function useUpdateNameMutation() {
+  return useMutation({
+    mutationFn: updateName,
+    onSuccess: (updated) => {
+      const { user, setUser } = useSession.getState();
+      if (user?.id === updated.id) setUser({ ...user, name: updated.name });
+      toast.success(tr("Your name is updated."));
     },
   });
 }
