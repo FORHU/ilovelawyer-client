@@ -317,8 +317,13 @@ function Deadline({ text, date, sources, sourceProps }: { text: string; date: st
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cn("font-medium", passed && "text-ink-2 line-through")}>{text}</span>
-        {date && <span className={cn("whitespace-nowrap text-xs", !urgent && "text-ink-2")}>{formatDay(date)}</span>}
+        <span className={cn("font-medium", passed && "text-ink-2")}>{text}</span>
+        {date && (
+          <span className={cn("flex shrink-0 flex-col items-end gap-1 whitespace-nowrap text-xs", !urgent && "text-ink-2")}>
+            {formatDay(date)}
+            {passed && <span className="rounded-full bg-chip px-2 py-0.5 text-[11px] font-medium">{t("Passed")}</span>}
+          </span>
+        )}
       </div>
       {urgent && (
         <span className="text-xs font-medium">

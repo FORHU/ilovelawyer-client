@@ -36,8 +36,8 @@ export interface CaseMessages {
   accountMessages?: AccountMessage[];
 }
 
-function post<T>(path: string, body: unknown): Promise<T> {
-  return apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
+function post<T>(path: string, body: unknown, headers?: HeadersInit): Promise<T> {
+  return apiFetch<T>(path, { method: "POST", body: JSON.stringify(body), ...(headers && { headers }) });
 }
 
 export function listCases(archived = false) {
@@ -114,9 +114,9 @@ export interface StoryStarted {
   accountMessages: StoryAccountMessage[];
 }
 
-/** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
-export function startStory(text: string) {
-  return post<StoryStarted>("/api/client/cases/story", { text });
+/** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). Sent again with the same key and text, it answers with the case already made. */
+export function startStory(text: string, key: string) {
+  return post<StoryStarted>("/api/client/cases/story", { text }, { "Idempotency-Key": key });
 }
 
 /** Opens a new case from a story turn that's waiting for the client's choice. Returns the conversation, with its case. */

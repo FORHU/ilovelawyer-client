@@ -24,6 +24,9 @@ export function useDraftNav() {
   const pathname = usePathname();
   const openId = useWizard((s) => s.draftId);
   const isOpen = (d: SavedDraft) => pathname === "/cases/new" && openId === d.id;
+  // The one being written is named as it's typed: it's saved only once the typing pauses.
+  const typed = useWizard((s) => s.title);
+  const titleOf = (d: SavedDraft) => draftTitle(isOpen(d) && typed.trim() ? { ...d, form: { ...d.form, title: typed } } : d);
 
   const startNew = () => {
     if (startNewCase()) savedToast();
@@ -36,7 +39,7 @@ export function useDraftNav() {
     }
     if (openDraft(d.id)) savedToast();
   };
-  return { startNew, open, isOpen };
+  return { startNew, open, isOpen, titleOf };
 }
 
 /** Asks before deleting a draft: unlike a case, there's no archive to get it back from. */
@@ -84,7 +87,7 @@ export function SidebarDrafts({ collapsed }: { collapsed: boolean }) {
     return (
       <>
         {drafts.map((d) => {
-          const title = draftTitle(d);
+          const title = nav.titleOf(d);
           return (
             <Link
               key={d.id}
@@ -110,7 +113,7 @@ export function SidebarDrafts({ collapsed }: { collapsed: boolean }) {
     <>
       <div className="px-2.5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted">{t("Drafts")}</div>
       {drafts.map((d) => {
-        const title = draftTitle(d);
+        const title = nav.titleOf(d);
         const active = nav.isOpen(d);
         return (
           <div key={d.id} className={cn("group flex items-center rounded-[10px] border", active ? "border-line bg-surface" : "border-transparent")}>
@@ -151,7 +154,7 @@ export function DraftsSection({ mobile = false }: { mobile?: boolean }) {
       </h2>
       <ul className="flex flex-col divide-y divide-line rounded-card border border-dashed border-line-input bg-surface">
         {drafts.map((d) => {
-          const title = draftTitle(d);
+          const title = nav.titleOf(d);
           return (
             <li key={d.id} className={cn("flex items-center gap-3", mobile ? "px-4 py-3.5" : "px-4 py-3")}>
               <Link href={draftHref(d)} onClick={(e) => nav.open(d, e)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-ink no-underline">

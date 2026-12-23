@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/components/site/language-provider";
+import { errorKey } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
+import { msg } from "@/lib/i18n/msg";
 import {
   evidenceKey,
   evidenceStatusKey,
@@ -17,7 +19,7 @@ import {
 } from "@/lib/cases/evidence";
 import { confirmDraft, listDrafts, removeDraft, saveDraftNote, stageEmail, type EvidenceDraft, type ProofDate } from "@/lib/cases/evidence-drafts";
 import type { GmailCaseImport } from "@/lib/gmail/api";
-import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
+import { checkFiles, refusedMessage, useLimitsQuery } from "@/lib/cases/limits";
 import { caseKeys, useCaseQuery, useDeleteDocumentMutation } from "@/lib/cases/queries";
 import { useQuestionsStatusQuery } from "@/lib/cases/questions";
 import { useOnline } from "@/lib/use-online";
@@ -56,7 +58,8 @@ export function useEvidence(caseId: string) {
 
   const [uploading, setUploading] = useState<{ name: string; suggestionId?: string }[]>([]);
   const [failed, setFailed] = useState<FailedUpload[]>([]);
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string[]>([]);
+  // A translation key (or the API's own text), so it follows the language when that is switched.
   const [error, setError] = useState("");
   const [reviewedDates, setReviewedDates] = useState<Record<string, ProofDate | undefined>>({});
   const reviewedDateFor = (draft: EvidenceDraft) => {
@@ -75,7 +78,7 @@ export function useEvidence(caseId: string) {
   });
   const refreshDrafts = () => queryClient.invalidateQueries({ queryKey: draftKey });
   const dropping = useMutation({ mutationFn: (id: string) => removeDraft(caseId, id), onSuccess: refreshDrafts,
-    onError: (err) => setError(err.message) });
+    onError: (err) => setError(errorKey(err, "")) });
   const [noteEditor, setNoteEditor] = useState<string | null>(null);
   const pendingNote = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => saveDraftNote(caseId, id, note),
     onSuccess: async () => { await refreshDrafts(); setNoteEditor(null); },
@@ -112,15 +115,15 @@ export function useEvidence(caseId: string) {
   /** `onUploaded` runs once every file went up (none failed). */
   function upload(files: File[], suggestionId?: string, onUploaded?: () => void, resume?: { file: File; draftId: string }) {
     if (!online) return;
-    const { accepted, rejected: refused } = checkFiles(files, limits);
-    setRejected(refused);
+    const { accepted, refused: turnedAway } = checkFiles(files, limits);
+    setRefused(turnedAway);
     if (!accepted.length) return;
     setError("");
     setUploading((now) => [...now, ...accepted.map((f) => ({ name: f.name, suggestionId }))]);
     void add.mutateAsync({ files: accepted, suggestionId, resume }).then(({ failed: notUploaded }) => {
       setFailed(now => [...now, ...notUploaded.map(f => ({ ...f, suggestionId }))]);
       if (!notUploaded.length) onUploaded?.();
-    }).catch(err => setError(err instanceof Error ? err.message : t("We couldn’t upload that. Try again."))).finally(async () => {
+    }).catch(err => setError(errorKey(err, msg("We couldn’t upload that. Try again.")))).finally(async () => {
       setWatchUntil(Date.now() + WORKING_PATIENCE_MS);
       await refreshDrafts();
       setUploading(now => {
@@ -162,7 +165,7 @@ export function useEvidence(caseId: string) {
     editDraftNote: (id: string | null) => { pendingNote.reset(); setNoteEditor(id); },
     saveDraftNote: (id: string, note: string) => pendingNote.mutate({ id, note }),
     loadingDrafts: drafts.isFetching || drafts.isPending || drafts.isError || stagingEmails > 0,
-    draftError: drafts.isError ? drafts.error.message : "",
+    draftError: drafts.isError ? t(errorKey(drafts.error, "")) : "",
     reloadDrafts: drafts.refetch,
     removeDraft: dropping.mutate,
     dropping: dropping.isPending,
@@ -181,8 +184,8 @@ export function useEvidence(caseId: string) {
     online,
     uploading,
     failed,
-    rejected,
-    error,
+    rejected: refused.map((name) => refusedMessage(name, limits)),
+    error: error && t(error),
     finished,
     /** Adds files: from a suggestion's card (tagged with it) or + Add proof. */
     upload,
@@ -200,11 +203,11 @@ export function useEvidence(caseId: string) {
     saveNote: (documentId: string, text: string, onSaved: () => void) =>
       note.mutate(
         { documentId, note: text },
-        { onSuccess: onSaved, onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t save your note. Try again.")) },
+        { onSuccess: onSaved, onError: (err) => setError(errorKey(err, msg("We couldn’t save your note. Try again."))) },
       ),
     savingNote: note.isPending,
     remove: (documentId: string) =>
-      remove.mutate(documentId, { onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t remove that. Try again.")) }),
+      remove.mutate(documentId, { onError: (err) => setError(errorKey(err, msg("We couldn’t remove that. Try again."))) }),
     removing: remove.isPending,
     /** Done: the case is read again over the new proof, then the checklist shows. */
     reviewedDateFor,
@@ -219,7 +222,7 @@ export function useEvidence(caseId: string) {
         await done.mutateAsync();
         setFinished(true);
       } catch (err) {
-        setError(err instanceof Error ? err.message : t("We couldn’t finish just now. Try again."));
+        setError(errorKey(err, msg("We couldn’t finish just now. Try again.")));
       } finally {
         await refreshDrafts();
         refreshAfterImport();

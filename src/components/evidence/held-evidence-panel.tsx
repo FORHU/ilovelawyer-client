@@ -98,9 +98,9 @@ function ReferenceForm({ caseId, documents, editor, onClose, onSaved }: Props & 
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setConflict(true);
-        setError(t("This item changed. Close this form and reopen the latest version."));
+        setError(msg("This item changed. Close this form and reopen the latest version."));
         void cache.invalidateQueries({ queryKey: ["client-evidence-references", userId, caseId] });
-      } else setError(t("Could not save this item. Try again."));
+      } else setError(msg("Could not save this item. Try again."));
     } finally { setSaving(false); }
   };
   return <form onSubmit={submit} className="space-y-3 rounded-xl bg-chip p-3">
@@ -119,6 +119,6 @@ function ReferenceForm({ caseId, documents, editor, onClose, onSaved }: Props & 
       <Button type="submit" variant="dark" size="sm" disabled={editor.mode === "attach" ? documentId === (row?.documentId ?? "") : !label.trim()}>{t("Save item")}</Button>
     </fieldset>
     <Button variant="quiet" size="sm" disabled={saving} onClick={onClose}>{t("Close")}</Button>
-    {error && <p role="alert" className="text-sm text-error">{error}</p>}
+    {error && <p role="alert" className="text-sm text-error">{t(error)}</p>}
   </form>;
 }

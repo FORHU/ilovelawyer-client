@@ -103,7 +103,7 @@ function Case() {
       <CaseHeader c={c} collapsed={headerCollapsed} />
       <StoryUploadStatus caseId={c.id} pendingOnly />
       <Fold folded={headerCollapsed}>
-        <EvidenceBanner caseId={c.id} />
+        <EvidenceBanner caseId={c.id} hasDocuments={c.documents.length > 0} />
       </Fold>
       <Tabs tabs={tabs} active={active} onChange={setTab} />
       {active === "chat" && <Consultation c={c} />}

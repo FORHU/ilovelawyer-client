@@ -72,7 +72,7 @@ function ListSkeleton() {
 export function CasesListDesktop() {
   const {
     newCase, status, search, sort, editing, setEditing, removing, setRemoving, list, restore, openRequests, hidden,
-    count, totalPages, current, shown, setPage, switchStatus, switchSort, updateSearch, menuFor,
+    count, totalPages, current, shown, lookAlikes, setPage, switchStatus, switchSort, updateSearch, menuFor,
     searching, emptyAll, showSearch, emptyActive, showPendingTab,
   } = useCasesList();
   const t = useT();
@@ -163,6 +163,7 @@ export function CasesListDesktop() {
                 const title = (
                   <>
                     <span className="truncate font-display text-[16px] leading-tight tracking-[-0.02em] text-ink">{c.title}</span>
+                    {lookAlikes.has(c.id) && <span className="text-[12px] text-ink-2">{lookAlikes.get(c.id)}</span>}
                     <span className="truncate text-[12px] text-ink-2">
                       {c.others.length > 0 ? c.others.map((o) => o.name).join(" · ") : t("No other party listed")}
                     </span>

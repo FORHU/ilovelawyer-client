@@ -38,19 +38,25 @@ export function describeLimits(limits?: UploadLimits) {
   return listTypes(offeredExtensions(limits));
 }
 
+/** Why a file was turned away, in the page's language. */
+export function refusedMessage(name: string, limits?: UploadLimits) {
+  return tr("{name} isn't a type we can read. We accept {types}.", { name, types: listTypes(offeredExtensions(limits)) });
+}
+
 /** Splits picked or dropped files into those the API will take and reasons for those it won't, so a
  * dropped file the file dialog would have filtered out is turned away before it uploads. Type only:
- * there's no size limit. */
+ * there's no size limit. A message that stays on screen is made from `refused` (the names) with
+ * refusedMessage as it's shown, so it follows the language when that is switched. */
 export function checkFiles(files: File[], limits?: UploadLimits) {
   const types = offeredExtensions(limits);
   const accepted: File[] = [];
-  const rejected: string[] = [];
+  const refused: string[] = [];
   for (const file of files) {
     if (!types.includes(extensionOf(file.name))) {
-      rejected.push(tr("{name} isn't a type we can read. We accept {types}.", { name: file.name, types: listTypes(types) }));
+      refused.push(file.name);
     } else {
       accepted.push(file);
     }
   }
-  return { accepted, rejected };
+  return { accepted, refused, rejected: refused.map((name) => refusedMessage(name, limits)) };
 }

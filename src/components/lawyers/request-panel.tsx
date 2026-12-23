@@ -6,6 +6,7 @@ import { Check, Info } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { useCaseAvailability } from "@/components/lawyers/use-case-availability";
 import { useSession } from "@/lib/auth/session";
+import { lookAlikeLabels } from "@/lib/cases/look-alikes";
 import { cn } from "@/lib/cn";
 import { firstName } from "@/lib/format";
 import { useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
@@ -66,6 +67,7 @@ export function RequestPanel({
   const t = useT();
   const ownCase = useRequestCase();
   const { cases, isPending, refetch, requestedCase, caseId, theCase, setChosen } = requestCase ?? ownCase;
+  const lookAlikes = lookAlikeLabels(cases);
   const availability = useCaseAvailability(theCase?.id ?? null);
   const { data: open } = useOpenLawyerRequestQuery(theCase?.id ?? "");
   const available = lawyer.available ?? true;
@@ -172,10 +174,12 @@ export function RequestPanel({
             >
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.title}
+                  {[c.title, lookAlikes.get(c.id)].filter(Boolean).join(" · ")}
                 </option>
               ))}
             </select>
+            {/* The closed box can cut the end of a long title, and the date with it. */}
+            {caseId && lookAlikes.has(caseId) && <p className="text-[12.5px] text-ink-2">{lookAlikes.get(caseId)}</p>}
           </div>
           {!sentToThem && available && (
             <button type="button" onClick={startCase} className="-mt-2 self-start border-0 bg-transparent p-0 text-[13px] font-medium text-ink underline underline-offset-4">

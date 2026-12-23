@@ -591,7 +591,7 @@ function AllSetActions({ e, caseHref }: { e: EvidenceController; caseHref: strin
   const canRequest = useSite().clientRequests === "open";
   const mobile = useDevice() === "mobile";
   return (
-    <div className="flex flex-col gap-2 md:flex-row md:items-center">
+    <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
       <Link href={`${caseHref}?tab=overview`} className={buttonClass("primary", "lg", mobile ? "w-full" : undefined)}>
         {t("Open my case")}
       </Link>

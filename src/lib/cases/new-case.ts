@@ -13,6 +13,8 @@ import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
+import { errorKey } from "@/lib/api/fetch";
+import { msg } from "@/lib/i18n/msg";
 import { tr } from "@/lib/i18n/translate";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
@@ -78,6 +80,7 @@ export function useCreateCaseFromWizard() {
   const ensureAgreed = useSensitiveInfoGate();
   const stillHere = useStillHere();
   const [creating, setCreating] = useState(false);
+  // A translation key (or the API's own text): the screen shows it with t().
   const [error, setError] = useState("");
 
   const create = async (mode: "chat" | "form") => {
@@ -96,7 +99,7 @@ export function useCreateCaseFromWizard() {
       created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR", site.regionQuestion));
     } catch (err) {
       setCreating(false);
-      return setError(err instanceof Error && err.message ? err.message : tr("We couldn't create the case. Try again."));
+      return setError(errorKey(err, msg("We couldn't create the case. Try again.")));
     }
     if (!isCurrentAccount(userId)) return;
     // It's a case now, not a draft.

@@ -10,7 +10,7 @@ import { inputClass, TextArea, TextInput, WizardLabel } from "@/components/ui/in
 import { RadioCard } from "@/components/ui/radio-card";
 import { Eyebrow } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
-import { checkFiles, describeLimits, useLimitsQuery } from "@/lib/cases/limits";
+import { checkFiles, describeLimits, refusedMessage, useLimitsQuery } from "@/lib/cases/limits";
 import { budgetCurrency, budgetRanges, FEE_PREFERENCES, budgetFromDraft, formatBudget, ownAmountError, type BudgetDraft } from "@/lib/cases/budget";
 import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
@@ -470,18 +470,18 @@ export function StepBudget() {
 export function useWizardFiles() {
   const { files, addFiles, removeFile } = useWizard();
   const { data: limits } = useLimitsQuery();
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string[]>([]);
 
   // Files the file dialog would have filtered out can still arrive by drag and drop.
   const add = (picked: File[]) => {
-    const { accepted, rejected: turnedAway } = checkFiles(picked, limits);
-    setRejected(turnedAway);
+    const { accepted, refused: turnedAway } = checkFiles(picked, limits);
+    setRefused(turnedAway);
     if (accepted.length) addFiles(accepted);
   };
   // A whole folder: its files are added with their folder paths (folderOf), and uploadAll makes the
   // same tree in the case once it's created.
   const addFolder = (collected: CollectedUpload) => add(collected.files.map((f) => f.file));
-  return { files, removeFile, limits, rejected, add, addFolder };
+  return { files, removeFile, limits, rejected: refused.map((name) => refusedMessage(name, limits)), add, addFolder };
 }
 
 export function StepDocuments() {

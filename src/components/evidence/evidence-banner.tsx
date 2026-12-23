@@ -10,11 +10,12 @@ import { useQuestionsStatusQuery } from "@/lib/cases/questions";
 
 /**
  * On the case page once the case's questions are done: the evidence step, still to start ("Add the
- * proof that backs up your story") or with suggestions still to add ("2 suggested documents to add").
+ * proof that backs up your story", unless it has documents already) or with suggestions still to add
+ * ("2 suggested documents to add").
  * Nothing for a case that never had questions (made from the form or the chat), while the questions
  * are under way (their own banner shows), or once every suggestion is added or set aside.
  */
-export function EvidenceBanner({ caseId }: { caseId: string }) {
+export function EvidenceBanner({ caseId, hasDocuments }: { caseId: string; hasDocuments: boolean }) {
   const t = useT();
   const storyIntake = useSite().storyIntake === "open";
   const questions = useQuestionsStatusQuery(caseId, storyIntake);
@@ -23,7 +24,7 @@ export function EvidenceBanner({ caseId }: { caseId: string }) {
   if (!questionsDone || evidence.isPending || evidence.isError) return null;
 
   const open = evidence.data ? evidence.data.open : null;
-  if (open === 0) return null;
+  if (open === 0 || (open === null && hasDocuments)) return null;
   const text =
     open === null
       ? t("Add the proof that backs up your story.")
