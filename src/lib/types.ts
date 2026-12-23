@@ -151,6 +151,9 @@ export interface Case {
   /** What the client can spend on a lawyer. Null: not set ("Not sure"). */
   budget: ClientBudget | null;
   documents: CaseDocument[];
+  /** The lawyer chosen for it on Find a lawyer, before any request (#394). Null: none, or one no
+   * longer listed. Absent from an API that predates it. */
+  chosenLawyer?: { id: string; name: string; caseAreas: string[]; qualifiedJurisdictions: UkJurisdiction[] } | null;
   createdAt: string;
   updatedAt: string;
 }

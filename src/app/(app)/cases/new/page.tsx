@@ -35,12 +35,12 @@ import {
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
 import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { pendingLawyerId, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { useWizard } from "@/lib/wizard-store";
-import { pickableRegion } from "@/lib/types";
+import { pickableRegion, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { errorKey } from "@/lib/api/fetch";
@@ -232,7 +232,7 @@ function NewCase() {
     const id = draftId.current;
     let created;
     try {
-      created = await createCaseDirect.mutateAsync(describeCasePayload(text, caseAreas ?? [], site.regionQuestion));
+      created = await createCaseDirect.mutateAsync({ ...describeCasePayload(text, caseAreas ?? [], site.regionQuestion), chosenLawyerId: pendingLawyerId(userId) });
     } catch (err) {
       setChatCreating(false);
       setChatError(errorKey(err, msg("We couldn't create the case. Try again.")));
@@ -243,7 +243,7 @@ function NewCase() {
     if (id) removeDraft(id);
     if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId, created.chosenLawyer);
     const notUploaded = await uploadAll(created.id, files);
     if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);
@@ -271,9 +271,9 @@ function NewCase() {
     setMode("form");
     return true;
   };
-  const onStoryCreated = (caseId: string) => {
+  const onStoryCreated = (caseId: string, created?: Case) => {
     // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
-    if (userId) useChosenLawyer.getState().attach(caseId, userId);
+    if (userId) useChosenLawyer.getState().attach(caseId, userId, created?.chosenLawyer);
     if (userId) startStoryUploads(userId, caseId, useWizard.getState().files, () => refreshStoryCase(caseId));
     const id = draftId.current;
     if (id) removeDraft(id);

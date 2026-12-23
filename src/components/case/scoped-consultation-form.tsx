@@ -12,7 +12,6 @@ import {
   type RenewalInput, type RequestedLawyer, type ScopeInput,
 } from "@/lib/lawyer-requests/api";
 import { ambiguousConsent, matchesSelection, scopedWording, staleConsent } from "@/lib/lawyer-requests/scoped-consent";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { toast } from "@/lib/toast";
 import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
@@ -85,7 +84,6 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
         await renewal?.refresh();
       } else {
         await create.mutateAsync(intent.body);
-        useChosenLawyer.getState().forget(caseId);
         toast.success(t("Request sent to {name}", { name: lawyer.name }), {
           description: t("Follow the consultation request in your case."),
           link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },

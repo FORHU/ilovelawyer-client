@@ -19,6 +19,7 @@ import { firstName } from "@/lib/format";
 import { useCaseQuery } from "@/lib/cases/queries";
 import { isGraphDisabled, useCaseGraphQuery } from "@/lib/documents/graph";
 import { clientRequestStage, useLatestLawyerRequestQuery } from "@/lib/lawyer-requests/api";
+import { useHandOverChosenLawyer } from "@/lib/lawyers/use-chosen-lawyer";
 import { lawyerTabStatus } from "@/lib/lawyer-requests/tab-status";
 import { useT } from "@/components/site/language-provider";
 
@@ -31,6 +32,7 @@ function Case() {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const { data: c, error, isPending } = useCaseQuery(id);
+  useHandOverChosenLawyer(id);
   const { data: latestRequest } = useLatestLawyerRequestQuery(id);
   // The Graph tab shows unless the document graph is switched off for this deployment.
   const graphOff = isGraphDisabled(useCaseGraphQuery(id).error);

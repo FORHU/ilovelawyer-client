@@ -4,7 +4,7 @@ import { setCurrentSite } from "@/lib/tenant/current-site";
 import type { CaseArea, UkJurisdiction } from "@/lib/types";
 import type { LawyerReadiness } from "@/lib/cases/readiness";
 import type { LawyerRequestEligibility } from "@/lib/lawyer-requests/api";
-import { chosenLawyerCardState, chosenLawyerFit, useChosenLawyer, type ChosenLawyer, type ChosenLawyerCardInput } from "../chosen-lawyer";
+import { chosenLawyerCardState, chosenLawyerFit, pendingLawyerId, useChosenLawyer, type ChosenLawyer, type ChosenLawyerCardInput } from "../chosen-lawyer";
 
 const JANE: ChosenLawyer = { id: "l1", name: "Jane Smith", caseAreas: ["EMPLOYMENT"], qualifiedJurisdictions: ["England and Wales" as UkJurisdiction] };
 const area = (code: string) => ({ code, name: code }) as CaseArea;
@@ -51,6 +51,23 @@ describe("useChosenLawyer", () => {
 
     s.attach("c1", "u1");
     expect(useChosenLawyer.getState().pending).toBeNull();
+    expect(useChosenLawyer.getState().byCase.c1).toEqual(JANE);
+  });
+
+  it("remembers nothing more once the API has them on the case", () => {
+    const s = useChosenLawyer.getState();
+    s.choose(JANE, "u1");
+    expect(pendingLawyerId("u1")).toBe("l1");
+    expect(pendingLawyerId("u2")).toBeUndefined();
+    expect(pendingLawyerId(undefined)).toBeUndefined();
+    s.attach("c1", "u1", JANE);
+    expect(useChosenLawyer.getState()).toMatchObject({ pending: null, byCase: {} });
+  });
+
+  it("holds on to them when the API didn't keep them", () => {
+    const s = useChosenLawyer.getState();
+    s.choose(JANE, "u1");
+    s.attach("c1", "u1", null);
     expect(useChosenLawyer.getState().byCase.c1).toEqual(JANE);
   });
 

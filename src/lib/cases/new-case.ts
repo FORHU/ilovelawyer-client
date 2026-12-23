@@ -16,7 +16,7 @@ import { useFailedUploads } from "@/lib/failed-uploads";
 import { errorKey } from "@/lib/api/fetch";
 import { msg } from "@/lib/i18n/msg";
 import { tr } from "@/lib/i18n/translate";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { pendingLawyerId, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { regionFields, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
@@ -96,7 +96,7 @@ export function useCreateCaseFromWizard() {
     const { round, draftId } = w;
     let created;
     try {
-      created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR", site.regionQuestion));
+      created = await createCase.mutateAsync({ ...newCaseFromDraft(w, site.code !== "KR", site.regionQuestion), chosenLawyerId: pendingLawyerId(userId) });
     } catch (err) {
       setCreating(false);
       return setError(errorKey(err, msg("We couldn't create the case. Try again.")));
@@ -105,7 +105,7 @@ export function useCreateCaseFromWizard() {
     // It's a case now, not a draft.
     if (draftId) removeDraft(draftId);
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId, created.chosenLawyer);
     const notUploaded = await uploadAll(created.id, w.files);
     if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);

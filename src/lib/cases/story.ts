@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
+import { pendingLawyerId } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
 import type { CaseIntake } from "@/lib/types";
 import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
@@ -113,14 +114,15 @@ const STORY_RETRY_MS = 1000;
  * refuses the story (no consent, too many) stands, and it never goes out under another account. */
 export async function sendStory({ story, key }: { story: string; key: string }): Promise<StoryStarted> {
   const userId = useSession.getState().user?.id;
+  const lawyerId = pendingLawyerId(userId);
   try {
-    return await startStory(story, key);
+    return await startStory(story, key, lawyerId);
   } catch (err) {
     if (!(err instanceof ApiError) || (err.status !== 0 && err.status < 500)) throw err;
     await new Promise((resolve) => setTimeout(resolve, STORY_RETRY_MS));
     if (!isCurrentAccount(userId)) throw err;
     // The first failure is the one to show: the second can be about sending twice.
-    return startStory(story, key).catch(() => Promise.reject(err));
+    return startStory(story, key, lawyerId).catch(() => Promise.reject(err));
   }
 }
 
