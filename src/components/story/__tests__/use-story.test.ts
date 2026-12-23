@@ -50,7 +50,7 @@ it("submits the typed story when the AI gate grants access", async () => {
   const { controller, manual } = story();
   controller.send();
   await Promise.resolve();
-  expect(submit).toHaveBeenCalledWith(narrative, expect.any(Object));
+  expect(submit).toHaveBeenCalledWith({ story: narrative, key: expect.any(String) }, expect.any(Object));
   expect(manual).not.toHaveBeenCalled();
 });
 
@@ -61,4 +61,20 @@ it("takes the narrative to the manual form only on an explicit choice", async ()
   await Promise.resolve();
   expect(manual).toHaveBeenCalledExactlyOnceWith(narrative);
   expect(submit).not.toHaveBeenCalled();
+});
+
+it("sends the same story again with the same key after a failure, and a new one after an answer", async () => {
+  consent.mockResolvedValue(true);
+  const { controller } = story();
+  const press = async () => {
+    controller.send();
+    await Promise.resolve();
+    return submit.mock.lastCall as [{ key: string }, { onSuccess: (started: unknown) => void }];
+  };
+  const [first] = await press();
+  const [again, { onSuccess }] = await press();
+  expect(again.key).toBe(first.key);
+  onSuccess({ case: null, messageId: "m", accountMessages: [] });
+  const [next] = await press();
+  expect(next.key).not.toBe(first.key);
 });

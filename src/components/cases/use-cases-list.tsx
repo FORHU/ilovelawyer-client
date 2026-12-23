@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Archive, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import type { RemoveMode } from "@/components/case/remove-case-modal";
 import { endLanding, isLanding } from "@/lib/landing";
+import { lookAlikeLabels } from "@/lib/cases/look-alikes";
 import { parseNotes } from "@/lib/cases/notes";
 import { useArchivedCasesQuery, useCasesQuery, useUnarchiveCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
@@ -105,6 +106,9 @@ export function useCasesList() {
     return matches.sort((a, b) => direction * (Date.parse(a[key]) - Date.parse(b[key])));
   }, [list.data, search, sort]);
 
+  /** The created date of each case that shares its title with another in this list. */
+  const lookAlikes = lookAlikeLabels(list.data ?? []);
+
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, totalPages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -182,6 +186,7 @@ export function useCasesList() {
     current,
     shown,
     shownThrough,
+    lookAlikes,
     setPage,
     switchStatus,
     switchSort,

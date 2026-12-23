@@ -9,6 +9,7 @@ import { GuideButton } from "@/components/tour/guide-button";
 import { useDialog } from "@/components/tour/use-dialog";
 import { Avatar, Logo, initialsOf } from "@/components/ui/misc";
 import { useSession } from "@/lib/auth/session";
+import { lookAlikeLabels } from "@/lib/cases/look-alikes";
 import { useCasesQuery } from "@/lib/cases/queries";
 import { cn } from "@/lib/cn";
 import { SIDEBAR_QUERY } from "@/lib/device";
@@ -102,6 +103,7 @@ function SidebarAside({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 function SidebarContent({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
   const { data: cases = [] } = useCasesQuery();
+  const lookAlikes = lookAlikeLabels(cases);
   const { data: openRequests } = useOpenLawyerRequestsQuery();
   const fullName = useSession((s) => s.user?.name ?? "");
   const initials = initialsOf(fullName || "You");
@@ -185,6 +187,7 @@ function SidebarContent({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                   <span className={cn("text-[11px]", openRequest || active ? "text-gold" : "text-muted")}>
                     {openRequest ? requestStatusText(openRequest) : areasLabel(c.areas)}
                   </span>
+                  {lookAlikes.has(c.id) && <span className="text-[11px] text-muted">{lookAlikes.get(c.id)}</span>}
                 </Link>
               );
             })}
@@ -221,12 +224,13 @@ function SidebarContent({ collapsed, onToggle }: { collapsed: boolean; onToggle:
             <SidebarDrafts collapsed />
             {cases.map((c) => {
               const on = activeId === c.id;
+              const name = [c.title, lookAlikes.get(c.id)].filter(Boolean).join(" · ");
               return (
                 <Link
                   key={c.id}
                   href={`/cases/${c.id}`}
-                  aria-label={c.title}
-                  title={c.title}
+                  aria-label={name}
+                  title={name}
                   data-no-tap
                   className={cn(
                     "flex size-[34px] shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold text-ink no-underline hover:text-ink",

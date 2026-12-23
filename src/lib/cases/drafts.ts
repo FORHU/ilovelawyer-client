@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useSession } from "@/lib/auth/session";
+import { tr } from "@/lib/i18n/translate";
 import type { BudgetDraft } from "./budget";
 import type { IntakeSnapshot } from "./use-intake-chat";
 import type { CaseRegion, OtherParty, Side } from "../types";
@@ -82,7 +83,7 @@ function chatHasContent(c: DraftChat | null): boolean {
 export function draftTitle(d: Pick<SavedDraft, "chat" | "form">): string {
   const said = d.chat?.messages.find((m) => m.role === "user")?.text;
   const name = (d.form.title.trim() || d.chat?.draft.title.trim() || said || d.chat?.text.trim() || "").replace(/\s+/g, " ");
-  if (!name) return "Untitled draft";
+  if (!name) return tr("Untitled draft");
   return name.length <= TITLE_MAX ? name : `${name.slice(0, TITLE_MAX - 1).trimEnd()}…`;
 }
 

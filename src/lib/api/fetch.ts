@@ -1,21 +1,35 @@
 import { useSession } from "@/lib/auth/session";
 import { API_URL, COOKIE_PATHS } from "./config";
+import { msg } from "@/lib/i18n/msg";
 import { currentLang, tr } from "@/lib/i18n/translate";
 
 /** A failed API call. `status` is 0 when the API couldn't be reached at all. `code` is the API's
  * optional machine-readable reason (e.g. WRONG_APP), absent on most errors. `body` carries any
- * extra data an error code sends along, e.g. GOOGLE_LINK_REQUIRED's `email`. */
+ * extra data an error code sends along, e.g. GOOGLE_LINK_REQUIRED's `email`. `key` is the message's
+ * translation key when it is the app's own rather than the API's (see errorKey). */
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
     public code?: string,
     public body?: Record<string, unknown>,
+    public key?: string,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
+
+/** What to keep for an error that stays on screen: show it with t(), so it follows the language when
+ * that is switched. The app's own messages and `fallback` are translation keys; the API's text isn't
+ * in the catalog, so t() leaves it as it came. */
+export function errorKey(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.key) return err.key;
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+/** An error in the app's own words: `key` is English, translated for `message`. */
+const ownError = (key: string, status: number, code?: string, body?: Record<string, unknown>) => new ApiError(tr(key), status, code, body, key);
 
 const COOKIE_PATH_SET = new Set<string>(COOKIE_PATHS);
 
@@ -90,15 +104,15 @@ async function send(path: string, options: FetchOptions): Promise<Response> {
     if (init.body instanceof FormData) delete built["Content-Type"];
     return await fetch(resolveUrl(path), { ...init, credentials: "include", headers: built });
   } catch {
-    throw new ApiError(tr("Couldn't reach ilovelawyer. Check your connection and try again."), 0);
+    throw ownError(msg("Couldn't reach ilovelawyer. Check your connection and try again."), 0);
   }
 }
 
 async function throwIfNotOk(res: Response): Promise<void> {
   if (res.ok) return;
   const body = (await res.json().catch(() => ({}))) as { message?: string; code?: string } & Record<string, unknown>;
-  const message = res.status >= 500 ? tr("Something went wrong on our side. Try again in a moment.") : (body.message ?? tr("Request failed"));
-  throw new ApiError(message, res.status, body.code, body);
+  if (res.status < 500 && body.message) throw new ApiError(body.message, res.status, body.code, body);
+  throw ownError(res.status >= 500 ? msg("Something went wrong on our side. Try again in a moment.") : msg("Request failed"), res.status, body.code, body);
 }
 
 /** The filename from a Content-Disposition header, preferring the exact UTF-8 `filename*`. */

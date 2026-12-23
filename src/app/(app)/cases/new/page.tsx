@@ -43,7 +43,8 @@ import { useWizard } from "@/lib/wizard-store";
 import { pickableRegion } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
-import { tr } from "@/lib/i18n/translate";
+import { errorKey } from "@/lib/api/fetch";
+import { msg } from "@/lib/i18n/msg";
 
 type ChatState = { chat: DraftChat; files: File[] };
 
@@ -224,7 +225,7 @@ function NewCase() {
     // isn't agreed to, nothing is created and what they typed stays in the box.
     if (!(await ensureAgreed({ askAgain: true }))) {
       setChatCreating(false);
-      setChatError(t("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
+      setChatError(msg("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
       return;
     }
     if (!isCurrentAccount(userId)) return;
@@ -234,7 +235,7 @@ function NewCase() {
       created = await createCaseDirect.mutateAsync(describeCasePayload(text, caseAreas ?? [], site.regionQuestion));
     } catch (err) {
       setChatCreating(false);
-      setChatError(err instanceof Error && err.message ? err.message : tr("We couldn't create the case. Try again."));
+      setChatError(errorKey(err, msg("We couldn't create the case. Try again.")));
       return;
     }
     if (!isCurrentAccount(userId)) return;
@@ -332,7 +333,7 @@ function NewCase() {
         ) : (
         <IntakeChat
           creating={creating || chatCreating}
-          error={error || chatError}
+          error={t(error || chatError)}
           onFirstMessage={onFirstMessage}
           onCreate={onChatCreate}
           onEditDetails={(draft, files) => {
@@ -354,7 +355,7 @@ function NewCase() {
   return (
     <NewCaseForm
       creating={creating}
-      error={error}
+      error={t(error)}
       onBack={onBack}
       onNext={onNext}
       onChat={

@@ -396,7 +396,7 @@ function CardMic({ s, className }: { s: StoryController; className?: string }) {
       <span className="flex size-7 items-center justify-center rounded-full bg-gold text-white">
         <Mic size={15} aria-hidden="true" />
       </span>
-      {s.text.trim() ? t("Keep talking") : t("Talk instead")}
+      {s.heard && s.text.trim() ? t("Keep talking") : t("Talk instead")}
     </button>
   );
 }

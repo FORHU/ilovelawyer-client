@@ -3,6 +3,8 @@ import { consultationPreviewKey } from "@/lib/lawyer-requests/api";
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/fetch";
+import { isCurrentAccount } from "@/lib/store";
 import type { CaseIntake } from "@/lib/types";
 import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
 import { caseKeys } from "./queries";
@@ -103,11 +105,30 @@ export function useStoryIntakeQuery(caseId: string | null) {
   });
 }
 
+/** How long to wait before sending a story again. */
+const STORY_RETRY_MS = 1000;
+
+/** Sends the story, and once more when the API failed or couldn't be reached: it may have made the
+ * case before failing to say so, and the same key then gets that case back (#436). An answer that
+ * refuses the story (no consent, too many) stands, and it never goes out under another account. */
+export async function sendStory({ story, key }: { story: string; key: string }): Promise<StoryStarted> {
+  const userId = useSession.getState().user?.id;
+  try {
+    return await startStory(story, key);
+  } catch (err) {
+    if (!(err instanceof ApiError) || (err.status !== 0 && err.status < 500)) throw err;
+    await new Promise((resolve) => setTimeout(resolve, STORY_RETRY_MS));
+    if (!isCurrentAccount(userId)) throw err;
+    // The first failure is the one to show: the second can be about sending twice.
+    return startStory(story, key).catch(() => Promise.reject(err));
+  }
+}
+
 export function useStartStoryMutation() {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (text: string) => startStory(text),
+    mutationFn: sendStory,
     onSuccess: (started) => {
       // No case when the story wasn't filed (#387): there's nothing to keep but the reply.
       if (!started.case) return;

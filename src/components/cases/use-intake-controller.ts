@@ -6,7 +6,7 @@ import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 import type { DraftChat } from "@/lib/cases/drafts";
-import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
+import { checkFiles, refusedMessage, useLimitsQuery } from "@/lib/cases/limits";
 import { type IntakeDraft, useIntakeChat } from "@/lib/cases/use-intake-chat";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
@@ -101,7 +101,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [spokenAt]);
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -154,8 +154,8 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   };
 
   const addFiles = (picked: File[]) => {
-    const { accepted, rejected: turnedAway } = checkFiles(picked, limits);
-    setRejected(turnedAway);
+    const { accepted, refused: turnedAway } = checkFiles(picked, limits);
+    setRefused(turnedAway);
     if (accepted.length) chat.addFiles(accepted);
   };
 
@@ -199,7 +199,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
     text,
     setText,
     recorder,
-    rejected,
+    rejected: refused.map((name) => refusedMessage(name, limits)),
     endRef,
     box,
     send,

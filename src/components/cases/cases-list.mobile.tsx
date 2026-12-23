@@ -23,13 +23,14 @@ import { currentLang, currentLocale } from "@/lib/i18n/translate";
 const shortDate = (iso: string) => new Intl.DateTimeFormat(currentLocale(), { day: "numeric", month: currentLang() === "ko" ? "long" : "short" }).format(new Date(iso));
 
 /** One case as a card: the whole card opens it, and the "…" sits clear of that tap target. */
-function CaseCard({ c, archived, request, onMenu }: { c: Case; archived: boolean; request?: string; onMenu: () => void }) {
+function CaseCard({ c, created, archived, request, onMenu }: { c: Case; created?: string; archived: boolean; request?: string; onMenu: () => void }) {
   const note = notesLine(c.notes);
   const t = useT();
   const docs = c.documents.length === 1 ? t("{n} document", { n: 1 }) : t("{n} documents", { n: c.documents.length });
   const body = (
     <>
       <span className="line-clamp-2 pr-10 font-display text-[18px] leading-[1.25] tracking-[-0.01em] text-ink">{c.title}</span>
+      {created && <span className="text-[12.5px] text-ink-2">{created}</span>}
       <span className="truncate text-[12px] font-semibold uppercase tracking-[0.6px] text-gold">{areasLabel(c.areas)}</span>
       {note && <span className="line-clamp-2 text-[14px] leading-[1.45] text-ink-2">{note}</span>}
       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
@@ -190,7 +191,7 @@ export function CasesListMobile() {
             <ul className="flex flex-col gap-3">
               {v.shownThrough.map((c) => {
                 const open = v.openRequests?.get(c.id);
-                return <CaseCard key={c.id} c={c} archived={status === "ARCHIVED"} request={open ? requestStatusText(open) : undefined} onMenu={() => setMenuFor(c)} />;
+                return <CaseCard key={c.id} c={c} created={v.lookAlikes.get(c.id)} archived={status === "ARCHIVED"} request={open ? requestStatusText(open) : undefined} onMenu={() => setMenuFor(c)} />;
               })}
             </ul>
           )}

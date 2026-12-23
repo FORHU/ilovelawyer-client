@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DOCUMENT_ACCEPT } from "@/components/ui/file-picker";
-import { checkFiles, describeLimits, offeredExtensions, type UploadLimits } from "../limits";
+import { setCurrentLang } from "@/lib/i18n/translate";
+import { refusedMessage, checkFiles, describeLimits, offeredExtensions, type UploadLimits } from "../limits";
 
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
 const api = (extensions: string[]): UploadLimits => ({ upload: { extensions } });
@@ -56,4 +57,15 @@ describe("upload file types", () => {
     Object.defineProperty(big, "size", { value: 5 * 1024 ** 3 });
     expect(checkFiles([big], { upload: { extensions: ["pdf"], maxBytes: 1024 ** 3 } }).accepted).toEqual([big]);
   });
+});
+
+it("words a refused file in the language of the moment it's shown", () => {
+  const limits: UploadLimits = { upload: { extensions: ["pdf"] } };
+  const { refused } = checkFiles([new File(["x"], "a.zip")], limits);
+  expect(refused).toEqual(["a.zip"]);
+  setCurrentLang("ko");
+  const korean = refusedMessage(refused[0], limits);
+  setCurrentLang("en");
+  expect(korean).toContain("a.zip은(는)");
+  expect(refusedMessage(refused[0], limits)).toBe("a.zip isn't a type we can read. We accept PDF.");
 });
