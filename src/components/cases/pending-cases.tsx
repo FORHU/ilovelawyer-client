@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
-import { useDeleteCaseNow, usePendingCases, useRestorePendingCase } from "@/lib/cases/queries";
+import { isErasureUnavailable, useDeleteCaseNow, usePendingCases, useRestorePendingCase } from "@/lib/cases/queries";
 import { useT } from "@/components/site/language-provider";
 import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
 import { formatDayLocal } from "@/lib/format";
+import type { T } from "@/lib/i18n/translate";
 import { toast } from "@/lib/toast";
 
 // The Pending deletion view of Your cases, on a site with a 30-day restore (UK, PH; KR deletes at
@@ -145,14 +146,23 @@ export function PendingCasesList({ mobile = false, search }: { mobile?: boolean;
   );
 }
 
-/** Delete now gives up what is left of the 30 days: said first, then confirmed. */
+/** What the Delete now dialog says when it fails. A case here was already pending deletion, so a
+ * failed erasure (503 CASE_ERASURE_UNAVAILABLE) leaves it as it was, purge date unchanged (#913).
+ * Said here, not passed on from the API: apiFetch hides a 5xx's message, and the API's is English only. */
+export function deleteNowErrorText(err: Error, t: T) {
+  if (isErasureUnavailable(err)) return t("We couldn't delete this case right now. It's still pending deletion, and you can try again later.");
+  return err.message;
+}
+
+/** Delete now gives up what is left of the 30 days: said first, then confirmed. After a failure the
+ * dialog stays open with Confirm deletion enabled, so the client can try again. */
 function DeleteNowModal({ item, onClose }: { item: PendingCase; onClose: () => void }) {
   const t = useT();
   const remove = useDeleteCaseNow();
   return (
     <Modal open onClose={onClose} locked={remove.isPending} title={t("Delete this case now?")} subtitle={item.caseName}>
       <p className="text-[13.5px] leading-[1.5] text-ink-2">{t("Delete now and give up my 30-day restore period.")}</p>
-      {remove.error && <ErrorBox message={remove.error.message} />}
+      {remove.error && <ErrorBox message={deleteNowErrorText(remove.error, t)} />}
       <div className="flex justify-end gap-2.5">
         <Button variant="outline" onClick={onClose} disabled={remove.isPending}>
           {t("Cancel")}
