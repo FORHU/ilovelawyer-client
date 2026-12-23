@@ -144,3 +144,19 @@ export function DocumentDetails({
     </Modal>
   );
 }
+
+/** In place of the sheet when it fails to draw (#435): the page behind stays, and closing it and opening the file
+ * again draws the sheet afresh. */
+export function DocumentDetailsFailed({ name, close }: { name: string; close: () => void }) {
+  const t = useT();
+  return (
+    <Modal open onClose={close} title={name}>
+      <p role="alert" className="text-sm">
+        {t("Couldn't show this file. Close and try again.")}
+      </p>
+      <Button variant="soft" className="self-start" onClick={close}>
+        {t("Close")}
+      </Button>
+    </Modal>
+  );
+}
