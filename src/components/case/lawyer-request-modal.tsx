@@ -12,7 +12,6 @@ import { checkboxClass } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { firstName } from "@/lib/format";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { toast } from "@/lib/toast";
 import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
 import {
@@ -127,8 +126,6 @@ function LegacyRequestForm({caseId, lawyer, kr, selective, site, consent}: {
       {
         onSuccess: () => {
           close();
-          // Sent: a lawyer chosen first for this case has had their turn, by name or not.
-          useChosenLawyer.getState().forget(caseId);
           toast.success(t("Request sent to {name}", { name: lawyer.name }), {
             description: t("Follow the consultation request in your case."),
             link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },

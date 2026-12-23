@@ -23,10 +23,12 @@ export interface NewCase {
   notes?: string;
   /** What they can spend on a lawyer; null: "Not sure" (or, on an edit, clears it). */
   budget?: ClientBudget | null;
+  /** The lawyer chosen on Find a lawyer before the case. Only when it's made: chooseCaseLawyer after. */
+  chosenLawyerId?: string;
 }
 
 /** Any of the case's details; what's left out stays as it is (PATCH /api/client/cases/:id). */
-export type CaseChanges = Partial<NewCase>;
+export type CaseChanges = Partial<Omit<NewCase, "chosenLawyerId">>;
 
 export interface CaseMessages {
   /** The AI is still answering the last message. */
@@ -54,6 +56,12 @@ export function createCase(input: NewCase) {
 
 export function updateCase(id: string, changes: CaseChanges) {
   return apiFetch<Case>(`/api/client/cases/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+/** The lawyer chosen for the case, or null once the client goes another way. Nothing is sent to the
+ * lawyer. 404 LAWYER_NOT_FOUND, 409 REQUEST_ALREADY_OPEN. */
+export function chooseCaseLawyer(id: string, lawyerId: string | null) {
+  return apiFetch<Case>(`/api/client/cases/${id}/chosen-lawyer`, { method: "PUT", body: JSON.stringify({ lawyerId }) });
 }
 
 export function archiveCase(id: string) {
@@ -115,8 +123,8 @@ export interface StoryStarted {
 }
 
 /** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). Sent again with the same key and text, it answers with the case already made. */
-export function startStory(text: string, key: string) {
-  return post<StoryStarted>("/api/client/cases/story", { text }, { "Idempotency-Key": key });
+export function startStory(text: string, key: string, chosenLawyerId?: string) {
+  return post<StoryStarted>("/api/client/cases/story", { text, ...(chosenLawyerId && { chosenLawyerId }) }, { "Idempotency-Key": key });
 }
 
 /** Opens a new case from a story turn that's waiting for the client's choice. Returns the conversation, with its case. */

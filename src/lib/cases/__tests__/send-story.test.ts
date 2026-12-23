@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useSession } from "@/lib/auth/session";
+import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useApp } from "@/lib/store";
 import { sendStory } from "../story";
 
@@ -60,4 +61,12 @@ it("doesn't send again when the API refused the story", async () => {
   sent.mockImplementation(status(429, "Too many"));
   expect(await send()).toMatchObject({ status: 429, message: "Too many" });
   expect(sent).toHaveBeenCalledOnce();
+});
+
+it("sends the lawyer this client chose first, the same both times", async () => {
+  useChosenLawyer.getState().choose({ id: "l1", name: "Jane", caseAreas: [], qualifiedJurisdictions: [] }, "a");
+  sent.mockImplementation(async () => Response.json({}, { status: 500 }));
+  await send();
+  expect(sent.mock.calls.map((call) => JSON.parse(String((call as unknown as [unknown, RequestInit])[1].body)).chosenLawyerId)).toEqual(["l1", "l1"]);
+  useChosenLawyer.getState().clear();
 });

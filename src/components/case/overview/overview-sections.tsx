@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { Check, Circle, TriangleAlert } from "lucide-react";
 import { NOT_AVAILABLE_TEXT } from "@/components/case/get-lawyer-action";
 import type { T } from "@/lib/i18n/translate";
@@ -17,7 +16,7 @@ import { deadlineStatus, urgentFirst } from "@/lib/cases/overview-urgency";
 import { useCaseQuery } from "@/lib/cases/queries";
 import { firstName, formatDay, formatEventDate } from "@/lib/format";
 import { useEligibilityQuery, useLawyerRequestForm, useOpenLawyerRequestQuery } from "@/lib/lawyer-requests/api";
-import { pickAnotherLawyer, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { useCaseLawyer, useDropChosenLawyer } from "@/lib/lawyers/use-chosen-lawyer";
 import { useChosenLawyerCard } from "@/lib/lawyers/use-chosen-lawyer-card";
 import { isInvitePending, useCaseLawyerInviteQuery } from "@/lib/cases/lawyer-invites/api";
 import { areasLabel, type CaseIntake, type CaseDocument, type IntakeFormFields, type IntakeItem } from "@/lib/types";
@@ -373,8 +372,8 @@ export function GetLawyerCard({ caseId }: { caseId: string }) {
   const site = useSite();
   const underway = useQuestionsUnderway(caseId, site.storyIntake === "open");
   // A lawyer chosen first has their own card (ChosenLawyerCard), never a match beside it.
-  const chosen = useChosenLawyer((s) => !!s.byCase[caseId]);
-  if (chosen || openRequest || !data?.eligible || isInvitePending(lawyerInvite)) return null;
+  const chosen = useCaseLawyer(caseId);
+  if (chosen !== null || openRequest || !data?.eligible || isInvitePending(lawyerInvite)) return null;
   if (underway && site.code !== "KR") return null;
   return <ChooseLawyerLink caseId={caseId} />;
 }
@@ -395,10 +394,10 @@ export function ChosenLawyerCard({
   onOpenLawyer?: () => void;
 }) {
   const t = useT();
-  const router = useRouter();
   const { regionQuestion } = useSite();
   const { data: theCase } = useCaseQuery(caseId);
   const state = useChosenLawyerCard(caseId);
+  const { pickAnother, dropping } = useDropChosenLawyer(caseId);
   if (state.kind === "none") return null;
 
   const name = firstName(state.lawyer.name) ?? state.lawyer.name;
@@ -409,7 +408,6 @@ export function ChosenLawyerCard({
     "min-h-11 border-0 bg-transparent p-0 text-[13px] font-medium text-white underline underline-offset-4 md:min-h-0",
     fullWidth && "self-center",
   );
-  const pickAnother = () => pickAnotherLawyer(caseId, router.push);
   const card = (children: ReactNode) => <section className="flex flex-col gap-2.5 rounded-card bg-primary px-5 py-[18px] text-white">{children}</section>;
 
   if (state.kind === "sent") {
@@ -462,7 +460,7 @@ export function ChosenLawyerCard({
               {t("Continue in the Interview")}
             </Button>
           )}
-          <button type="button" onClick={pickAnother} className={textLink}>
+          <button type="button" disabled={dropping} onClick={pickAnother} className={textLink}>
             {t("Choose someone else")}
           </button>
         </div>
@@ -486,7 +484,7 @@ export function ChosenLawyerCard({
             : t("Your case is about {area}, which {name} doesn't handle. Choose another lawyer from the directory.", { area, name })}
         </p>
         <div className={actions}>
-          <button type="button" onClick={pickAnother} className={textLink}>
+          <button type="button" disabled={dropping} onClick={pickAnother} className={textLink}>
             {t("Pick another lawyer")}
           </button>
         </div>
@@ -505,7 +503,7 @@ export function ChosenLawyerCard({
         <Button variant="soft" size={size} className={primary} onClick={() => useLawyerRequestForm.getState().openFor(caseId, { id: lawyer.id, name: lawyer.name })}>
           {t("Send request to {name}", { name })}
         </Button>
-        <button type="button" onClick={pickAnother} className={textLink}>
+        <button type="button" disabled={dropping} onClick={pickAnother} className={textLink}>
           {t("Choose someone else")}
         </button>
       </div>

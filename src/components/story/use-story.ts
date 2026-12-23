@@ -24,6 +24,7 @@ import {
 import { clearSearchText } from "@/lib/marketing/search-prefill";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
+import type { Case } from "@/lib/types";
 import { uploadId } from "@/lib/uploads/transfer";
 import { useOnline } from "@/lib/use-online";
 import { ApiError, errorKey } from "@/lib/api/fetch";
@@ -34,8 +35,9 @@ export interface StoryProps {
   initialText: string;
   /** The story as it changes, before it's sent, to keep as a draft. */
   onTextChange?: (text: string) => void;
-  /** The case exists now: it's no longer a draft. */
-  onCreated: (caseId: string) => void;
+  /** The case exists now: it's no longer a draft. `created`: the case,
+   * when the story made it (not when the client filed it after). */
+  onCreated: (caseId: string, created?: Case) => void;
   /** Open the saved case overview. */
   onContinue: (caseId: string) => void;
   /** The form instead, for someone who'd rather not tell it. */
@@ -203,16 +205,16 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
           setUnfiled(unfiledStoryOf(started));
           return;
         }
-        opened(started.case.id);
+        opened(started.case.id, started.case);
       },
       onError: (err) => setError(messageOf(err, msg("We couldn’t save your story. Try again."))),
     });
   }
 
-  function opened(id: string) {
+  function opened(id: string, created?: Case) {
     setUnfiled(null);
     setCaseId(id);
-    onCreated(id);
+    onCreated(id, created);
     beginReading();
   }
 

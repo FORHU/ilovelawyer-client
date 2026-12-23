@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDevice } from "@/components/device/device-provider";
 import { cn } from "@/lib/cn";
@@ -8,7 +7,8 @@ import { useCaseQuery } from "@/lib/cases/queries";
 import { lawyerKind, useLawyerReadinessQuery } from "@/lib/cases/readiness";
 import { firstName } from "@/lib/format";
 import { useLawyerRequestForm } from "@/lib/lawyer-requests/api";
-import { chosenLawyerFit, pickAnotherLawyer, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { chosenLawyerFit } from "@/lib/lawyers/chosen-lawyer";
+import { useCaseLawyer, useDropChosenLawyer } from "@/lib/lawyers/use-chosen-lawyer";
 import { areasLabel } from "@/lib/types";
 
 import { useT } from "@/components/site/language-provider";
@@ -35,10 +35,9 @@ export function LawyerSuggestion({ caseId, latestAnswerId }: { caseId: string; l
   const openForm = () => useLawyerRequestForm.getState().openFor(caseId);
   const { data: r } = useLawyerReadinessQuery(caseId, latestAnswerId);
   const { data: theCase } = useCaseQuery(caseId);
-  const chosen = useChosenLawyer((s) => s.byCase[caseId] ?? null);
-  const router = useRouter();
+  const chosen = useCaseLawyer(caseId);
   const chosenName = chosen ? (firstName(chosen.name) ?? chosen.name) : null;
-  const pickAnother = () => pickAnotherLawyer(caseId, router.push);
+  const { pickAnother, matchMe, dropping } = useDropChosenLawyer(caseId);
 
   // Desktop lines up with the AI's text; on a phone everything is full width.
   const indent = mobile ? "" : "ml-[38px]";
@@ -52,7 +51,8 @@ export function LawyerSuggestion({ caseId, latestAnswerId }: { caseId: string; l
     </Button>
   );
 
-  if (!r || r.unavailable) return null;
+  // Until the case is loaded, nobody can say no lawyer was chosen for it.
+  if (!r || r.unavailable || chosen === undefined) return null;
 
   // The case is ready (or the check is off) and the client chose a lawyer first: them by name if
   // they take it, else why not. Until the case's area is known, it's offered and the API checks.
@@ -78,10 +78,10 @@ export function LawyerSuggestion({ caseId, latestAnswerId }: { caseId: string; l
             </div>
           </div>
           <div className={cn("flex gap-2", mobile && "flex-col")}>
-            <Button size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} onClick={openForm}>
+            <Button size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} disabled={dropping} onClick={() => matchMe(openForm)}>
               {t("Let us match me")}
             </Button>
-            <Button variant="soft" size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} onClick={pickAnother}>
+            <Button variant="soft" size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} disabled={dropping} onClick={pickAnother}>
               {t("Pick another lawyer")}
             </Button>
           </div>
@@ -105,7 +105,7 @@ export function LawyerSuggestion({ caseId, latestAnswerId }: { caseId: string; l
             {t("Request {name}", { name: chosenName })}
           </Button>
           {/* No match on offer beside a lawyer the client chose: another lawyer, or this one. */}
-          <Button variant="soft" size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} onClick={pickAnother}>
+          <Button variant="soft" size={mobile ? "lg" : "sm"} className={mobile ? "w-full" : undefined} disabled={dropping} onClick={pickAnother}>
             {t("Choose someone else")}
           </Button>
         </div>

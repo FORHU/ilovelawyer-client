@@ -43,18 +43,23 @@ export function GetLawyerAction({ caseId }: { caseId: string }) {
 
   if (!data || openRequest) return null;
 
+  const requestButton = (label: string) => (
+    <Button variant="soft" size="md" data-no-tap data-tour="get-lawyer" className="h-11 flex-1 !px-4 md:h-9 md:flex-none" onClick={() => useLawyerRequestForm.getState().openFor(caseId, named ? { id: named.id, name: named.name } : undefined)}>
+      <Scale size={14} />
+      {label}
+    </Button>
+  );
+
+  // Its own checks are done (chosenLawyerCardState), so it names who the Overview card does.
+  if (named) return requestButton(t("Request {name}", { name: firstName(named.name) ?? named.name }));
+
   if (data.eligible) {
     if (kr) return <ChooseLawyerLink caseId={caseId} />;
     // Same check as the Interview's suggestion: only offer a lawyer once the case has what one
     // needs. Until that's known (or if the check couldn't run) there's nothing to offer; with the
     // check switched off on the API, offer it as before.
     if (!readiness || readiness.unavailable || (readiness.enabled && !readiness.ready)) return null;
-    return (
-      <Button variant="soft" size="md" data-no-tap data-tour="get-lawyer" className="h-11 flex-1 !px-4 md:h-9 md:flex-none" onClick={() => useLawyerRequestForm.getState().openFor(caseId, named ? { id: named.id, name: named.name } : undefined)}>
-        <Scale size={14} />
-        {named ? t("Request {name}", { name: firstName(named.name) ?? named.name }) : t("Get a lawyer")}
-      </Button>
-    );
+    return requestButton(t("Get a lawyer"));
   }
 
   if (data.reason === "NOT_UK_CASE" || data.reason === "REGION_UNKNOWN" || data.reason === "PERSONAL_INJURY_EXCLUDED") {
