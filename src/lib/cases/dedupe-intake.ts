@@ -67,19 +67,26 @@ const EVENT_FILLER = new Set([
   "a", "an", "the", "to", "of", "in", "on", "at", "by", "from", "for", "with", "and", "or", "but", "that", "this", "these", "those",
   "was", "were", "is", "are", "be", "been", "being", "it", "its", "they", "them", "their", "he", "him", "his", "she", "her", "would", "will",
   "has", "had", "have", "as", "into", "about", "after", "before", "then", "also", "client", "clients", "us", "we", "our", "you", "your",
+  // Filipino (Taglish) particles and pronouns, which PH files can be written in.
+  "ang", "ng", "mga", "sa", "si", "ni", "kay", "na", "ay", "at", "o", "ko", "ako", "akin", "niya", "siya", "kanya", "nila", "sila", "kanila",
+  "namin", "kami", "natin", "tayo", "mo", "ikaw", "ka", "kliyente", "noong", "nang", "para", "mula", "hanggang", "ito", "iyon", "yung", "yun",
+  "po", "din", "rin", "lang", "pa", "ba", "daw", "raw", "may", "kung", "dahil", "pero", "nung",
 ]);
 /** A month name is part of the date, which is compared on its own. */
 const MONTHS = new Set([
   "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
   "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+  "enero", "pebrero", "marso", "abril", "mayo", "hunyo", "hulyo", "agosto", "setyembre", "oktubre", "nobyembre", "disyembre",
 ]);
+/** Filipino negations, on top of NEGATIONS: "nagbayad" and "hindi nagbayad" are different events. */
+const EVENT_NEGATIONS = new Set([...NEGATIONS, "hindi", "huwag", "wala"]);
 const HANGUL = /\p{Script=Hangul}/u;
 
 function eventWords(text: string): { words: Set<string>; negations: Set<string> } {
   const kept = new Set<string>(), negations = new Set<string>();
   for (const word of words(text)) {
     if (hasDigit(word) || MONTHS.has(word) || EVENT_FILLER.has(word)) continue;
-    if (NEGATIONS.has(word)) { negations.add(word); continue; }
+    if (EVENT_NEGATIONS.has(word)) { negations.add(word); continue; }
     if (!HANGUL.test(word)) { kept.add(word); continue; }
     // Korean attaches particles and endings to the word, so compare two-syllable pieces instead.
     // "의뢰인" (the client) is in nearly every line, like "client" above.
@@ -94,23 +101,34 @@ function eventWords(text: string): { words: Set<string>; negations: Set<string> 
  * rule (ilovelawyer-api#916). "joined the design agency" and "joined on 1 June 2023" share "joined";
  * "joined" and "signed a contract" share nothing. */
 export function similarEventWording(a: string, b: string): boolean {
+  const o = eventOverlap(a, b);
+  return Boolean(o && o.shared > 0 && o.share >= 0.5);
+}
+
+/** The words two wordings share, and that count as a share of the shorter one's words. Null when
+ * one negates what the other doesn't, or one has no words left. */
+function eventOverlap(a: string, b: string): { shared: number; share: number } | null {
   const ta = eventWords(a), tb = eventWords(b);
-  if (!sameSet(ta.negations, tb.negations) || !ta.words.size || !tb.words.size) return false;
+  if (!sameSet(ta.negations, tb.negations) || !ta.words.size || !tb.words.size) return null;
   let shared = 0;
   for (const w of ta.words) if (tb.words.has(w)) shared++;
-  return shared > 0 && shared / Math.min(ta.words.size, tb.words.size) >= 0.5;
+  return { shared, share: shared / Math.min(ta.words.size, tb.words.size) };
 }
 
 const citedPlace = (s: IntakeSource) => s.kind === "DOCUMENT" ? `D|${s.documentId ?? ""}|${s.page ?? ""}` : `${s.kind}|${s.messageId ?? ""}`;
 
 /** One event shown twice: the same date, and either nearly the same words, or a message or document
- * page in common and overlapping words. Two different things on the same day from one message (joined
- * the company, signed a contract) don't share their words, so they stay apart. */
+ * page in common and overlapping words, or (when the client told it again in a later message) words
+ * that mostly match: three quarters of the shorter one's, at least two unless the date is a full day.
+ * Two different things on the same day (joined the company, signed a contract) don't share their
+ * words, so they stay apart. */
 export function sameTimelineEvent(a: IntakeEvent, b: IntakeEvent): boolean {
   if (a.date !== b.date || a.datePrecision !== b.datePrecision) return false;
   if (a.text === b.text || isNearDuplicate(a.text, b.text)) return true;
   const places = new Set(a.sources.map(citedPlace));
-  return b.sources.some((s) => places.has(citedPlace(s))) && similarEventWording(a.text, b.text);
+  if (b.sources.some((s) => places.has(citedPlace(s)))) return similarEventWording(a.text, b.text);
+  const o = eventOverlap(a.text, b.text);
+  return Boolean(o && o.share >= 0.75 && o.shared >= (a.date && a.datePrecision === "DAY" ? 1 : 2));
 }
 
 /** Timeline events grouped by sameTimelineEvent, in order. Each group's `event` is its first wording

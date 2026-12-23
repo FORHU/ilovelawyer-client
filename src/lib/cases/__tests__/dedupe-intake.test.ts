@@ -95,6 +95,22 @@ describe("one timeline event in different words (ilovelawyer-api#916)", () => {
     expect(sameTimelineEvent(joined, e("b", "The client joined the design agency.", "2023-06-01", "m2"))).toBe(false);
   });
 
+  it("matches an event told again in a later message only when the words mostly match", () => {
+    const joined = e("a", "The client joined the design agency.", "2023-06-01", "m1");
+    expect(sameTimelineEvent(joined, e("b", "The client joined on 1 June 2023.", "2023-06-01", "m3"))).toBe(true);
+    expect(sameTimelineEvent(joined, e("b", "The client left the design agency.", "2023-06-01", "m3"))).toBe(false);
+    const told = e("c", "The CEO told the client by text not to come in from next week.", null, "m1");
+    expect(sameTimelineEvent(told, e("d", "The CEO told the client by text not to come in next week.", null, "m3"))).toBe(true);
+    expect(sameTimelineEvent(told, e("d", "The client received a text in the evening.", null, "m3"))).toBe(false);
+  });
+
+  it("leaves Filipino particles out, so only the words that carry the event count", () => {
+    const borrowed = e("a", "Nangutang ang kliyente sa barangay.", "2025-12-01", "m1");
+    expect(sameTimelineEvent(borrowed, e("b", "Nangutang ang kliyente ng ₱20,000 noong 1 Disyembre 2025.", "2025-12-01", "m1"))).toBe(true);
+    expect(sameTimelineEvent(borrowed, e("b", "Pumirma ang kliyente ng kasunduan.", "2025-12-01", "m1"))).toBe(false);
+    expect(similarEventWording("Nagbayad ang kliyente sa barangay.", "Hindi nagbayad ang kliyente sa barangay.")).toBe(false);
+  });
+
   it("compares Korean by syllable pairs and keeps a negation apart", () => {
     expect(similarEventWording("의뢰인은 디자인 회사에 입사했다.", "의뢰인은 2023년 6월 1일에 입사했다.")).toBe(true);
     expect(similarEventWording("의뢰인은 디자인 회사에 입사했다.", "의뢰인은 근로계약서에 서명했다.")).toBe(false);
