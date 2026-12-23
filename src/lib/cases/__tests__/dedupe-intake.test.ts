@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { collapseNearDuplicates, isNearDuplicate, withoutNearDuplicates } from "../dedupe-intake";
+import { collapseNearDuplicates, isNearDuplicate, sameTimelineEvent, similarEventWording, withoutNearDuplicates } from "../dedupe-intake";
 import type { CaseIntake, IntakeItem, IntakeSource } from "@/lib/types";
 
 const HAD = "The client believes payment was due within 14 days after leaving and says that more than a month had passed without payment.";
@@ -66,5 +66,38 @@ describe("collapseNearDuplicates", () => {
     } as unknown as CaseIntake);
     expect(out.timeline.map((t) => t.id)).toEqual(["a", "b"]);
     expect(out.timeline[0].sources).toHaveLength(2);
+  });
+});
+
+describe("one timeline event in different words (ilovelawyer-api#916)", () => {
+  const e = (id: string, text: string, date: string | null, ...messages: string[]) =>
+    ({ id, text, date, datePrecision: date ? "DAY" as const : "UNKNOWN" as const, sources: messages.map(chat) });
+
+  it("folds rewordings from the same message on the same date, keeping the first wording", () => {
+    const out = withoutNearDuplicates({
+      facts: [], goals: [], concerns: [], questionsForLawyer: [], deadlines: [],
+      timeline: [
+        e("a", "The client received a text on the evening of the 20th telling them not to come in from next week.", null, "m1"),
+        e("b", "The client received the text in the evening telling them not to come in from the following week.", null, "m1", "m2"),
+        e("c", "The CEO told the client by text not to come in from next week.", null, "m2"),
+        e("d", "The client joined the company.", "2023-06-01", "m3"),
+        e("f", "The client signed an employment contract.", "2023-06-01", "m3"),
+      ],
+    } as unknown as CaseIntake);
+    expect(out.timeline.map((t) => t.id)).toEqual(["a", "d", "f"]);
+    expect(out.timeline[0].sources.map((s) => s.messageId)).toEqual(["m1", "m2"]);
+  });
+
+  it("needs the same date and a shared source when the words differ", () => {
+    const joined = e("a", "The client joined the workplace.", "2023-06-01", "m1");
+    expect(sameTimelineEvent(joined, e("b", "The client joined the design agency.", "2023-06-01", "m1"))).toBe(true);
+    expect(sameTimelineEvent(joined, e("b", "The client joined the design agency.", "2023-06-02", "m1"))).toBe(false);
+    expect(sameTimelineEvent(joined, e("b", "The client joined the design agency.", "2023-06-01", "m2"))).toBe(false);
+  });
+
+  it("compares Korean by syllable pairs and keeps a negation apart", () => {
+    expect(similarEventWording("의뢰인은 디자인 회사에 입사했다.", "의뢰인은 2023년 6월 1일에 입사했다.")).toBe(true);
+    expect(similarEventWording("의뢰인은 디자인 회사에 입사했다.", "의뢰인은 근로계약서에 서명했다.")).toBe(false);
+    expect(similarEventWording("The client was paid for May.", "The client was not paid for May.")).toBe(false);
   });
 });

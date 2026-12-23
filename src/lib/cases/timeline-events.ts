@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api/fetch";
 import type { CaseDocument, IntakeEvent } from "@/lib/types";
+import { groupSameEvents, similarEventWording } from "@/lib/cases/dedupe-intake";
 
 export interface EventLink { kind: "DOCUMENT" | "REFERENCE"; itemId: string }
 export type DatePrecision = IntakeEvent["datePrecision"];
@@ -47,13 +48,26 @@ export function initialFields(event?: IntakeEvent, documents: CaseDocument[] = [
   };
 }
 
-/** Generated IDs derive from text. Reordered suggestions retain their mapping only when unambiguous. */
+const DATE_LENGTH = { DAY: 10, MONTH: 7, YEAR: 4, UNKNOWN: 0 } as const;
+/** A saved event that came from a suggestion still covers it after a later read rewords the event
+ * (and so gives it a new ID): same date, overlapping words. */
+const covers = (event: SavedEvent, item: IntakeEvent) => event.origin === "INTAKE" && Boolean(event.date) &&
+  event.datePrecision === item.datePrecision && item.date?.slice(0, DATE_LENGTH[item.datePrecision]) === event.date &&
+  similarEventWording(event.title, item.text);
+
+/** Suggestions to show: each event once, however many times it was worded (ilovelawyer-api#916), and
+ * none that a saved event already covers. Saving one wording hides its twins too. Generated IDs derive
+ * from text. Reordered suggestions retain their mapping only when unambiguous. */
 export function intakeSuggestions(generated: IntakeEvent[], saved: SavedEvent[]) {
   const counts = new Map<string, number>();
   for (const item of generated) counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
+  const unique = (item: IntakeEvent) => Boolean(item.id) && counts.get(item.id) === 1;
   const adopted = new Set(saved.map(s => s.intakeItemId));
-  return generated.flatMap(item => {
-    const unique = Boolean(item.id) && counts.get(item.id) === 1;
-    return unique && adopted.has(item.id) ? [] : [{ item, unique }];
+  // A saved event whose suggestion is still listed is matched by ID (and its twins by their sources).
+  const reworded = saved.filter(s => s.intakeItemId && !counts.has(s.intakeItemId));
+  return groupSameEvents(generated).flatMap(({ event, members }) => {
+    if (members.some(m => unique(m) && adopted.has(m.id))) return [];
+    if (reworded.some(s => members.some(m => covers(s, m)))) return [];
+    return [{ item: event, unique: unique(event) }];
   });
 }

@@ -1,4 +1,4 @@
-import type { CaseIntake, IntakeItem, IntakeSource } from "@/lib/types";
+import type { CaseIntake, IntakeEvent, IntakeItem, IntakeSource } from "@/lib/types";
 
 /** Words that change the meaning of a sentence even though they're tiny — "paid" vs "not paid". */
 const NEGATIONS = new Set(["not", "no", "never", "without", "cannot", "cant", "didnt", "dont", "wasnt", "isnt", "wont"]);
@@ -62,13 +62,81 @@ export function collapseNearDuplicates<T extends IntakeItem>(items: T[], alsoSam
   return kept;
 }
 
+/** Words that tell two events apart no better than any other sentence would. */
+const EVENT_FILLER = new Set([
+  "a", "an", "the", "to", "of", "in", "on", "at", "by", "from", "for", "with", "and", "or", "but", "that", "this", "these", "those",
+  "was", "were", "is", "are", "be", "been", "being", "it", "its", "they", "them", "their", "he", "him", "his", "she", "her", "would", "will",
+  "has", "had", "have", "as", "into", "about", "after", "before", "then", "also", "client", "clients", "us", "we", "our", "you", "your",
+]);
+/** A month name is part of the date, which is compared on its own. */
+const MONTHS = new Set([
+  "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+  "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+]);
+const HANGUL = /\p{Script=Hangul}/u;
+
+function eventWords(text: string): { words: Set<string>; negations: Set<string> } {
+  const kept = new Set<string>(), negations = new Set<string>();
+  for (const word of words(text)) {
+    if (hasDigit(word) || MONTHS.has(word) || EVENT_FILLER.has(word)) continue;
+    if (NEGATIONS.has(word)) { negations.add(word); continue; }
+    if (!HANGUL.test(word)) { kept.add(word); continue; }
+    // Korean attaches particles and endings to the word, so compare two-syllable pieces instead.
+    // "의뢰인" (the client) is in nearly every line, like "client" above.
+    if (word.startsWith("의뢰인")) continue;
+    for (let i = 0; i + 1 < word.length; i++) kept.add(word.slice(i, i + 2));
+  }
+  return { words: kept, negations };
+}
+
+/** Whether two wordings plausibly describe one event: at least half the words of the shorter one
+ * also appear in the other, leaving out filler, dates and numbers. The API merges events by the same
+ * rule (ilovelawyer-api#916). "joined the design agency" and "joined on 1 June 2023" share "joined";
+ * "joined" and "signed a contract" share nothing. */
+export function similarEventWording(a: string, b: string): boolean {
+  const ta = eventWords(a), tb = eventWords(b);
+  if (!sameSet(ta.negations, tb.negations) || !ta.words.size || !tb.words.size) return false;
+  let shared = 0;
+  for (const w of ta.words) if (tb.words.has(w)) shared++;
+  return shared > 0 && shared / Math.min(ta.words.size, tb.words.size) >= 0.5;
+}
+
+const citedPlace = (s: IntakeSource) => s.kind === "DOCUMENT" ? `D|${s.documentId ?? ""}|${s.page ?? ""}` : `${s.kind}|${s.messageId ?? ""}`;
+
+/** One event shown twice: the same date, and either nearly the same words, or a message or document
+ * page in common and overlapping words. Two different things on the same day from one message (joined
+ * the company, signed a contract) don't share their words, so they stay apart. */
+export function sameTimelineEvent(a: IntakeEvent, b: IntakeEvent): boolean {
+  if (a.date !== b.date || a.datePrecision !== b.datePrecision) return false;
+  if (a.text === b.text || isNearDuplicate(a.text, b.text)) return true;
+  const places = new Set(a.sources.map(citedPlace));
+  return b.sources.some((s) => places.has(citedPlace(s))) && similarEventWording(a.text, b.text);
+}
+
+/** Timeline events grouped by sameTimelineEvent, in order. Each group's `event` is its first wording
+ * with every member's sources; `members` are the rows as they came, so their ids stay known. */
+export function groupSameEvents<T extends IntakeEvent>(events: T[]): { event: T; members: T[] }[] {
+  const groups: { event: T; members: T[] }[] = [];
+  for (const item of events) {
+    const group = groups.find((g) => sameTimelineEvent(g.event, item));
+    if (!group) {
+      groups.push({ event: { ...item, sources: [...item.sources] }, members: [item] });
+      continue;
+    }
+    group.members.push(item);
+    const seen = new Set(group.event.sources.map(sourceKey));
+    for (const s of item.sources) if (!seen.has(sourceKey(s))) group.event.sources.push(s);
+  }
+  return groups;
+}
+
 /** The intake lists as the Overview should show them: facts, timeline, goals, concerns, questions
  * and deadlines with near-duplicates folded together. */
 export function withoutNearDuplicates(intake: CaseIntake): CaseIntake {
   return {
     ...intake,
     facts: collapseNearDuplicates(intake.facts),
-    timeline: collapseNearDuplicates(intake.timeline, (a, b) => a.date === b.date && a.datePrecision === b.datePrecision),
+    timeline: groupSameEvents(intake.timeline).map((g) => g.event),
     goals: collapseNearDuplicates(intake.goals),
     concerns: collapseNearDuplicates(intake.concerns),
     questionsForLawyer: collapseNearDuplicates(intake.questionsForLawyer),
