@@ -73,6 +73,8 @@ let webglChecked: boolean | null = null;
 /** Asked once per page: making a WebGL context is not free. */
 const webglOnce = () => (webglChecked ??= canUseWebGL());
 const subscribeNever = () => () => {};
+/** Whether this browser can draw the graph; true on the server, so the first render matches. */
+export const useWebGLReady = () => useSyncExternalStore(subscribeNever, webglOnce, () => true);
 
 /** A card in the cluster layout: 1 unit across, as tall as the card is, with the design's gaps
  * (24px between cards, 64px between groups) in the same units. */
@@ -251,7 +253,7 @@ function GraphView({
   const [zoomPercent, setZoomPercent] = useState(100);
   const [intro, setIntro] = useState(() => main && !introPlayed.has(caseId) && !prefersReducedMotion());
   // Checked after hydration (the server assumes WebGL), and again if the browser takes it away later.
-  const webglReady = useSyncExternalStore(subscribeNever, webglOnce, () => true);
+  const webglReady = useWebGLReady();
   const [drawFailed, setDrawFailed] = useState(false);
   const showFallback = !webglReady || drawFailed;
   const markDrawFailed = useCallback(() => setDrawFailed(true), []);

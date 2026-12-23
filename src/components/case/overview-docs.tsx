@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { useT } from "@/components/site/language-provider";
 import { CaseDocumentsWorkspace } from "./documents/workspace";
 import type { Case } from "@/lib/types";
 
@@ -16,5 +19,24 @@ export interface DocumentsProps {
 }
 
 export function Documents(props: DocumentsProps) {
-  return <CaseDocumentsWorkspace key={props.c.id} {...props} />;
+  // #435: an error in the tab stays in the tab; the case's header and its other tabs keep working.
+  return (
+    <ErrorBoundary key={props.c.id} name="Documents tab" fallback={(reset) => <DocumentsFailed retry={reset} />}>
+      <CaseDocumentsWorkspace {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function DocumentsFailed({ retry }: { retry: () => void }) {
+  const t = useT();
+  return (
+    <div className="mx-auto flex w-full max-w-[1180px] flex-col items-start gap-3 px-4 py-5 sm:px-8 sm:py-8">
+      <p role="alert" className="text-sm">
+        {t("Couldn't show your documents. Try again.")}
+      </p>
+      <Button variant="soft" onClick={retry}>
+        {t("Try again")}
+      </Button>
+    </div>
+  );
 }

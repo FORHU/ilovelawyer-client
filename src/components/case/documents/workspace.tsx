@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderUp, Mail, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropOverlay } from "@/components/ui/drop-overlay";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { FilePicker } from "@/components/ui/file-picker";
 import { FolderPicker, canPickFolders } from "@/components/ui/folder-picker";
 import { ResidentNumberWarning } from "@/components/ui/resident-number-warning";
@@ -30,7 +31,7 @@ import { UploadingRow } from "../document-row";
 import { EvidenceSuggestionBanner } from "../evidence-suggestion-banner";
 import type { DocumentsProps } from "../overview-docs";
 import { useDocuments } from "../use-documents";
-import { DocumentDetails } from "./details";
+import { DocumentDetails, DocumentDetailsFailed } from "./details";
 import { ArchivedFolders, FolderBreadcrumbs, FolderGrid } from "./folder-grid";
 import { DocumentDiscovery, DocumentsHead, LibraryRow, ListHeading } from "./library";
 
@@ -99,18 +100,25 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
     <div className="relative flex min-h-0 flex-1 flex-col" {...v.dragProps}>
       {v.opener.modal}
       {selected && !v.opener.modal && (
-        <DocumentDetails
+        // #435: an error in the sheet shows in the sheet, not over the whole case page. Keyed by the file,
+        // so another file (or the same one opened again) draws afresh.
+        <ErrorBoundary
           key={selected.id}
-          caseId={c.id}
-          doc={selected}
-          close={() => v.setPickedId(null)}
-          preview={() => v.opener.open(selected.id)}
-          previewing={v.opener.openingId === selected.id}
-          originalError={v.opener.errorFor(selected.id)}
-          citeLabels={(v.citations.get(selected.id) ?? []).map((cite) => cite.label)}
-          overview={onOpenOverview}
-          gap={gapForDocument(selected, v.missingEvidence?.gaps)}
-        />
+          name="Document details"
+          fallback={() => <DocumentDetailsFailed name={selected.name} close={() => v.setPickedId(null)} />}
+        >
+          <DocumentDetails
+            caseId={c.id}
+            doc={selected}
+            close={() => v.setPickedId(null)}
+            preview={() => v.opener.open(selected.id)}
+            previewing={v.opener.openingId === selected.id}
+            originalError={v.opener.errorFor(selected.id)}
+            citeLabels={(v.citations.get(selected.id) ?? []).map((cite) => cite.label)}
+            overview={onOpenOverview}
+            gap={gapForDocument(selected, v.missingEvidence?.gaps)}
+          />
+        </ErrorBoundary>
       )}
       {folderName !== null && (
         <Modal
