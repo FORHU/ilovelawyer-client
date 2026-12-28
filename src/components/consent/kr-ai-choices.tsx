@@ -49,11 +49,18 @@ export function KrAiChoices({
         ? t("If you agree, we’ll send your story, questions and relevant case details to the providers listed below so AI can summarize what happened and help you understand your case. Agreeing can also start analysis of documents you previously uploaded that are waiting for processing.")
         : notice.data
           ? t("The English transfer notice is unavailable. Select Korean to read the published notice.")
-          : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
+          : notice.isError
+            // A failed request used to read as "not published yet", so QA couldn't tell the two apart.
+            ? t("We couldn’t load the overseas transfer notice, so this choice is locked for now.")
+            : notice.isPending
+              ? t("Loading the overseas transfer notice…")
+              : t("AI story processing is unavailable while we prepare the overseas transfer notice."),
       change: transfer,
       available: !!disclosure,
     },
   ];
+  // Unpublished on purpose: say plainly the box stays locked and what to do instead.
+  const unpublished = notice.data === null;
   return (
     <div className="grid gap-4">
       {consents.isError && (
@@ -72,6 +79,14 @@ export function KrAiChoices({
             {/* Floated, a legend is laid out inside the box instead of across its top border. */}
             <legend className="float-left text-[15px] font-semibold">{title}</legend>
             <p>{text}</p>
+            {purpose === "OVERSEAS_TRANSFER_AI" && unpublished && (
+              <p>{t("Until the notice is published, this box stays locked and AI can’t read your story. You can still create your case with the manual form.")}</p>
+            )}
+            {purpose === "OVERSEAS_TRANSFER_AI" && notice.isError && !notice.data && (
+              <button type="button" className="justify-self-start underline" onClick={() => void notice.refetch()}>
+                {t("Try again")}
+              </button>
+            )}
             {purpose === "OVERSEAS_TRANSFER_AI" && disclosure && (
               <>
                 <p lang={lang} className="whitespace-pre-line">{disclosure}</p>

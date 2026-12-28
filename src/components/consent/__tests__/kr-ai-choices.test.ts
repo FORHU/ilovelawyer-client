@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KrAiChoices } from "../kr-ai-choices";
 import type { ConsentState } from "@/lib/consent/consents";
 
-const fixture = vi.hoisted(() => ({ published: false, translated: true, pending: false, answer: undefined as ConsentState | undefined }));
+const fixture = vi.hoisted(() => ({ published: false, translated: true, pending: false, notice: "loaded" as "loaded" | "loading" | "failed", answer: undefined as ConsentState | undefined }));
 vi.mock("@tanstack/react-query", () => ({ useIsMutating: () => 0, useQueryClient: () => ({ invalidateQueries: () => undefined }) }));
 vi.mock("@/lib/consent/consents", () => ({
   useConsents: () => ({ data: fixture.answer && [fixture.answer], isPending: fixture.pending }),
@@ -15,7 +15,11 @@ vi.mock("@/lib/consent/kr-ai", () => ({
 }));
 vi.mock("@/lib/consent/kr-ai-query", () => ({
   useKrAiTransferNotice: () => ({
-    data: fixture.published ? { version: "v2", ko: "Korean notice", en: fixture.translated ? "Verified provider details fixture" : "" } : null,
+    data: fixture.notice !== "loaded" ? undefined
+      : fixture.published ? { version: "v2", ko: "Korean notice", en: fixture.translated ? "Verified provider details fixture" : "" } : null,
+    isPending: fixture.notice === "loading",
+    isError: fixture.notice === "failed",
+    refetch: () => undefined,
   }),
 }));
 
@@ -29,7 +33,7 @@ function record(status: ConsentState["status"], outdated = false, version = "v2"
 }
 
 describe("KR overseas AI consent", () => {
-  beforeEach(() => { fixture.published = false; fixture.translated = true; fixture.pending = false; fixture.answer = undefined; });
+  beforeEach(() => { fixture.published = false; fixture.translated = true; fixture.pending = false; fixture.notice = "loaded"; fixture.answer = undefined; });
 
   it.each([
     ["not_set", false, "No choice recorded"],
@@ -83,5 +87,31 @@ describe("KR overseas AI consent", () => {
     expect(html.indexOf("Verified provider details fixture")).toBeLessThan(html.indexOf("I agree"));
     expect(html).toContain("withdraw your consent at any time in Settings");
     expect(html.match(/<input[^>]*>/)![0]).not.toContain('disabled=""');
+  });
+
+  it("says the box stays locked and points to the manual form while the notice is unpublished", () => {
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("this box stays locked");
+    expect(html).toContain("manual form");
+    expect(html).not.toContain("Try again");
+  });
+
+  it("tells a failed notice load apart from an unpublished notice and offers a retry", () => {
+    fixture.notice = "failed";
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("couldn’t load the overseas transfer notice");
+    expect(html).not.toContain("while we prepare the overseas transfer notice");
+    expect(html).toContain("Try again");
+    expect(html.match(/<input[^>]*>/)![0]).toContain('disabled=""');
+  });
+
+  it("says the notice is loading instead of unpublished while it loads", () => {
+    fixture.notice = "loading";
+    record("not_set");
+    const html = transferField();
+    expect(html).toContain("Loading the overseas transfer notice");
+    expect(html).not.toContain("this box stays locked");
   });
 });
