@@ -140,10 +140,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
 ];
 
-/** Whether AI credits bought in the past expire: a decision for legal and product, which the UK and
- * Philippine Refunds Policies share (#446). Until it's made, it shows as a chip and every site's
- * placeholder check (__tests__/legal-placeholders.test.ts) fails, so neither page can ship with it. */
-export const CREDIT_EXPIRY = "[DECISION: whether credits expire and when.]";
+/** Whether AI credits bought in the past expire, one line the UK and Philippine Refunds Policies share
+ * (#446, chosen 28 Dec 2026). It matches the API, which never expires a case's credits. */
+export const CREDIT_EXPIRY = "Credits don't expire.";
 
 /** The UK site's Refunds Policy (the Philippine one is in ./refunds-ph.ts, Korea's in ./refunds-kr.ts). */
 export const REFUNDS_SECTIONS: LegalSection[] = [
@@ -174,7 +173,7 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   { title: "7. How refunds are paid", blocks: ["Refunds go back to the original payment method without undue delay, and within 14 days of you telling us you are cancelling. For any other refund, the 14 days run from the day we agree it."] },
   {
     title: "8. Complaints",
-    blocks: [`If you are unhappy with how we handled your refund, contact ${SUPPORT_EMAIL}. You can also use [ADR scheme, if any]. Complaints about a solicitor's service go to the solicitor first. If you are still unhappy, you can then go to the body for the part of the UK where your solicitor practises: the Legal Ombudsman in England and Wales, the Scottish Legal Complaints Commission in Scotland, or the Law Society of Northern Ireland in Northern Ireland.`],
+    blocks: [`If you are unhappy with how we handled your refund, contact ${SUPPORT_EMAIL}. We don't use an alternative dispute resolution (ADR) scheme. Complaints about a solicitor's service go to the solicitor first. If you are still unhappy, you can then go to the body for the part of the UK where your solicitor practises: the Legal Ombudsman in England and Wales, the Scottish Legal Complaints Commission in Scotland, or the Law Society of Northern Ireland in Northern Ireland.`],
   },
 ];
 

@@ -27,7 +27,8 @@ describe("the Philippine site's Refunds Policy", () => {
     expect(all).toContain("Integrated Bar of the Philippines");
   });
 
-  it("shares the UK page's open decision on credit expiry, so one decision settles both", () => {
+  it("says credits don't expire, in the same words as the UK page", () => {
+    expect(CREDIT_EXPIRY).toBe("Credits don't expire.");
     expect(all).toContain(CREDIT_EXPIRY);
     expect(text(REFUNDS_SECTIONS)).toContain(CREDIT_EXPIRY);
   });
