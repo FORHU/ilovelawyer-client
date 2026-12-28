@@ -178,6 +178,10 @@ export interface ChatMessage {
   suggestions?: string[];
   /** Kept in the client's account and never added to the case (withOffCase). */
   offCase?: boolean;
+  /** On an AI message: no reply could be written, so this is only the API's short note that the
+   * client's message (and its files) was recorded (ilovelawyer-api #926). Shown as a muted line
+   * under their message, never as a reply (isRecordedNote). */
+  replyUnavailable?: boolean;
 }
 
 /** GET messages' `accountMessages`: what was said in the chat but not added to the case. */
@@ -189,6 +193,8 @@ export interface AccountMessage {
   suggestions?: string[];
   audioUrl?: string;
   createdAt: string;
+  /** As on ChatMessage: only the note that the client's message was recorded. */
+  replyUnavailable?: boolean;
 }
 
 /** POST /api/client/cases/:caseId/messages/:messageId/cancel (the Stop button). CANCELLED means this

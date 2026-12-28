@@ -11,7 +11,8 @@ import { useT } from "@/components/site/language-provider";
 import { aboutOf, canAsk, itemChips, withoutAbout, type AskTarget } from "@/lib/cases/chat-items";
 import { CHAT_DROP_ATTR } from "./chat-drop";
 import type { Case, ChatMessage } from "@/lib/types";
-import { FailedAnswer, OffCaseNote } from "../message-notes";
+import { FailedAnswer, OffCaseNote, RecordedNote } from "../message-notes";
+import { isRecordedNote } from "@/lib/cases/recorded-note";
 import { useConsultation, type Consultation } from "../use-consultation";
 
 /** Set on the stage while the chat bar shows: how far up the bar reaches, plus the gap the legend keeps. */
@@ -280,6 +281,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
 }
 
 function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onPick: (key: string) => void }) {
+  if (isRecordedNote(m)) return <RecordedNote m={m} className="-mt-2 max-w-[85%] text-xs" />;
   const chipRow = chips.length > 0 && (
     <div className={`flex flex-wrap gap-1.5 ${m.role === "user" ? "justify-end" : "pl-8"}`}>
       {chips.map((chip) => (

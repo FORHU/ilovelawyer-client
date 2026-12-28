@@ -157,7 +157,8 @@ export function unfiledStoryOf(started: StoryStarted): { reply: string; conversa
   const sent = started.accountMessages.find((m) => m.id === started.messageId && m.role === "user");
   const reply = started.accountMessages.find((m) => m.role === "assistant" && m.replyToId === started.messageId)
     ?? started.accountMessages.filter((m) => m.role === "assistant").at(-1);
-  return { reply: reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
+  // No reply could be written (api #926): the story page's own line says the story was kept.
+  return { reply: reply?.replyUnavailable ? "" : reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
 }
 
 export function useCorrectStoryMutation(caseId: string | null) {

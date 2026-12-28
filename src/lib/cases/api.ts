@@ -110,6 +110,8 @@ export interface StoryAccountMessage {
   replyToId?: string;
   /** On the client's message: it waits for them to say whether it goes in a case. */
   filingPending?: boolean;
+  /** On an assistant message: no reply could be written, only a note that the message was recorded (api #926). */
+  replyUnavailable?: boolean;
 }
 
 /** `case` and `intake` are null when the story wasn't filed as a case (a general question, a private
