@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Avatar, initialsOf } from "@/components/ui/misc";
 import type { SectionSlug } from "./client-settings";
 import { PrivacyComplaintForm } from "./privacy-complaint-form";
+import { Profile } from "./profile";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/banner";
 import { ConnectGmailButton } from "@/components/gmail/connect-gmail-button";
@@ -24,28 +24,12 @@ import { THEME_CHOICES, useTheme, useThemeChoice } from "@/lib/theme";
 import { ACCOUNT_CLOSURE_NOTICE, DELETE_ACCOUNT_FLOW_ID } from "@/lib/support/deletion-flow";
 import { useSupport } from "@/lib/support/store";
 
-function Profile() {
-  const user = useSession((state) => state.user);
-  const t = useT();
-  if (!user) return null;
-  const name = user.name?.trim() || user.username;
-  return (
-    <div className="flex items-start gap-4 rounded-card border border-line bg-surface p-5">
-      <Avatar size={44} initials={initialsOf(name)} />
-      <dl className="min-w-0 space-y-3">
-        <div><dt className="text-sm text-ink-2">{t("Name")}</dt><dd className="break-words font-semibold">{name}</dd></div>
-        <div><dt className="text-sm text-ink-2">{t("Email Address")}</dt><dd className="break-all">{user.email}</dd></div>
-      </dl>
-    </div>
-  );
-}
-
 function Terms() {
   const t = useT();
   return (
     <div className="divide-y divide-line rounded-card border border-line bg-surface">
       {[{ path: "/terms", label: msg("Terms of Service") }, { path: "/privacy", label: msg("Read the Privacy Policy") }].map(({ path, label }) => (
-        <Link key={path} href={path} className="flex min-h-12 items-center justify-between gap-3 rounded-input px-5 py-3 font-medium text-ink hover:bg-chip">
+        <Link key={path} href={path} className="flex min-h-12 items-center justify-between gap-3 rounded-input px-5 py-3 font-medium text-ink no-underline hover:bg-chip hover:text-ink">
           {t(label)}<ChevronRight size={17} aria-hidden />
         </Link>
       ))}
@@ -121,7 +105,7 @@ function AccountTab() {
           </Button>
         ) : <Button
           variant="danger"
-          size="md"
+          size="lg"
           onClick={() => useSupport.getState().openSupport({ audience: "SIGNED_IN", startFlowId: DELETE_ACCOUNT_FLOW_ID })}
         >
           {t("Close account…")}

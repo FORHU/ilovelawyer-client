@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import {
+  useAddMessageMutation,
   useCancelMessageMutation,
   useDeleteMessageMutation,
   useIntakeQuery,
@@ -10,8 +11,12 @@ import {
   useUploadDocumentsMutation,
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
+import { withOffCase } from "@/lib/cases/off-case-messages";
+import { useSentMessages, useSentOnCase, withSentText } from "@/lib/cases/sent-messages";
+import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
 import { isSensitiveInfoConsentError, useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
+import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
 import { tr } from "@/lib/i18n/translate";
 import { ApiError } from "@/lib/api/fetch";
 import { useDictation } from "@/lib/voice/use-dictation";
@@ -29,19 +34,30 @@ export const PROMPTS = [
   msg("I have a question for a lawyer"),
 ];
 
+const NOT_AGREED = msg("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use.");
+
 /** Up to this many of the case's own documents can go with one message (the API's own cap). */
 const MAX_ATTACHED_DOCUMENTS = 5;
 
+/** The Graph tab's chat bar sends a question about a map item. */
+export interface SendOptions {
+  /** The item asked about: a document goes with the message, anything else is named in it. */
+  about?: AskTarget | null;
+  /** Called when the message did not go, so the bar can put its item back. */
+  onFailed?: () => void;
+}
+
 /** Everything the Interview chat does, shared by its desktop and mobile views: messages, sending,
- * attachments, voice messages and credits. The views only decide how it is laid out. */
+ * attachments and voice messages. The views only decide how it is laid out. */
 export function useConsultation(c: Case) {
-  const credits = c.credits;
   const { data: openRequest } = useOpenLawyerRequestQuery(c.id);
   const { data, error: loadError } = useMessagesQuery(c.id);
   const { data: intake } = useIntakeQuery(c.id, c.documents.some((d) => d.status === "PENDING"));
   const sendMessage = useSendMessageMutation(c.id);
   const upload = useUploadDocumentsMutation(c.id);
+  const limits = useLimitsQuery().data;
   const cancel = useCancelMessageMutation(c.id);
+  const add = useAddMessageMutation(c.id);
   const remove = useDeleteMessageMutation(c.id);
   // The reply arrives over the socket, so while it's down the wait is the connection's, not the AI's.
   const connected = useSocketConnected();
@@ -63,17 +79,23 @@ export function useConsultation(c: Case) {
   // message, no editable review step, no AI voice reply (there's no voice turn to reply to).
   const recorder = useDictation({ onText: (text) => send(text) });
 
-  const messages = data?.messages ?? [];
+  // The API lists the client's message empty until it is answered: their words come from what was sent.
+  // What was kept off the case comes back with the rest, where it was said.
+  const saved = useMemo(() => data && withOffCase(data.messages, data.accountMessages), [data]);
+  const sent = useSentOnCase(c.id);
+  const messages = useMemo(() => withSentText(saved ?? [], sent), [saved, sent]);
+  useEffect(() => {
+    if (saved) useSentMessages.getState().dropSaved(c.id, saved);
+  }, [saved, c.id]);
   const documentById = new Map(c.documents.map((d) => [d.id, d]));
-  const thinking = sendMessage.isPending || !!data?.replying;
-  // KR clients don't pay, so their chat has no credit limit (#291).
-  const out = useSite().code !== "KR" && credits <= 0;
+  const thinking = sendMessage.isPending || !!data?.replying || sent.some((m) => !m.settled);
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
-  const latestAnswer = messages.findLast((m) => m.role === "ai");
+  // The case's own: the lawyer check is asked again after each, and a reply kept off the case tells it nothing.
+  const latestAnswer = messages.findLast((m) => m.role === "ai" && !m.offCase);
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
   // per answer: after it succeeds the button stays off until the refetch drops `thinking` (send()
   // resets it for the next answer).
-  const pendingId = pendingTurnId(messages);
+  const pendingId = pendingTurnId(saved ?? []);
   const canStop = thinking && !!pendingId && !cancel.isPending && !cancel.isSuccess;
   // #157: the Overview's open gaps, in full (not just the count) — kept here as the list rather
   // than re-deriving it in each view, and alongside `missing` for the places that only need the
@@ -85,7 +107,8 @@ export function useConsultation(c: Case) {
   const missing = questionsUnderway ? 0 : missingGaps.length;
   // #158: the current question's suggested replies, if CW sent any — only meaningful on the
   // latest AI turn while waiting for an answer, never while a reply is in flight.
-  const suggestions = !thinking ? (latestAnswer?.suggestions ?? []) : [];
+  const lastMessage = messages.at(-1);
+  const suggestions = !thinking && lastMessage?.role === "ai" ? lastMessage.suggestions ?? [] : [];
   // A just-dropped/pasted file is attached right away but may still be reading; sending before
   // that finishes would just bounce off the API's READY check.
   const attachmentPending = attachedIds.some((id) => documentById.get(id)?.status === "PENDING");
@@ -120,9 +143,42 @@ export function useConsultation(c: Case) {
     textareaRef.current?.focus();
   };
 
-  const send = async (raw: string) => {
+  /** What to say when a message did not go. */
+  const sendFailure = (err: unknown): string => {
+    if (isSensitiveInfoConsentError(err)) {
+      // The API says it hasn't been agreed to: read the answer again, so the next send asks.
+      void refreshConsents();
+      return tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again.");
+    }
+    // The chat is free, so the API bounds it by a rate limit instead (#291).
+    if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
+      return tr("You've sent a lot of messages just now. Wait a few minutes and try again.");
+    }
+    return err instanceof Error ? err.message : tr("Couldn't send that. Try again.");
+  };
+
+  /** Sends what was typed; true once it is on its way (it can still fail, see `onFailed`). */
+  const send = async (raw: string, { about = null, onFailed }: SendOptions = {}): Promise<boolean> => {
     const text = raw.trim();
-    if ((!text && sendableAttachedIds.length === 0) || thinking || out || attachmentPending || asking.current) return;
+    const asked = askAboutItem(about, raw);
+    if (thinking || attachmentPending || asking.current) return false;
+    // The API only takes documents that have been read, so a question about one that isn't waits.
+    const unread = unreadTarget(about, new Map(c.documents.map((d) => [d.id, d.status])));
+    if (unread) {
+      setNotice(
+        unread === "PENDING"
+          ? tr("{name} is still being read. You can ask about it once it's ready.", { name: about?.title ?? "" })
+          : tr("We couldn't read {name}, so the AI can't use it. Try uploading it again.", { name: about?.title ?? "" }),
+      );
+      return false;
+    }
+    // The item asked about goes first; over the cap, nothing is dropped without the client knowing.
+    const documentIds = documentsToSend(asked.documentIds, sendableAttachedIds, MAX_ATTACHED_DOCUMENTS);
+    if (!documentIds) {
+      setNotice(tr("You can send up to {count} documents with one message. Remove one to ask about this.", { count: String(MAX_ATTACHED_DOCUMENTS) }));
+      return false;
+    }
+    if (!asked.text && documentIds.length === 0) return false;
     // The step that asks, if the client hasn't agreed yet. Sending is what the answer is needed for, so
     // it asks again after a decline too; what was typed stays in the box until they have.
     asking.current = true;
@@ -130,10 +186,10 @@ export function useConsultation(c: Case) {
       asking.current = false;
     });
     if (!agreed) {
-      setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. You can change this in Settings under AI use."));
-      return;
+      setNotice(tr(NOT_AGREED));
+      onFailed?.();
+      return false;
     }
-    const documentIds = sendableAttachedIds;
     // Restored in full on error below, including a failed attachment that was still showing as
     // its own chip — not just what was actually sendable.
     const allAttachedIds = attachedIds;
@@ -143,7 +199,7 @@ export function useConsultation(c: Case) {
     // extraction as a quote, so it names the actual files rather than putting words in anyone's
     // mouth ("Here's a document." reads exactly like the client wrote it).
     const body =
-      text ||
+      asked.text ||
       `[Attached: ${documentIds
         .map((id) => documentById.get(id)?.name ?? "a document")
         .join(", ")}]`;
@@ -157,30 +213,79 @@ export function useConsultation(c: Case) {
         onError: (err) => {
           setInput(text);
           setAttachedIds(allAttachedIds);
-          if (isSensitiveInfoConsentError(err)) {
-            // The API says it hasn't been agreed to: read the answer again, so the next send asks.
-            void refreshConsents();
-            setNotice(tr("The AI can’t read your message until you agree to how sensitive information is handled. Try sending again."));
-            return;
-          }
-          // KR's chat has no credits, so the API bounds it by a rate limit instead (#291).
-          if (err instanceof ApiError && err.code === "CHAT_RATE_LIMITED") {
-            setNotice(tr("You've sent a lot of messages just now. Wait a few minutes and try again."));
-            return;
-          }
-          setNotice(err instanceof Error ? err.message : "Couldn't send that. Try again.");
+          onFailed?.();
+          setNotice(sendFailure(err));
+        },
+      },
+    );
+    return true;
+  };
+
+  // The last message failed and its words are still here to send again.
+  const failed = lastFailed && lastMessage?.text.trim() ? lastMessage : null;
+  /** Sends it again as it was: what is being typed now stays in the box. */
+  const resend = async ({ id: messageId, text, documentIds }: ChatMessage) => {
+    if (thinking || asking.current) return;
+    asking.current = true;
+    const agreed = await ensureAgreed({ askAgain: true }).finally(() => {
+      asking.current = false;
+    });
+    if (!agreed) {
+      setNotice(tr(NOT_AGREED));
+      return;
+    }
+    setNotice("");
+    cancel.reset();
+    // Only documents still on the case and read: the API refuses the message over any other.
+    const ready = documentIds.filter((id) => documentById.get(id)?.status === "READY");
+    // The new one takes the failed one's place in the chat.
+    const store = useSentMessages.getState();
+    const old = sent.find((m) => m.messageId === messageId);
+    if (old) store.remove(c.id, old.key);
+    sendMessage.mutate(
+      { text, documentIds: ready.length ? ready : undefined },
+      {
+        onError: (err) => {
+          store.restore(c.id, { messageId, text, documentIds });
+          setNotice(sendFailure(err));
         },
       },
     );
   };
 
-  /** The Stop button: the API keeps what was written and gives the credit back. */
+  /** The Stop button: the API keeps what was written so far. */
   const stop = () => {
     if (!pendingId || cancel.isPending) return;
     setNotice("");
     cancel.mutate(pendingId, {
       onSuccess: (res) => setNotice(stopNotice(res)),
-      onError: (err) => setNotice(err instanceof Error ? err.message : "Couldn't stop it. Try again."),
+      onError: (err) => setNotice(err instanceof Error ? err.message : tr("Couldn't stop it. Try again.")),
+    });
+  };
+
+  /** "Add to my case" under a message kept off it. The AI reads it into the Overview, so it asks as Send does. */
+  const addToCase = async (id: string) => {
+    if (thinking || add.isPending || asking.current) return;
+    asking.current = true;
+    const agreed = await ensureAgreed({ askAgain: true }).finally(() => {
+      asking.current = false;
+    });
+    if (!agreed) {
+      setNotice(tr(NOT_AGREED));
+      return;
+    }
+    setNotice("");
+    add.mutate(id, {
+      onError: (err) => {
+        if (isSensitiveInfoConsentError(err)) {
+          void refreshConsents();
+          setNotice(tr(NOT_AGREED));
+        } else {
+          // Refused: the API says why, and trying again may not help.
+          const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
+          setNotice(refused ? sendFailure(err) : tr("Couldn't add that to your case. Try again."));
+        }
+      },
     });
   };
 
@@ -190,7 +295,7 @@ export function useConsultation(c: Case) {
       onSuccess: () => setConfirmingId(null),
       onError: (err) => {
         setConfirmingId(null);
-        setNotice(err instanceof Error ? err.message : "Couldn't delete that. Try again.");
+        setNotice(err instanceof Error ? err.message : tr("Couldn't delete that. Try again."));
       },
     });
   };
@@ -200,18 +305,30 @@ export function useConsultation(c: Case) {
   const attach = async (files: File[]) => {
     if (!files.length) return;
     setNotice("");
+    // The same file types as the intake form and the Documents tab: anything else is turned away
+    // here, before it uploads, whether it came from the paperclip, a drop or a paste.
+    const { accepted, rejected } = checkFiles(files, limits);
+    if (!accepted.length) {
+      setNotice(rejected.join(" "));
+      return;
+    }
     // Asked once, before the first file would reach the AI. Without agreeing the file is still added;
     // it waits, unread, until they do.
     await ensureAgreed();
-    upload.mutate(files, {
+    upload.mutate(accepted, {
       onSuccess: ({ added, failed, awaitingConfirmation }) => {
         const parts: string[] = [];
         if (added.length) {
-          const one = added.length === 1;
-          parts.push(`Added ${added.map((d) => d.name).join(", ")}. The AI will use ${one ? "it" : "them"} once ${one ? "it's" : "they're"} read.`);
+          const names = added.map((d) => d.name).join(", ");
+          parts.push(
+            added.length === 1
+              ? tr("Added {names}. The AI will use it once it's read.", { names })
+              : tr("Added {names}. The AI will use them once they're read.", { names }),
+          );
           // Attached and ready to send without an extra click — up to the existing cap.
           setAttachedIds((prev) => [...new Set([...prev, ...added.map((d) => d.id)])].slice(0, MAX_ATTACHED_DOCUMENTS));
         }
+        if (rejected.length) parts.push(rejected.join(" "));
         if (failed.length) parts.push(failed.map((f) => f.reason).join(" "));
         if (awaitingConfirmation?.length) parts.push(tr("Upload confirmation pending"));
         setNotice(parts.join(" "));
@@ -223,13 +340,12 @@ export function useConsultation(c: Case) {
     e.preventDefault();
     dragCounter.current = 0;
     setDragging(false);
-    if (out) return;
     attach(Array.from(e.dataTransfer.files ?? []));
   };
 
   const onDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
-    if (out || !e.dataTransfer.types.includes("Files")) return;
+    if (!e.dataTransfer.types.includes("Files")) return;
     dragCounter.current += 1;
     setDragging(true);
   };
@@ -245,19 +361,21 @@ export function useConsultation(c: Case) {
       .filter((item) => item.kind === "file")
       .map((item) => item.getAsFile())
       .filter((f): f is File => f !== null);
-    if (!files.length || out) return;
+    if (!files.length) return;
     e.preventDefault();
     attach(files);
   };
 
   return {
-    credits, openRequest, loadError, sendMessage, upload, connected,
+    openRequest, loadError, sendMessage, upload, connected,
     input, setInput, notice, attachedIds, dragging, scroller, textareaRef, recorder,
-    messages, documentById, thinking, out, lastFailed, latestAnswer, missing, missingGaps, suggestions,
+    messages, documentById, thinking, lastFailed, latestAnswer, missing, missingGaps, suggestions,
     attachmentPending, failedAttachedIds, sendableAttachedIds,
     removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
-    stop, canStop,
-    confirmingId, setConfirmingId, removeMessage, deleting: remove.isPending, canDelete,
+    stop, canStop, retry: failed ? () => void resend(failed) : null,
+    confirmingId, setConfirmingId, addToCase,
+    adding: add.isPending ? add.variables : null,
+    removeMessage, deleting: remove.isPending, canDelete,
   };
 }
 

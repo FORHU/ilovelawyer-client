@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEligibleEvidence, useEngagementMessagesQuery, useMarkEngagementMessagesReadMutation, usePostEngagementMessageMutation } from "@/lib/lawyer-requests/messages";
 import { ApiError } from "@/lib/api/fetch";
+import { tr } from "@/lib/i18n/translate";
 
 export const MESSAGE_MAX_LENGTH = 5000;
 
@@ -74,7 +75,7 @@ export function useLawyerMessages({ requestId, claimId, markReadWhen = true }: {
             setDocumentId("");
             void eligible.refetch();
           }
-          setError(err instanceof Error ? err.message : "Couldn't send your message. Try again.");
+          setError(err instanceof Error ? err.message : tr("Couldn't send your message. Try again."));
         },
       },
     );

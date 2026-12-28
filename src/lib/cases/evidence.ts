@@ -5,6 +5,7 @@ import { msg } from "@/lib/i18n/msg";
 import type { CaseDocument } from "@/lib/types";
 import { acknowledgeDraft, DraftAcknowledgementError, stageFile, type EvidenceDraft } from "./evidence-drafts";
 import { caseKeys } from "./queries";
+import { caseMapKeys } from "./case-map-query";
 import type { QuestionsState } from "./questions";
 
 // The evidence step after the questions (components/evidence): proof suggested from the client's
@@ -46,6 +47,21 @@ export function startEvidence(caseId: string) {
 /** The suggestions without writing any: null when there are none yet. */
 export function getEvidence(caseId: string) {
   return apiFetch<EvidenceState | null>(`/api/client/cases/${caseId}/evidence-suggestions`);
+}
+
+/** Why the suggestions couldn't be had, for the screen: AI use switched off (403 CONSENT_REQUIRED),
+ * too many tries (429), or anything else (the AI didn't answer, 502 EVIDENCE_FAILED). Shown through t(). */
+export function evidenceErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === "CONSENT_REQUIRED") return msg("We can’t suggest proof until you allow AI use. You can turn it on in Settings under AI use, or add what you have.");
+  if (err instanceof ApiError && (err.status === 429 || err.code === "EVIDENCE_RATE_LIMITED")) return msg("You’ve asked for suggestions a lot just now. Wait a few minutes and try again. You can still add what you have.");
+  return msg("We couldn’t suggest anything just now. You can still add what you have.");
+}
+
+/** The suggestions for the evidence screen: read first, started only when the case has none. The
+ * screen loads this again after every add, note or dismissal, and a start counts against the API's
+ * AI rate limit and needs AI consent even when the list already exists (#412). */
+export async function loadEvidence(caseId: string): Promise<EvidenceState> {
+  return (await getEvidence(caseId)) ?? startEvidence(caseId);
 }
 
 /** "I don't have this" (true), or taking it back. */
@@ -98,6 +114,12 @@ export function stillWorking(docs: Pick<CaseDocument, "status" | "note" | "noteB
     const status = noteStatusOf(d);
     return status === "reading" || status === "drafting";
   });
+}
+
+/** Changes when a document is read, noted or removed: a suggestion may be filled by then (the API
+ * matches a document to one as it drafts its note), so the suggestions are worth reading again. */
+export function documentsRead(docs: Pick<CaseDocument, "id" | "status" | "noteBy">[]): string {
+  return docs.map((d) => `${d.id}:${d.status}:${d.noteBy ?? ""}`).sort().join("|");
 }
 
 /** The button a suggestion's card shows, by how it's best added: photos and files open the file
@@ -153,7 +175,8 @@ export function checklistOf(input: { questions: QuestionsState | null | undefine
       ? { label: msg("Proof"), value: msg("1 document"), tone: "ok" }
       : { label: msg("Proof"), value: msg("{count} documents"), vars: { count: input.documents }, tone: input.documents ? "ok" : "neutral" },
   );
-  const notAdded = input.evidence ? input.evidence.suggestions.filter((s) => s.state !== "ADDED").length : 0;
+  // Only what the client said they don't have: one they just haven't added says nothing (api#930).
+  const notAdded = input.evidence ? input.evidence.suggestions.filter((s) => s.state === "DISMISSED").length : 0;
   if (notAdded) rows.push({ label: msg("Not added"), value: msg("{count} for your lawyer to ask about"), vars: { count: notAdded }, tone: "neutral" });
   return rows;
 }
@@ -164,19 +187,21 @@ function useUserId() {
   return useSession((s) => s.user?.id);
 }
 
-export const evidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "evidence", caseId] as const;
+export const evidenceKey = caseKeys.evidence;
 /** The plain read's own entry, kept apart from evidenceKey (whose read writes the suggestions). */
-export const evidenceStatusKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "evidence-status", caseId] as const;
-const missingEvidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "missing-evidence", caseId] as const;
+export const evidenceStatusKey = caseKeys.evidenceStatus;
+export const missingEvidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "missing-evidence", caseId] as const;
 
 /** The case's suggestions. The first read writes them (one AI call), so it isn't repeated on focus. */
 export function useEvidenceQuery(caseId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: evidenceKey(userId, caseId),
-    queryFn: () => startEvidence(caseId),
+    queryFn: () => loadEvidence(caseId),
     enabled: !!userId,
     staleTime: Infinity,
+    // Read again on coming back: a document may have filled one meanwhile.
+    refetchOnMount: "always",
     refetchOnWindowFocus: false,
     retry: (count, err) => count < 1 && !(err instanceof ApiError && err.status < 500),
   });
@@ -231,6 +256,8 @@ export function useDismissSuggestionMutation(caseId: string) {
     onSuccess: (state) => {
       queryClient.setQueryData(evidenceKey(userId, caseId), state);
       refresh();
+      // A dismissed suggestion leaves the case map too, even if the panel that asked has closed.
+      void queryClient.invalidateQueries({ queryKey: caseMapKeys.map(userId, caseId) });
     },
   });
 }

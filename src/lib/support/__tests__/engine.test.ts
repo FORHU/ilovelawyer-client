@@ -185,7 +185,7 @@ describe("returning to the topics", () => {
 describe("an action's result", () => {
   it("shows a card under the assistant's message, then carries on", () => {
     const waiting = play([{ type: "START_FLOW", flowId: "action" }]).state;
-    const card = { kind: "CREDITS" as const, cases: [{ caseId: "c1", title: "Dispute", credits: 12 }] };
+    const card = { kind: "REQUESTS" as const, requests: [{ id: "r1", caseId: "c1", caseTitle: "Dispute", status: "OPEN", expiresAt: null, lawyerName: null }] };
     const { state } = play([{ type: "ACTION_RESULT", ok: true, text: "Here you go.", card }], waiting);
     const shown = state.messages.find((m) => m.card);
     expect(shown).toMatchObject({ from: "bot", text: "Here you go.", card });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/site/language-provider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { msg } from "@/lib/i18n/msg";
 
 // Placeholder wording until Hana's final T12 text (KR app update pack, D08) is approved by Korean
@@ -14,18 +15,9 @@ const AGE_CONFIRMATION_TEXT = msg("I confirm that I am 18 years of age or older.
 export function AgeConfirmationCheckbox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="group flex cursor-pointer items-start gap-3 border-0 bg-transparent p-0 text-left"
-    >
-      <span className="relative mt-1 size-5 shrink-0 rounded-sm border-2 border-ink/40 bg-surface transition-colors group-hover:border-gold">
-        {checked && <span className="absolute inset-0.5 rounded-[1px] bg-ink" />}
-      </span>
-      <span className="text-base leading-6.5 text-muted">{t(AGE_CONFIRMATION_TEXT)}</span>
-    </button>
+    <Checkbox checked={checked} onChange={onChange}>
+      {t(AGE_CONFIRMATION_TEXT)}
+    </Checkbox>
   );
 }
 

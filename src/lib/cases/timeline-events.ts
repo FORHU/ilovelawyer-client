@@ -23,6 +23,8 @@ export type EventEditor = { id: string; fields: TimelineFields; revision?: numbe
 export const linkKey = (link: EventLink) => `${link.kind}/${link.itemId}`;
 const path = (caseId: string) => `/api/client/cases/${encodeURIComponent(caseId)}/timeline-events`;
 export const getTimeline = (caseId: string) => apiFetch<SavedEvent[]>(path(caseId));
+/** The timeline's query entry, shared by the Overview tab and the graph's item panel. */
+export const timelineEventsKey = (userId: string | undefined, caseId: string) => ["case-timeline-events", userId, caseId] as const;
 export function saveEvent(caseId: string, editor: EventEditor, fields: TimelineFields) {
   const { id, revision, intakeItemId } = editor;
   // A stored row also has server-managed identity and provenance; only send editable fields.

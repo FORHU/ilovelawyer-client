@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { resetLanding } from "@/lib/landing";
+import { useSentMessages } from "@/lib/cases/sent-messages";
 import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { tr } from "@/lib/i18n/translate";
 import { toast } from "@/lib/toast";
@@ -20,15 +21,16 @@ import {
   restoreSession,
   sendOtp,
   signup,
+  updateName,
   validateResetToken,
   verifyOtp,
   type AuthResponse,
 } from "./api";
 import { useSession } from "./session";
-import { readSearchText } from "@/lib/marketing/search-prefill";
+import { clearSearchText, readSearchText } from "@/lib/marketing/search-prefill";
 import { useSite } from "@/components/site/site-provider";
 import { ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath } from "./after-sign-in";
-import { listCases } from "@/lib/cases/api";
+import { hasAnyCase } from "./has-any-case";
 import { clearConfirmations } from "@/lib/uploads/confirmation";
 
 // TanStack Query hooks for every auth call. The request functions themselves live in ./api.ts;
@@ -40,17 +42,6 @@ export { SIGNED_IN_PATH };
  * into the landing page's search box. */
 export function signedInPath() {
   return afterSignInPath({ isNewAccount: false, hasCases: null, storyIntake: false, searchText: readSearchText() });
-}
-
-/** Whether the account has a case, open or archived: one without goes on to make its first rather
- * than to an empty list. Null when it couldn't be checked (the sign-in isn't held up for it). */
-async function hasAnyCase(): Promise<boolean | null> {
-  try {
-    if ((await listCases()).length) return true;
-    return (await listCases(true)).length > 0;
-  } catch {
-    return null;
-  }
 }
 
 export const authKeys = {
@@ -201,10 +192,12 @@ export function useResetPasswordMutation() {
 
 /** Drops everything of the account this browser holds: its local data and every cached query. */
 function clearAccountData(queryClient: QueryClient) {
+  clearSearchText();
   clearConfirmations();
   useApp.getState().signOut();
   useWizard.getState().claimFor("");
   useChosenLawyer.getState().clear();
+  useSentMessages.getState().clear();
   resetLanding();
   queryClient.clear();
 }
@@ -235,6 +228,19 @@ export function useDeleteAccountMutation() {
       useSession.getState().clear();
       clearAccountData(queryClient);
       leaveToLogin(DELETED_ACCOUNT_PATH);
+    },
+  });
+}
+
+/** Settings > Profile. Only the name is taken from the answer: it leaves out some of what
+ * /users/me sends (the privacy notice's state), which replacing the whole user would drop. */
+export function useUpdateNameMutation() {
+  return useMutation({
+    mutationFn: updateName,
+    onSuccess: (updated) => {
+      const { user, setUser } = useSession.getState();
+      if (user?.id === updated.id) setUser({ ...user, name: updated.name });
+      toast.success(tr("Your name is updated."));
     },
   });
 }

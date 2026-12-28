@@ -24,7 +24,7 @@ interface Props {
 const WIDTHS = { md: "max-w-[480px]", lg: "max-w-[640px]", xl: "max-w-[880px]" } as const;
 
 /**
- * Centered card on web (max 480, or wider with `size`), bottom sheet on phone.
+ * Centered card on web (max 480, or wider with `size`), full-width bottom sheet on phone.
  * Escape closes, focus is trapped and restored, and the page behind doesn't scroll: it's rendered
  * into <body> (pages scroll inside their own container, which body's lock doesn't reach, and a modal
  * opened from inside one, like a card's, would scroll it), and scrolling never carries past it.
@@ -101,7 +101,7 @@ export function Modal({ open, onClose, locked, title, subtitle, size = "md", chi
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         // Children never shrink: content taller than the screen scrolls rather than squashing a button.
-        className={`box-border flex max-h-full w-full ${WIDTHS[size]} flex-col gap-[18px] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-6 shadow-modal outline-none md:rounded-modal [&>*]:shrink-0`}
+        className={`box-border flex max-h-full w-full ${WIDTHS[size]} flex-col gap-[18px] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-6 shadow-modal outline-none max-md:max-w-none md:rounded-modal [&>*]:shrink-0`}
       >
         <div className="flex items-start justify-between gap-3">
           <div>

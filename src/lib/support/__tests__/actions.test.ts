@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../actions-api", () => ({
   checkPayment: vi.fn(),
-  showCredits: vi.fn(),
   showLawyerRequests: vi.fn(),
   sendPasswordReset: vi.fn(),
 }));
@@ -15,16 +14,15 @@ beforeEach(() => vi.resetAllMocks());
 
 describe("executeAction", () => {
   it("shows the payments it found as a card", async () => {
-    const payments = [{ paymentId: "p1", kind: "TOP_UP", status: "PENDING", amount: { amountMinor: 500, currency: "GBP" }, credits: 50, caseId: "c1", caseTitle: "Dispute", createdAt: "2026-11-01T00:00:00Z", failureReason: null }] as never;
+    const payments = [{ paymentId: "p1", kind: "TOP_UP", status: "PENDING", amount: { amountMinor: 500, currency: "GBP" }, caseId: "c1", caseTitle: "Dispute", createdAt: "2026-11-01T00:00:00Z", failureReason: null }] as never;
     mocked.checkPayment.mockResolvedValue({ payments });
     const result = await executeAction("CHECK_PAYMENT");
     expect(result).toMatchObject({ ok: true, card: { kind: "PAYMENTS" } });
   });
 
   it("says so, with no card, when there is nothing to show", async () => {
-    mocked.showCredits.mockResolvedValue({ cases: [] });
     mocked.showLawyerRequests.mockResolvedValue({ requests: [] });
-    expect(await executeAction("SHOW_CREDITS")).toEqual({ ok: true, text: "You don't have any cases with Chat Credits yet." });
+    expect(await executeAction("SHOW_LAWYER_REQUESTS")).toEqual({ ok: true, text: "You haven't asked for a lawyer on any case yet." });
     expect((await executeAction("SHOW_LAWYER_REQUESTS")).card).toBeUndefined();
   });
 

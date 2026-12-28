@@ -3,10 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/components/site/language-provider";
+import { errorKey } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
+import { msg } from "@/lib/i18n/msg";
 import {
+  documentsRead,
   evidenceKey,
   evidenceStatusKey,
+  missingEvidenceKey,
   noteStatusOf,
   stillWorking,
   useAddEvidenceMutation,
@@ -15,9 +19,9 @@ import {
   useEvidenceDoneMutation,
   useEvidenceQuery,
 } from "@/lib/cases/evidence";
-import { confirmDraft, listDrafts, removeDraft, saveDraftNote, stageEmail, type EvidenceDraft, type ProofDate } from "@/lib/cases/evidence-drafts";
+import { confirmDraft, datesOf, listDrafts, removeDraft, sameDate, saveDraftNote, stageEmail, type EvidenceDraft, type ProofDate } from "@/lib/cases/evidence-drafts";
 import type { GmailCaseImport } from "@/lib/gmail/api";
-import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
+import { checkFiles, refusedMessage, useLimitsQuery } from "@/lib/cases/limits";
 import { caseKeys, useCaseQuery, useDeleteDocumentMutation } from "@/lib/cases/queries";
 import { useQuestionsStatusQuery } from "@/lib/cases/questions";
 import { useOnline } from "@/lib/use-online";
@@ -56,26 +60,25 @@ export function useEvidence(caseId: string) {
 
   const [uploading, setUploading] = useState<{ name: string; suggestionId?: string }[]>([]);
   const [failed, setFailed] = useState<FailedUpload[]>([]);
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string[]>([]);
+  // A translation key (or the API's own text), so it follows the language when that is switched.
   const [error, setError] = useState("");
-  const [reviewedDates, setReviewedDates] = useState<Record<string, ProofDate | undefined>>({});
-  const reviewedDateFor = (draft: EvidenceDraft) => {
-    const reviewed = reviewedDates[draft.id];
-    return reviewed && reviewed.date === draft.dateSuggestion?.date && reviewed.purpose === draft.dateSuggestion?.purpose
-      ? reviewed : undefined;
-  };
+  const [reviewedDates, setReviewedDates] = useState<Record<string, ProofDate[]>>({});
+  /** The dates ticked on a waiting file, of the ones it still offers. */
+  const reviewedDatesFor = (draft: EvidenceDraft) =>
+    datesOf(draft).filter((date) => reviewedDates[draft.id]?.some((ticked) => sameDate(ticked, date)));
   const draftKey = [...caseKeys.all(userId), "evidence-drafts", caseId];
   const [watchUntil, setWatchUntil] = useState(() => Date.now() + WORKING_PATIENCE_MS);
   const drafts = useQuery({
     queryKey: draftKey,
     queryFn: () => listDrafts(caseId),
     enabled: !!userId,
-    refetchInterval: (query) => Date.now() < watchUntil && query.state.data?.some((draft) => !draft.dateSuggestion)
+    refetchInterval: (query) => Date.now() < watchUntil && query.state.data?.some((draft) => !datesOf(draft).length)
       ? WORKING_POLL_MS : false,
   });
   const refreshDrafts = () => queryClient.invalidateQueries({ queryKey: draftKey });
   const dropping = useMutation({ mutationFn: (id: string) => removeDraft(caseId, id), onSuccess: refreshDrafts,
-    onError: (err) => setError(err.message) });
+    onError: (err) => setError(errorKey(err, "")) });
   const [noteEditor, setNoteEditor] = useState<string | null>(null);
   const pendingNote = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => saveDraftNote(caseId, id, note),
     onSuccess: async () => { await refreshDrafts(); setNoteEditor(null); },
@@ -109,18 +112,33 @@ export function useEvidence(caseId: string) {
     return () => clearInterval(tick);
   }, [working, watchUntil, queryClient, userId, caseId]);
 
+  // A document just read or noted may have filled a suggestion: read them again, so the count and
+  // the ticks follow without a reload.
+  const read = caseQuery.data && documentsRead(caseQuery.data.documents);
+  const lastRead = useRef(read);
+  useEffect(() => {
+    // Only suggestions already here: with none, reading them again would start them (an AI call), and
+    // after a failed start that's the client's to try again.
+    if (lastRead.current !== undefined && read !== lastRead.current && queryClient.getQueryData(evidenceKey(userId, caseId))) {
+      void queryClient.invalidateQueries({ queryKey: missingEvidenceKey(userId, caseId) });
+      void queryClient.invalidateQueries({ queryKey: evidenceKey(userId, caseId) });
+      void queryClient.invalidateQueries({ queryKey: evidenceStatusKey(userId, caseId) });
+    }
+    lastRead.current = read;
+  }, [read, queryClient, userId, caseId]);
+
   /** `onUploaded` runs once every file went up (none failed). */
   function upload(files: File[], suggestionId?: string, onUploaded?: () => void, resume?: { file: File; draftId: string }) {
     if (!online) return;
-    const { accepted, rejected: refused } = checkFiles(files, limits);
-    setRejected(refused);
+    const { accepted, refused: turnedAway } = checkFiles(files, limits);
+    setRefused(turnedAway);
     if (!accepted.length) return;
     setError("");
     setUploading((now) => [...now, ...accepted.map((f) => ({ name: f.name, suggestionId }))]);
     void add.mutateAsync({ files: accepted, suggestionId, resume }).then(({ failed: notUploaded }) => {
       setFailed(now => [...now, ...notUploaded.map(f => ({ ...f, suggestionId }))]);
       if (!notUploaded.length) onUploaded?.();
-    }).catch(err => setError(err instanceof Error ? err.message : t("We couldn’t upload that. Try again."))).finally(async () => {
+    }).catch(err => setError(errorKey(err, msg("We couldn’t upload that. Try again.")))).finally(async () => {
       setWatchUntil(Date.now() + WORKING_PATIENCE_MS);
       await refreshDrafts();
       setUploading(now => {
@@ -162,7 +180,7 @@ export function useEvidence(caseId: string) {
     editDraftNote: (id: string | null) => { pendingNote.reset(); setNoteEditor(id); },
     saveDraftNote: (id: string, note: string) => pendingNote.mutate({ id, note }),
     loadingDrafts: drafts.isFetching || drafts.isPending || drafts.isError || stagingEmails > 0,
-    draftError: drafts.isError ? drafts.error.message : "",
+    draftError: drafts.isError ? t(errorKey(drafts.error, "")) : "",
     reloadDrafts: drafts.refetch,
     removeDraft: dropping.mutate,
     dropping: dropping.isPending,
@@ -181,8 +199,8 @@ export function useEvidence(caseId: string) {
     online,
     uploading,
     failed,
-    rejected,
-    error,
+    rejected: refused.map((name) => refusedMessage(name, limits)),
+    error: error && t(error),
     finished,
     /** Adds files: from a suggestion's card (tagged with it) or + Add proof. */
     upload,
@@ -200,26 +218,30 @@ export function useEvidence(caseId: string) {
     saveNote: (documentId: string, text: string, onSaved: () => void) =>
       note.mutate(
         { documentId, note: text },
-        { onSuccess: onSaved, onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t save your note. Try again.")) },
+        { onSuccess: onSaved, onError: (err) => setError(errorKey(err, msg("We couldn’t save your note. Try again."))) },
       ),
     savingNote: note.isPending,
     remove: (documentId: string) =>
-      remove.mutate(documentId, { onError: (err) => setError(err instanceof Error && err.message ? err.message : t("We couldn’t remove that. Try again.")) }),
+      remove.mutate(documentId, { onError: (err) => setError(errorKey(err, msg("We couldn’t remove that. Try again."))) }),
     removing: remove.isPending,
     /** Done: the case is read again over the new proof, then the checklist shows. */
-    reviewedDateFor,
-    chooseDate: (id: string, date?: ProofDate) => setReviewedDates((entries) => ({ ...entries, [id]: date })),
+    reviewedDatesFor,
+    chooseDate: (id: string, date: ProofDate, ticked: boolean) =>
+      setReviewedDates((entries) => {
+        const others = (entries[id] ?? []).filter((d) => !sameDate(d, date));
+        return { ...entries, [id]: ticked ? [...others, date] : others };
+      }),
     finish: async () => {
       if (finishingRef.current || editingDraft || pendingNote.isPending || stagingEmails || drafts.isFetching || dropping.isPending || uploading.length || failed.length || !drafts.isSuccess) return;
       finishingRef.current = true;
       setCommitting(true);
       setError("");
       try {
-        for (const draft of drafts.data) await confirmDraft(caseId, draft.id, reviewedDateFor(draft));
+        for (const draft of drafts.data) await confirmDraft(caseId, draft.id, reviewedDatesFor(draft));
         await done.mutateAsync();
         setFinished(true);
       } catch (err) {
-        setError(err instanceof Error ? err.message : t("We couldn’t finish just now. Try again."));
+        setError(errorKey(err, msg("We couldn’t finish just now. Try again.")));
       } finally {
         await refreshDrafts();
         refreshAfterImport();

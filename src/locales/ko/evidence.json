@@ -79,5 +79,7 @@
   "If you skip, the selected items stay here for review.": "건너뛰어도 선택한 항목은 여기에서 다시 검토할 수 있습니다.",
   "Selected for review. Return to proof to add the items to your case.": "검토할 항목을 선택했습니다. 증거 화면으로 돌아가 사건에 추가하세요.",
   "Adding proof saves it to your case. When you request a consultation, you choose what the lawyer may see after approval.": "추가한 증거는 내 사건에 저장돼요. 상담을 요청할 때 승인 후 변호사가 볼 수 있는 자료를 직접 선택해요.",
-  "Adding proof saves it to your case.": "추가한 증거는 내 사건에 저장돼요."
+  "Adding proof saves it to your case.": "추가한 증거는 내 사건에 저장돼요.",
+  "We can’t suggest proof until you allow AI use. You can turn it on in Settings under AI use, or add what you have.": "AI 사용을 허용하셔야 증거를 추천할 수 있어요. 설정의 AI 사용에서 켜시거나, 갖고 계신 자료를 그대로 추가할 수 있어요.",
+  "You’ve asked for suggestions a lot just now. Wait a few minutes and try again. You can still add what you have.": "방금 추천을 여러 번 요청하셨어요. 몇 분 뒤에 다시 시도해 주세요. 갖고 계신 자료는 그대로 추가할 수 있어요."
 }

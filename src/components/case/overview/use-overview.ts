@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api/fetch";
 import { useIntakeQuery, useRefreshIntakeMutation } from "@/lib/cases/queries";
 import type { Case } from "@/lib/types";
+import { tr } from "@/lib/i18n/translate";
 
 /** What the Overview reads and does, shared by its desktop and mobile views. The views only decide
  * how it is laid out (see overview-sections.tsx for the cards themselves). */
@@ -16,7 +17,7 @@ export function useOverview(c: Case) {
   const onUpdate = () => {
     setUpdateError(null);
     refresh.mutate(undefined, {
-      onError: (err) => setUpdateError(err instanceof ApiError ? err.message : "Couldn't update your overview. Try again."),
+      onError: (err) => setUpdateError(err instanceof ApiError ? err.message : tr("Couldn't update your overview. Try again.")),
     });
   };
 

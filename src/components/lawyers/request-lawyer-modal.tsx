@@ -25,7 +25,7 @@ export function RequestLawyerModal({ lawyer, open, onClose }: { lawyer: ClientLa
 
   if (mobile) {
     return (
-      <BottomSheet open={open} onClose={onClose} title={`Request ${lawyer.name}`}>
+      <BottomSheet open={open} onClose={onClose} title={t("Request {name}", { name: lawyer.name })}>
         <div className="flex flex-col gap-4 px-3 pb-2">
           <div className="flex items-center gap-3">
             <LawyerAvatar lawyer={{ name: lawyer.name, tone: toneFor(lawyer.id), avatarUrl: lawyer.avatarUrl }} size={44} />
@@ -47,7 +47,7 @@ export function RequestLawyerModal({ lawyer, open, onClose }: { lawyer: ClientLa
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Request ${lawyer.name}`} size="xl">
+    <Modal open={open} onClose={onClose} title={t("Request {name}", { name: lawyer.name })} size="xl">
       {/* Side by side from md, so the whole thing fits on screen without scrolling. */}
       <div className="grid items-start gap-5 md:grid-cols-2">
         <div className="flex flex-col gap-3 rounded-card border border-line p-4">
@@ -70,7 +70,7 @@ export function RequestLawyerModal({ lawyer, open, onClose }: { lawyer: ClientLa
               {chips.map((a) => (
                 <AreaChip key={a}>{a}</AreaChip>
               ))}
-              {more > 0 && <span className="text-[12.5px] text-ink-2">+{more} more</span>}
+              {more > 0 && <span className="text-[12.5px] text-ink-2">{t("+{more} more", { more })}</span>}
             </div>
           )}
           {lawyer.bio.trim() && <p className="line-clamp-5 text-[13.5px] leading-[1.6] text-ink">{lawyer.bio.trim()}</p>}

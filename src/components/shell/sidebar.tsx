@@ -1,14 +1,19 @@
 "use client";
 
+import { useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Folder, PanelLeft, Plus, Scale, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { SidebarDrafts, useDraftNav } from "@/components/cases/drafts";
 import { GuideButton } from "@/components/tour/guide-button";
+import { useDialog } from "@/components/tour/use-dialog";
 import { Avatar, Logo, initialsOf } from "@/components/ui/misc";
 import { useSession } from "@/lib/auth/session";
+import { lookAlikeLabels } from "@/lib/cases/look-alikes";
 import { useCasesQuery } from "@/lib/cases/queries";
 import { cn } from "@/lib/cn";
+import { SIDEBAR_QUERY } from "@/lib/device";
+import { titleInitials } from "@/lib/format";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
 import { useApp } from "@/lib/store";
@@ -26,10 +31,79 @@ const NAV: { href: string; label: string; icon: LucideIcon; match: RegExp }[] = 
   { href: "/settings", label: msg("Settings"), icon: SlidersHorizontal, match: /^\/settings/ },
 ];
 
+function subscribe(onChange: () => void) {
+  const mq = window.matchMedia(SIDEBAR_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+/** From 1024px the sidebar sits beside the page, open or collapsed as the client left it. Below
+ * that only the collapsed rail does, and the open sidebar goes over the page. */
 export function Sidebar() {
+  const roomy = useSyncExternalStore(subscribe, () => window.matchMedia(SIDEBAR_QUERY).matches, () => true);
+  const { sidebarCollapsed, toggleSidebar } = useApp();
+  if (!roomy) return <TabletSidebar />;
+  return <SidebarAside collapsed={sidebarCollapsed} onToggle={toggleSidebar} />;
+}
+
+function TabletSidebar() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SidebarAside collapsed onToggle={() => setOpen(true)} />
+      {open && <SidebarDrawer onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The open sidebar over the page, until a page or the guide is picked, a tap outside or Escape. */
+function SidebarDrawer({ onClose }: { onClose: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const t = useT();
+  useDialog(panel, () => {
+    // Escape in a modal opened from here (delete a draft) closes that modal only.
+    if (document.querySelectorAll('[aria-modal="true"]').length === 1) onClose();
+  });
+  const closeOnPick = (e: MouseEvent) => {
+    if ((e.target as Element).closest('a, [data-tour="guide"]')) onClose();
+  };
+
+  return (
+    <>
+      <div aria-hidden onClick={onClose} className="fixed inset-0 z-40 bg-[rgba(20,20,20,.45)]" style={{ animation: "fade-in .15s ease" }} />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Main")}
+        tabIndex={-1}
+        onClick={closeOnPick}
+        className="fixed inset-y-0 left-0 z-40 box-border flex w-[264px] flex-col gap-[14px] overflow-hidden border-r border-line bg-subtle px-3 py-4 shadow-modal outline-none"
+        style={{ animation: "fade-in .15s ease" }}
+      >
+        <SidebarContent collapsed={false} onToggle={onClose} />
+      </div>
+    </>
+  );
+}
+
+function SidebarAside({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  return (
+    <aside
+      className={cn(
+        "hidden shrink-0 flex-col gap-[14px] overflow-hidden border-r border-line bg-subtle transition-[width] duration-200 ease-in-out md:flex",
+        collapsed ? "w-[52px] px-1.5 py-3" : "w-[264px] px-3 py-4",
+      )}
+    >
+      <SidebarContent collapsed={collapsed} onToggle={onToggle} />
+    </aside>
+  );
+}
+
+function SidebarContent({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
-  const { sidebarCollapsed: collapsed, toggleSidebar } = useApp();
   const { data: cases = [] } = useCasesQuery();
+  const lookAlikes = lookAlikeLabels(cases);
   const { data: openRequests } = useOpenLawyerRequestsQuery();
   const fullName = useSession((s) => s.user?.name ?? "");
   const initials = initialsOf(fullName || "You");
@@ -44,12 +118,7 @@ export function Sidebar() {
   const label = collapsed ? t("Expand sidebar") : t("Collapse sidebar");
 
   return (
-    <aside
-      className={cn(
-        "hidden shrink-0 flex-col gap-[14px] overflow-hidden border-r border-line bg-subtle transition-[width] duration-200 ease-in-out md:flex",
-        collapsed ? "w-[52px] px-1.5 py-3" : "w-[264px] px-3 py-4",
-      )}
-    >
+    <>
       <div
         className={cn(
           "flex items-center gap-2",
@@ -61,7 +130,7 @@ export function Sidebar() {
           type="button"
           aria-label={label}
           title={label}
-          onClick={toggleSidebar}
+          onClick={onToggle}
           data-no-tap
           className="flex size-[34px] items-center justify-center rounded-[10px] text-ink-2 hover:bg-chip"
         >
@@ -118,6 +187,7 @@ export function Sidebar() {
                   <span className={cn("text-[11px]", openRequest || active ? "text-gold" : "text-muted")}>
                     {openRequest ? requestStatusText(openRequest) : areasLabel(c.areas)}
                   </span>
+                  {lookAlikes.has(c.id) && <span className="text-[11px] text-muted">{lookAlikes.get(c.id)}</span>}
                 </Link>
               );
             })}
@@ -154,24 +224,20 @@ export function Sidebar() {
             <SidebarDrafts collapsed />
             {cases.map((c) => {
               const on = activeId === c.id;
+              const name = [c.title, lookAlikes.get(c.id)].filter(Boolean).join(" · ");
               return (
                 <Link
                   key={c.id}
                   href={`/cases/${c.id}`}
-                  aria-label={c.title}
-                  title={c.title}
+                  aria-label={name}
+                  title={name}
                   data-no-tap
                   className={cn(
                     "flex size-[34px] shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold text-ink no-underline hover:text-ink",
                     on ? "border-gold bg-chip" : "border-line bg-surface",
                   )}
                 >
-                  {c.title
-                    .split(" ")
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join("")
-                    .toUpperCase()}
+                  {titleInitials(c.title)}
                 </Link>
               );
             })}
@@ -183,6 +249,6 @@ export function Sidebar() {
           </div>
         </>
       )}
-    </aside>
+    </>
   );
 }

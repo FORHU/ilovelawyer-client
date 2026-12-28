@@ -10,7 +10,7 @@ import { RequestLawyerModal } from "./request-lawyer-modal";
 
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
-/** Practice-area chips shown before "+N": one row, so cards stay short and the same height. */
+/** Practice-area chips shown before "+N", so cards stay short. */
 const MAX_CHIPS = 2;
 
 /** One lawyer on a phone. The whole card opens the profile (the name is the link, stretched over
@@ -32,7 +32,7 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
           <h2 className="text-[16px] font-semibold leading-snug">
             <Link href={directoryHref(requestedCase, lawyer.id)} className="text-ink no-underline after:absolute after:inset-0 after:content-[''] hover:text-ink">
               {lawyer.name}
-              <span className="sr-only">, view profile</span>
+              <span className="sr-only">{t(", view profile")}</span>
             </Link>
           </h2>
           <p className="truncate text-[13px] text-ink-2">{place}</p>
@@ -44,11 +44,11 @@ export function LawyerCardMobile({ lawyer }: { lawyer: ClientLawyer }) {
       </div>
 
       {chips.length > 0 && (
-        <div className="flex flex-nowrap items-center gap-2 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
           {chips.map((a) => (
             <AreaChip key={a}>{a}</AreaChip>
           ))}
-          {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">+{more} more</span>}
+          {more > 0 && <span className="shrink-0 text-[12.5px] text-ink-2">{t("+{more} more", { more })}</span>}
         </div>
       )}
 

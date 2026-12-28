@@ -26,7 +26,7 @@ import { useLanguage, useT } from "@/components/site/language-provider";
  *
  * Reads the intake already cached rather than fetching it, so the header doesn't poll the intake on
  * every tab; with nothing cached the API's 409 INTAKE_EMPTY / INTAKE_RUNNING say the same. Never
- * refreshes the intake: a download costs no AI work and no credits.
+ * refreshes the intake: a download costs no AI work.
  *
  * `inline`: the Overview shows a problem under its button; the header menu, with nowhere to put one,
  * shows a toast. The pending state is shared through the mutation key (which includes `format`), so
@@ -42,12 +42,13 @@ export function useCaseSummaryDownload(c: Case, { inline = false, format = "pdf"
   const queryClient = useQueryClient();
   const userId = useSession((s) => s.user?.id);
   // Without the intake chat a site's intake stays empty, so the summary would only ever say "nothing yet".
-  const available = useSite().intakeChat === "open";
+  const site = useSite();
+  const available = site.intakeChat === "open";
   const [problem, setProblem] = useState<SummaryProblem | null>(null);
 
   const mutationKey = ["case-summary", c.id, format];
   const pending = useIsMutating({ mutationKey }) > 0;
-  const mutation = useMutation({ mutationKey, mutationFn: () => exportCaseSummary(c.id, lang, format) });
+  const mutation = useMutation({ mutationKey, mutationFn: () => exportCaseSummary(c.id, site.code === "PH" ? "story" : lang, format) });
 
   const report = (found: SummaryProblem) => {
     if (inline) setProblem(found);

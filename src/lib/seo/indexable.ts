@@ -12,7 +12,8 @@ export type PublicPath = (typeof PUBLIC_PATHS)[number];
  * sitemap, but is still crawlable, so turning it on later only means flipping it here.
  *
  * Off for now, until the page is ready (lib/seo/__tests__/copy.test.ts refuses one with a placeholder):
- * - UK /privacy and /refunds: "Last updated: [date]".
+ * - UK /refunds: its text still has [DECISION] placeholders.
+ * - UK /privacy: an interim notice.
  * - KR /privacy: shows the UK policy, in English.
  * - PH: every page, until the site opens.
  */

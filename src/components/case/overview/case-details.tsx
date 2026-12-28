@@ -8,6 +8,7 @@ import { parseNotes } from "@/lib/cases/notes";
 import { areasLabel, regionLabel, sideLabel, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { LongText } from "./long-text";
 
 /** The intake form's own answers, as a collapsible block (A2's Edit action is unchanged) — kept
  * out of the way once there's an overview to read, open by default before there is one. */
@@ -18,15 +19,15 @@ export function CaseDetails({ c, defaultOpen }: { c: Case; defaultOpen: boolean 
   const { regionQuestion, clientRequests, code } = useSite();
   const t = useT();
 
-  const rows: { k: string; v: string; scrollable?: boolean }[] = [
+  const rows: { k: string; v: string; long?: boolean }[] = [
     { k: t("Case title"), v: c.title },
     { k: t("Type of issue"), v: areasLabel(c.areas) },
     ...(regionQuestion ? [{ k: "Part of the UK", v: regionLabel(c) }] : []),
     { k: t("Town or city"), v: c.where || t("Not set") },
     { k: t("Your side"), v: sideLabel(c.side) },
     { k: t("Others involved"), v: c.others.length ? c.others.map((o) => `${o.name} (${t(o.role)})`).join(", ") : t("None added") },
-    { k: t("What happened"), scrollable: true, v: notes.happened || t("Not added") },
-    { k: t("What you want"), scrollable: true, v: notes.wants || t("Not added") },
+    { k: t("What happened"), long: !!notes.happened, v: notes.happened || t("Not added") },
+    { k: t("What you want"), long: !!notes.wants, v: notes.wants || t("Not added") },
     // A budget is for lawyers: only where they take requests.
     ...(clientRequests === "open" && code !== "KR" ? [{ k: "Budget", v: formatBudget(c.budget ?? null) }] : []),
     { k: t("Documents"), v: t("{n} attached", { n: c.documents.length }) },
@@ -60,7 +61,7 @@ export function CaseDetails({ c, defaultOpen }: { c: Case; defaultOpen: boolean 
           {rows.map((r) => (
             <div key={r.k} className="border-b border-line px-3.5 py-[9px] last:border-b-0">
               <dt className="text-[11.5px] text-ink-2">{r.k}</dt>
-              <dd className={r.scrollable ? "m-0 max-h-36 overflow-y-auto overscroll-contain wrap-anywhere whitespace-pre-wrap focus-visible:outline-2" : "m-0 break-words"} tabIndex={r.scrollable ? 0 : undefined} aria-label={r.scrollable ? r.k : undefined}>{r.v}</dd>
+              <dd className="m-0 break-words">{r.long ? <LongText text={r.v} /> : r.v}</dd>
             </div>
           ))}
         </dl>

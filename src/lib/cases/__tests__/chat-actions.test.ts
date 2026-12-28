@@ -27,6 +27,10 @@ describe("canDeleteMessage", () => {
     expect(canDeleteMessage(msg("u1", "user", "DONE"), true)).toBe(false);
   });
 
+  it("never allows deleting what isn't on the case", () => {
+    expect(canDeleteMessage({ ...msg("u1", "user", "DONE"), offCase: true }, false)).toBe(false);
+  });
+
   it("never allows deleting a message that's waiting on its answer", () => {
     expect(canDeleteMessage(msg("u1", "user", "PENDING"), false)).toBe(false);
   });
@@ -46,15 +50,15 @@ describe("stopNotice", () => {
 
   it("explains a Stop that came too late", () => {
     expect(stopNotice({ messageId: "u1", replyStatus: "DONE" })).toBe("That answer had already finished.");
-    expect(stopNotice({ messageId: "u1", replyStatus: "FAILED" })).toBe("That answer had already failed. Your credit was given back.");
+    expect(stopNotice({ messageId: "u1", replyStatus: "FAILED" })).toBe("That answer had already failed.");
   });
 });
 
 describe("deleteQuestion", () => {
-  it("says a client's message takes its answer along and gets no credit back", () => {
+  it("says a client's message takes its answer along", () => {
     const q = deleteQuestion(msg("u1", "user", "DONE"));
     expect(q).toContain("and its answer");
-    expect(q).toContain("won't get the credit back");
+    expect(q).not.toContain("credit");
   });
 
   it("asks only about the answer for an AI message", () => {

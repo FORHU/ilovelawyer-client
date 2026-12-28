@@ -32,7 +32,7 @@ export function useDocuments(c: Case, focusDocumentId?: string | null, onFocused
   const { data: intake } = useIntakeQuery(c.id, c.documents.some((d) => d.status === "PENDING"));
   const { data: missingEvidence } = useMissingEvidenceQuery(c.id);
   const [failed, setFailed] = useState<string[]>([]);
-  const citations = useMemo(() => citationsByDocument(intake), [intake]);
+  const citations = useMemo(() => citationsByDocument(intake, t), [intake, t]);
   const opener = useOpenDocument(c.id, c.documents);
   /** Files from the wizard that didn't upload when the case was made (kept in memory only). */
   const leftOver = useFailedUploadsOf(c.id);

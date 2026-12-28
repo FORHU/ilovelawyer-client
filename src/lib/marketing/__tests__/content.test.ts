@@ -199,18 +199,9 @@ describe("the KR page's launch-blocking wording", () => {
   });
 });
 
-describe("the KR footer's operator details (confirmed 20–23 Nov 2026)", () => {
-  const note = KR_CONTENT.footer.legalNote ?? "";
-
-  it("names FORHU Inc. with its registration, representative and address", () => {
-    for (const fact of ["FORHU Inc.", "File No. 10371682", "Jungkwan Shin", "30 Wall Street, 8th Floor, New York, NY 10005, USA"]) {
-      expect(note).toContain(fact);
-    }
-  });
-
+describe("the KR footer's contact", () => {
   it("gives the customer contact, and not the UK site's old address", () => {
     expect(KR_CONTENT.footer.supportEmail).toBe("ilovelawyer@forhu.ai");
-    expect(note).toContain("ilovelawyer@forhu.ai");
     expect(JSON.stringify(KR_CONTENT)).not.toContain("forhu.com");
   });
 });
@@ -223,18 +214,16 @@ describe("the operator's details on every site (confirmed 20–23 Nov 2026)", ()
     for (const [site, content] of sites) expect(content.footer.supportEmail, site).toBe(SUPPORT_EMAIL);
   });
 
-  it("names the operator in the UK footer", () => {
-    for (const fact of facts) expect(UK_CONTENT.footer.legalNote, fact).toContain(fact);
-  });
-
-  it("names the operator in the Philippine footer", () => {
-    const ph = siteLandingCopy("PH", "en");
-    for (const fact of facts) expect(ph?.legalNote, fact).toContain(fact);
-  });
-
-  it("keeps Korean seller labels out of UK and Philippine footers", () => {
-    for (const note of [UK_CONTENT.footer.legalNote, siteLandingCopy("PH", "en")?.legalNote]) {
-      expect(note).not.toMatch(/Korean business registration|mail-order registration/i);
+  // The operator's line was taken out of every site's footer (Dec 2026); the Privacy and Refunds
+  // pages still name the operator.
+  it("leaves the operator's line out of every site's footer", () => {
+    const footers = [
+      ...[UK_CONTENT, KR_CONTENT, KR_EN_CONTENT].map((content) => content.footer),
+      siteLandingCopy("PH", "en"),
+    ];
+    for (const footer of footers) {
+      const shown = JSON.stringify(footer);
+      for (const fact of ["FORHU Inc.", "10371682", "Jungkwan Shin", "30 Wall Street"]) expect(shown, fact).not.toContain(fact);
     }
   });
 
@@ -283,12 +272,9 @@ describe("the Korean site in English", () => {
     expect(KR_EN_CONTENT.mock.lawyers).toHaveLength(1);
   });
 
-  it("carries the generative-AI notice and the operator's details", () => {
+  it("carries the generative-AI notice", () => {
     expect(KR_EN_CONTENT.hero.disclaimer).toContain("generative AI");
     expect(KR_EN_CONTENT.footer.disclaimer).toBe(KR_EN_CONTENT.hero.disclaimer);
-    for (const fact of ["FORHU Inc.", "10371682", "Jungkwan Shin", "30 Wall Street, 8th Floor, New York, NY 10005, USA", "ilovelawyer@forhu.ai"]) {
-      expect(KR_EN_CONTENT.footer.legalNote, fact).toContain(fact);
-    }
   });
 
   it("covers the same problems, photos and FAQ topics as the Korean page", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CaseArea, CaseRegion, OtherParty, Side } from "@/lib/types";
+import { pickableRegion, type CaseArea, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
 import { tr } from "@/lib/i18n/translate";
 
 // The Case Creation Chat gathers what the manual form asks for (title, type of issue, region, town,
@@ -71,7 +71,6 @@ export function guessAreas(text: string, areas: CaseArea[]): CaseArea[] {
 const REGION_RULES: [RegExp, CaseRegion][] = [
   [/\bnorthern ireland\b|\bbelfast\b|\bulster\b/i, "Northern Ireland"],
   [/\bscotland\b|\bscottish\b|\bedinburgh\b|\bglasgow\b|\baberdeen\b/i, "Scotland"],
-  [/\boutside (?:of )?(?:the )?uk\b|\babroad\b|\boverseas\b/i, "OUTSIDE_UK"],
   [
     /\bengland\b|\bwales\b|\bwelsh\b|\bcardiff\b|\bswansea\b|\blondon\b|\bmanchester\b|\bbirmingham\b|\bleeds\b|\bliverpool\b|\bbristol\b|\bsheffield\b|\bnewcastle\b|\bnottingham\b/i,
     "England and Wales",
@@ -159,7 +158,7 @@ function absorb(text: string, d: IntakeDraft, areas: CaseArea[], regionQuestion:
     const region = guessRegion(text);
     if (region) {
       next = { ...next, region };
-      got.push(region === "OUTSIDE_UK" ? tr("outside the UK") : region);
+      got.push(region);
     }
   }
   if (!next.where) {
@@ -254,7 +253,8 @@ export function useIntakeChat({
   const [step, setStep] = useState<IntakeStep>(() => initial?.step ?? "start");
   const [typing, setTyping] = useState(false);
   const [files, setFiles] = useState<File[]>(() => initialFiles ?? []);
-  const [draft, setDraft] = useState<IntakeDraft>(() => initial?.draft ?? EMPTY);
+  // A chat draft saved on "Outside the UK", from when it was offered, is asked again.
+  const [draft, setDraft] = useState<IntakeDraft>(() => (initial?.draft ? { ...initial.draft, region: pickableRegion(initial.draft.region) } : EMPTY));
 
   const nextId = useRef(Math.max(0, ...(initial?.messages.map((m) => m.id) ?? [])) + 1);
   const asked = useRef<Set<IntakeStep>>(new Set(initial?.asked));

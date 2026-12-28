@@ -2,13 +2,14 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { rememberPageForPrivacy } from "@/lib/marketing/privacy-return";
+import { rememberPageForLegal } from "@/lib/marketing/legal-return";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ApiError } from "@/lib/api/fetch";
 import { SiteProvider } from "@/components/site/site-provider";
 import { LanguageProvider } from "@/components/site/language-provider";
 import { useSiteTheme } from "@/lib/theme";
+import { PagePullToRefresh } from "@/components/shell/pull-to-refresh";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -36,9 +37,9 @@ function getQueryClient() {
   return browserQueryClient;
 }
 
-function PrivacyRouteTracker() {
+function LegalRouteTracker() {
   const pathname = usePathname();
-  useEffect(rememberPageForPrivacy, [pathname]);
+  useEffect(rememberPageForLegal, [pathname]);
   return null;
 }
 
@@ -48,10 +49,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={getQueryClient()}>
       <Suspense fallback={null}>
-        <PrivacyRouteTracker />
+        <LegalRouteTracker />
       </Suspense>
       <SiteProvider>
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          {children}
+          {/* Pull down to refresh on every page outside the signed-in shell (sign in, sign up, recover…). */}
+          <PagePullToRefresh />
+        </LanguageProvider>
       </SiteProvider>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>

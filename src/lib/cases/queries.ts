@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
-import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
+import { addMessageToCase, deleteCaseNow, pendingCases, restorePendingCase } from "./api";
 import type { Case, CaseIntake } from "@/lib/types";
 import {
   archiveCase,
@@ -31,6 +31,7 @@ import {
 import { runTrackedUpload, uploadFilesInChunks, type UploadHooks, type UploadPlacement } from "@/lib/uploads/upload-loop";
 import { folderOf, topLevelFolder } from "@/lib/uploads/collect-entries";
 import { createFolderTree, folderKeys } from "@/lib/cases/folders";
+import { useSentMessages } from "@/lib/cases/sent-messages";
 
 // TanStack Query hooks for the client's cases. The request functions live in ./api.ts.
 
@@ -52,6 +53,8 @@ export const caseKeys = {
   detail: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "detail", id] as const,
   messages: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "messages", id] as const,
   intake: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "intake", id] as const,
+  evidence: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "evidence", id] as const,
+  evidenceStatus: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "evidence-status", id] as const,
   /** The lawyer check; each answer adds its own entry beneath this one (see readiness.ts). */
   lawyerReadiness: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "lawyer-readiness", id] as const,
 };
@@ -217,23 +220,33 @@ export const useDeleteCaseMutation = () => useCaseRemovalMutation(deleteCase);
 export const useDeleteCaseNow = () => useCaseRemovalMutation(deleteCaseNow);
 export const useRestorePendingCase = () => useCaseRemovalMutation(restorePendingCase);
 
-export function usePendingCases() {
+export function usePendingCases(enabled = true) {
   const userId = useUserId();
-  return useQuery({ queryKey: [...caseKeys.all(userId), "pending-deletion"], queryFn: pendingCases, enabled: !!userId });
+  return useQuery({ queryKey: [...caseKeys.all(userId), "pending-deletion"], queryFn: pendingCases, enabled: !!userId && enabled });
 }
 export const useUnarchiveCaseMutation = () => useCaseRemovalMutation(unarchiveCase);
 
+/** What was sent is kept (sent-messages.ts) so the chat can show it: here rather than in the view, so it
+ * holds when the client goes to another tab of the case meanwhile. */
 export function useSendMessageMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
     mutationFn: ({ text, documentIds }: { text: string; documentIds?: string[] }) => sendMessage(caseId, text, documentIds),
-    // The case too: sending used a credit.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) }),
+    onMutate: (message) => useSentMessages.getState().add(caseId, message),
+    onSuccess: ({ messageId }, _message, key) => useSentMessages.getState().update(caseId, key, { messageId }),
+    onError: (_err, _message, key) => {
+      if (key) useSentMessages.getState().remove(caseId, key);
+    },
+    onSettled: async (_data, _err, _message, key) => {
+      // The case too: sending a message updates it.
+      await queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
+      if (key) useSentMessages.getState().update(caseId, key, { settled: true });
+    },
   });
 }
 
-/** The Stop button. A stopped answer is refunded, so the case (its credits) is refetched too. */
+/** The Stop button. The case is refetched too. */
 export function useCancelMessageMutation(caseId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
@@ -243,6 +256,20 @@ export function useCancelMessageMutation(caseId: string) {
       queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    },
+  });
+}
+
+/** The Overview is read again with it, so everything of the case is asked again. */
+export function useAddMessageMutation(caseId: string) {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: (messageId: string) => addMessageToCase(caseId, messageId),
+    // Only the chat is waited for: the lawyer check among the rest can take a while.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
+      return queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) }, { cancelRefetch: false });
     },
   });
 }
@@ -288,6 +315,8 @@ export function useUploadingFiles(caseId: string): File[] {
 }
 
 export function invalidateUploadedDocuments(queryClient: QueryClient, userId: string | undefined, caseId: string) {
+  void queryClient.invalidateQueries({ queryKey: caseKeys.evidence(userId, caseId) });
+  void queryClient.invalidateQueries({ queryKey: caseKeys.evidenceStatus(userId, caseId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
   void queryClient.invalidateQueries({ queryKey: caseKeys.documentFolders(userId, caseId) });
@@ -329,7 +358,7 @@ export function useUploadForGapMutation(caseId: string) {
   return useMutation({
     mutationFn: ({ file, missingEvidenceId }: { file: File; missingEvidenceId: string }) => uploadDocument(caseId, file, missingEvidenceId),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+      invalidateUploadedDocuments(queryClient, userId, caseId);
       queryClient.invalidateQueries({ queryKey: [...caseKeys.all(userId), "missing-evidence", caseId] });
     },
   });
@@ -342,11 +371,7 @@ export function useDeleteDocumentMutation(caseId: string) {
   const userId = useUserId();
   return useMutation({
     mutationFn: (documentId: string) => deleteDocument(caseId, documentId),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
-      queryClient.invalidateQueries({ queryKey: caseKeys.intake(userId, caseId) });
-    },
+    onSettled: () => invalidateUploadedDocuments(queryClient, userId, caseId),
   });
 }
 

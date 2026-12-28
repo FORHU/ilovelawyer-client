@@ -6,6 +6,7 @@ import { useDevice } from "@/components/device/device-provider";
 import { cn } from "@/lib/cn";
 import { useUpdateCaseMutation } from "@/lib/cases/queries";
 import { regionFields, UK_JURISDICTIONS, type CaseRegion } from "@/lib/types";
+import { useT } from "@/components/site/language-provider";
 
 /**
  * Under the AI's latest answer while nobody has said which part of the UK the case is in (a case
@@ -21,6 +22,7 @@ import { regionFields, UK_JURISDICTIONS, type CaseRegion } from "@/lib/types";
  * than a message claiming something that didn't stick.
  */
 export function RegionPrompt({ caseId, onAnswered }: { caseId: string; onAnswered: (text: string) => void }) {
+  const t = useT();
   const mobile = useDevice() === "mobile";
   const update = useUpdateCaseMutation(caseId);
   const [failed, setFailed] = useState(false);
@@ -33,12 +35,12 @@ export function RegionPrompt({ caseId, onAnswered }: { caseId: string; onAnswere
   return (
     <div
       role="group"
-      aria-label="Which part of the UK is this in?"
+      aria-label={t("Which part of the UK is this in?")}
       className={cn("flex flex-col gap-2.5 rounded-card border border-line bg-subtle", mobile ? "p-4" : "ml-[38px] px-[18px] py-4")}
     >
       <div>
-        <div className="text-sm font-semibold">Which part of the UK is this in?</div>
-        <div className="text-[13px] leading-[1.45] text-ink-2">The law is different in each, so we need it to find the right lawyer.</div>
+        <div className="text-sm font-semibold">{t("Which part of the UK is this in?")}</div>
+        <div className="text-[13px] leading-[1.45] text-ink-2">{t("The law is different in each, so we need it to find the right lawyer.")}</div>
       </div>
       <div className={cn("gap-1.5", mobile ? "grid grid-cols-1" : "flex flex-wrap")}>
         {UK_JURISDICTIONS.map((j) => (
@@ -49,7 +51,7 @@ export function RegionPrompt({ caseId, onAnswered }: { caseId: string; onAnswere
       </div>
       {failed && (
         <div role="alert" className="text-[13px] text-error">
-          That didn&apos;t save. Try again.
+          {t("That didn't save. Try again.")}
         </div>
       )}
     </div>

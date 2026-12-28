@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { ScreenScroller } from "@/components/shell/pull-to-refresh";
 import { ErrorBox } from "@/components/ui/banner";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
@@ -46,7 +46,7 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
   for (const l of filters.languages) applied.push({ key: `lang-${l}`, label: l === "Other" ? t("Other languages") : l, remove: () => toggleLanguage(l) });
 
   return (
-    <PullToRefresh>
+    <ScreenScroller>
       <div className="px-4 pb-2 pt-4">
         <h1 className="font-display text-[28px] leading-tight">{t("Find a lawyer")}</h1>
         <p className="mt-1 text-[14px] leading-[1.5] text-ink-2">{kr ? t("Browse verified lawyers and choose who receives your request.") : ukSite ? t("Verified solicitors. Every fee is set by the lawyer and shown before you ask.") : t("Verified lawyers. Every fee is set by the lawyer and shown before you ask.")}</p>
@@ -235,6 +235,6 @@ export function LawyersListMobile({ v }: { v: LawyersList }) {
           </Button>
         </div>
       </BottomSheet>
-    </PullToRefresh>
+    </ScreenScroller>
   );
 }

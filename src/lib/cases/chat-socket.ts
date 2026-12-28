@@ -5,6 +5,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { getAppSocket } from "@/lib/socket";
 import { caseKeys } from "./queries";
+import { useSentMessages } from "./sent-messages";
 
 // AI chat replies, on the app's shared socket (lib/socket.ts). The API generates a reply in the
 // background (its client chat queue) and, once the reply is saved, pushes chat:done to the
@@ -19,6 +20,8 @@ import { caseKeys } from "./queries";
 export interface ChatSocketEvent {
   caseId?: string | null;
   messageId?: string;
+  /** chat:error only: the client's own words, which the case keeps none of. */
+  text?: string;
 }
 
 // chat:voice-transcribed fires once a voice turn's recording has been transcribed, ahead of the
@@ -38,7 +41,7 @@ export function refreshAllChats(queryClient: QueryClient, userId: string | undef
 }
 
 /** Refetches what an AI reply's end changes: the chat, after a failed or stopped reply also the
- * case (its credit was given back), and after a finished reply also the Overview (the API
+ * case and the case list, and after a finished reply also the Overview (the API
  * refreshes it after each reply) and the lawyer check (asked after each answer). */
 export function refreshForChatEvent(
   queryClient: QueryClient,
@@ -48,9 +51,11 @@ export function refreshForChatEvent(
 ) {
   const caseId = payload?.caseId;
   if (!caseId) return refreshAllChats(queryClient, userId);
+  if (event === "chat:error" && payload.messageId && payload.text) {
+    useSentMessages.getState().restore(caseId, { messageId: payload.messageId, text: payload.text });
+  }
   const refreshes = [queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) })];
   if (event === "chat:error" || event === "chat:cancelled") {
-    // A failed or stopped answer has had its credit given back: the case holds the balance.
     refreshes.push(
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) }),
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),

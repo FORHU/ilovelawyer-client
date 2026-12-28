@@ -6,7 +6,7 @@ import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { msg } from "@/lib/i18n/msg";
 import type { DraftChat } from "@/lib/cases/drafts";
-import { checkFiles, useLimitsQuery } from "@/lib/cases/limits";
+import { checkFiles, refusedMessage, useLimitsQuery } from "@/lib/cases/limits";
 import { type IntakeDraft, useIntakeChat } from "@/lib/cases/use-intake-chat";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
@@ -39,10 +39,9 @@ export type IntakeChatProps = {
 export type IntakeController = ReturnType<typeof useIntakeController>;
 export type IntakeViewProps = IntakeChatProps & { controller: IntakeController };
 
-export const REGIONS: { value: CaseRegion; label: string }[] = [
-  ...UK_JURISDICTIONS.map((j) => ({ value: j, label: j })),
-  { value: "OUTSIDE_UK", label: msg("Outside the UK") },
-];
+// The UK's three parts only: "Outside the UK" isn't offered (no lawyers outside the UK; the API
+// refuses it).
+export const REGIONS: { value: CaseRegion; label: string }[] = UK_JURISDICTIONS.map((j) => ({ value: j, label: j }));
 
 /** Translation keys: shown, and sent as the first message, through t() in the client's language. */
 export const STARTERS = [msg("I lost my job"), msg("A problem with my landlord"), msg("Someone owes me money")];
@@ -102,7 +101,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, [spokenAt]);
-  const [rejected, setRejected] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -155,8 +154,8 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
   };
 
   const addFiles = (picked: File[]) => {
-    const { accepted, rejected: turnedAway } = checkFiles(picked, limits);
-    setRejected(turnedAway);
+    const { accepted, refused: turnedAway } = checkFiles(picked, limits);
+    setRefused(turnedAway);
     if (accepted.length) chat.addFiles(accepted);
   };
 
@@ -200,7 +199,7 @@ export function useIntakeController({ onFirstMessage, initial, onChange }: Pick<
     text,
     setText,
     recorder,
-    rejected,
+    rejected: refused.map((name) => refusedMessage(name, limits)),
     endRef,
     box,
     send,

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_BUDGET_DRAFT } from "../budget";
+import { setCurrentLang } from "@/lib/i18n/translate";
 import { draftTitle, draftWhen, formHasContent, putDraft, useDrafts, type DraftChat, type DraftForm, type OpenDraft } from "../drafts";
 
 const FORM: DraftForm = { title: "", region: "", where: "", areas: [], side: "", others: [], happened: "", wants: "", budget: EMPTY_BUDGET_DRAFT };
@@ -20,6 +21,9 @@ describe("draftTitle", () => {
     expect(draftTitle({ form: FORM, chat: said })).toBe("My landlord kept my deposit");
     expect(draftTitle({ form: FORM, chat: { ...CHAT, text: "  I was\nfired " } })).toBe("I was fired");
     expect(draftTitle({ form: FORM, chat: null })).toBe("Untitled draft");
+    setCurrentLang("ko");
+    expect(draftTitle({ form: FORM, chat: null })).toBe("제목 없는 임시 저장본");
+    setCurrentLang("en");
   });
 
   it("is cut short with an ellipsis", () => {

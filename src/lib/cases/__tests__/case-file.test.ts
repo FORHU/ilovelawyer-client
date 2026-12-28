@@ -19,6 +19,40 @@ const fields = (over: Partial<IntakeFormFields> = {}): IntakeFormFields => ({
 const current = (id: string) => ({ id, detail: id.split(".")[0] as never, question: "?", why: "", chips: [], followUp: id.includes(".") });
 
 describe("caseFileOf", () => {
+  it("preserves the incident town on a matching region correction and honours clearing it", () => {
+    const place = { where: "Cardiff", ukJurisdiction: "England and Wales" as const };
+    const rows = (value: string) => caseFileOf({ history: [], current: null, correctedDetails: { place: value } }, fields(), place);
+    expect(rows("England and Wales")[0]?.value).toBe("Cardiff, England and Wales");
+    expect(rows("Edinburgh")[0]?.value).toBe("Edinburgh");
+    expect(rows("")).toHaveLength(0);
+  });
+
+  it("shows the reading's worded facts once it is up to date, and the newer answer while it is behind (#879)", () => {
+    const said = "he actually kept £385, not £350.";
+    const draft = fields({
+      roleAndTerms: [{ id: "kept", text: said, display: "The landlord kept £385 of the deposit.", sources: [] }],
+      reasonGiven: [
+        { id: "a", text: "cleaning and a scuffed wall", display: "The landlord cited cleaning and a scuffed wall.", sources: [] },
+        { id: "b", text: "for cleaning and a scuffed wall", display: "The landlord cited cleaning and a scuffed wall.", sources: [] },
+      ],
+      currentStatus: [{ id: "scheme", text: "The receipt doesn't name a scheme, so I can't tell.", sources: [] }],
+    });
+    const answers = { history: [{ id: "status", question: "?", why: "", answer: "The receipt doesn't name a scheme, so I can't tell.", value: "The client does not know which scheme holds the deposit.", skipped: false }],
+      current: null, correctedDetails: { terms: "£385 kept from the deposit" } };
+    const values = (fieldsCurrent: boolean) => Object.fromEntries(caseFileOf(answers as never, draft, undefined, true, fieldsCurrent).map((r) => [r.detail, r.value]));
+    expect(values(true)).toEqual({
+      terms: "The landlord kept £385 of the deposit.",
+      reasonGiven: "The landlord cited cleaning and a scuffed wall.",
+      // An older reading without a worded fact still shows what it has.
+      status: "The receipt doesn't name a scheme, so I can't tell.",
+    });
+    expect(values(false)).toEqual({
+      terms: "£385 kept from the deposit",
+      reasonGiven: "The landlord cited cleaning and a scuffed wall.",
+      status: "The client does not know which scheme holds the deposit.",
+    });
+  });
+
   it("shows a reported offer before any follow-up and prefers the later correction", () => {
     const offer = "They offered £200. I haven't received anything.";
     const draft = fields({ currentStatus: [{ id: "offer", text: offer, sources: [] }] });
@@ -107,6 +141,16 @@ describe("caseFileOf", () => {
     expect(rows.map((r) => [r.detail, r.value])).toEqual([
       ["relationship", "The client was an employee of ABC Corp."], ["place", "Manila"], ["goal", "The client wants pay."],
     ]);
+  });
+
+  it("names the same company once when the chat and a contract spell it differently", () => {
+    const org = (name: string) => ({ id: name, text: "", sources: [], name, role: "the employer", kind: "opponent" as const });
+    const witness = (name: string) => ({ id: name, text: "", sources: [], name, role: "a witness", kind: "witness" as const });
+    const value = (f: Partial<IntakeFormFields>) => caseFileOf(null, fields(f)).find((r) => r.detail === "otherSide" || r.detail === "witnesses")?.value;
+    const both = [org("Hanbit Logistics"), org("Hanbit Logistics Co., Ltd."), org("Han Tae-sik")];
+    expect(value({ opponents: both })).toBe("Hanbit Logistics Co., Ltd., Han Tae-sik");
+    expect(value({ parties: both })).toBe("Hanbit Logistics Co., Ltd., Han Tae-sik");
+    expect(value({ witnesses: [witness("Kim Min-ho"), witness("Kim Min-ho")] })).toBe("Kim Min-ho");
   });
 
   it("fills what the story already told, and marks a skipped detail", () => {

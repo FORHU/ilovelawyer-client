@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getAppSocket } from "@/lib/socket";
+import { currentSite } from "@/lib/tenant/current-site";
 import { currentLang } from "@/lib/i18n/translate";
 import { LIVE_SAMPLE_RATE, PcmDownsampler } from "./pcm";
 import {
@@ -18,6 +19,7 @@ import {
   appendSpoken,
   levelOf,
   liveTranscript,
+  spokenLanguage,
   refusalMessage,
   tickAction,
   type LiveStartAck,
@@ -198,7 +200,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
     const socket = getAppSocket();
     let ack: LiveStartAck;
     try {
-      ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: currentLang() });
+      ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: spokenLanguage(currentSite(), currentLang(), navigator.language) });
     } catch {
       return finish(run, { error: START_TIMEOUT });
     }
@@ -343,7 +345,7 @@ export function createRecorder(ui: Ui, { chainUpTo }: { chainUpTo?: number } = {
 
     let ack: LiveStartAck;
     try {
-      ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: currentLang() });
+      ack = await socket.timeout(START_TIMEOUT_MS).emitWithAck("dictation:start", { sampleRate: LIVE_SAMPLE_RATE, language: spokenLanguage(currentSite(), currentLang(), navigator.language) });
     } catch {
       if (run.done) return;
       abandon(run);

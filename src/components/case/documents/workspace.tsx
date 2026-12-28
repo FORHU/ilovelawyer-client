@@ -35,6 +35,12 @@ import { ArchivedFolders, FolderBreadcrumbs, FolderGrid } from "./folder-grid";
 import { DocumentDiscovery, DocumentsHead, LibraryRow, ListHeading } from "./library";
 
 const control = "min-h-11 max-w-full rounded-lg border border-line-input bg-surface px-2 text-sm";
+// #410: the "/" shortcut hint is for a keyboard and mouse, so it goes by input type, not by width.
+const keyboardPad = "[@media(hover:hover)_and_(pointer:fine)]:pr-10";
+const keyboardOnly = "hidden [@media(hover:hover)_and_(pointer:fine)]:block";
+// Below sm, a secondary toolbar button is a square icon button until its row has room for labels.
+const secondary = "shrink-0 max-sm:w-11 max-sm:px-0! max-sm:@min-[28rem]:w-auto max-sm:@min-[28rem]:px-4!";
+const secondaryLabel = "max-sm:sr-only max-sm:@min-[28rem]:not-sr-only";
 
 export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOverview }: DocumentsProps) {
   const t = useT();
@@ -150,8 +156,8 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
             <p className="truncate text-sm text-ink-2">{c.title}</p>
             <h2 className="font-display text-3xl tracking-tight">{t("Documents")}</h2>
           </header>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative min-w-40 flex-1">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <label className="relative sm:min-w-64 sm:flex-1">
               <Search size={17} aria-hidden className="absolute top-3.5 left-3 text-ink-2" />
               <input
                 ref={search}
@@ -160,43 +166,50 @@ export function CaseDocumentsWorkspace({ c, focusDocumentId, onFocused, onOpenOv
                 placeholder={t("Search name, note or category")}
                 value={v.query}
                 onChange={(event) => v.setQuery(event.target.value)}
-                className="h-11 w-full rounded-lg border border-line-input bg-surface pl-10 pr-3 sm:pr-10"
+                className={`h-11 w-full rounded-lg border border-line-input bg-surface pl-10 pr-3 ${keyboardPad}`}
               />
               <kbd
                 aria-hidden
-                className="pointer-events-none absolute right-3 top-3 hidden rounded border border-line px-1.5 text-xs text-ink-2 sm:block"
+                className={`pointer-events-none absolute right-3 top-3 rounded border border-line px-1.5 text-xs text-ink-2 ${keyboardOnly}`}
               >
                 /
               </kbd>
             </label>
-            <FilePicker onPick={v.add} onOpen={v.onPickerOpen} onCancel={v.onPickerCancel}>
-              {(choose) => (
-                <Button variant="dark" onClick={choose}>
-                  <Upload size={16} aria-hidden />
-                  {openFolderName ? t("Upload to {folder}", { folder: openFolderName }) : t("Upload files")}
-                </Button>
-              )}
-            </FilePicker>
-            {folderPicking && (
-              <FolderPicker onPick={(collected) => void v.addFolder(collected)}>
+            {/* #410: on a phone the buttons share one row under the search; where that row is too
+             * narrow for every label, the secondary buttons keep only their icon. */}
+            <div className="flex min-w-0 gap-2 max-sm:@container">
+              <FilePicker onPick={v.add} onOpen={v.onPickerOpen} onCancel={v.onPickerCancel}>
                 {(choose) => (
-                  <Button variant="soft" onClick={choose}>
-                    <FolderUp size={16} aria-hidden />
-                    {t("Upload folder")}
+                  <Button variant="dark" className="max-sm:min-w-0 max-sm:flex-1 max-sm:px-4!" onClick={choose}>
+                    <Upload size={16} aria-hidden className="shrink-0" />
+                    <span className="max-sm:truncate">
+                      {openFolderName ? t("Upload to {folder}", { folder: openFolderName }) : t("Upload files")}
+                    </span>
                   </Button>
                 )}
-              </FolderPicker>
-            )}
-            <Button
-              variant="soft"
-              onClick={() => {
-                createFolder.reset();
-                setFolderName("");
-              }}
-            >
-              <Plus size={16} aria-hidden />
-              {t("New folder")}
-            </Button>
+              </FilePicker>
+              {folderPicking && (
+                <FolderPicker onPick={(collected) => void v.addFolder(collected)}>
+                  {(choose) => (
+                    <Button variant="soft" className={secondary} onClick={choose}>
+                      <FolderUp size={16} aria-hidden className="shrink-0" />
+                      <span className={secondaryLabel}>{t("Upload folder")}</span>
+                    </Button>
+                  )}
+                </FolderPicker>
+              )}
+              <Button
+                variant="soft"
+                className={secondary}
+                onClick={() => {
+                  createFolder.reset();
+                  setFolderName("");
+                }}
+              >
+                <Plus size={16} aria-hidden className="shrink-0" />
+                <span className={secondaryLabel}>{t("New folder")}</span>
+              </Button>
+            </div>
           </div>
           <ResidentNumberWarning />
           {!!v.leftOver.length && (

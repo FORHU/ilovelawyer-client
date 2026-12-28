@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPaperSeeds,
+  headerClear,
   heroFace,
   layoutPapers,
   overlapsOval,
@@ -127,6 +128,28 @@ describe("papers", () => {
     expect(r.y - (450 * r.scale) / 2).toBeGreaterThanOrEqual(tabletCopy.b);
     expect(r.y + (450 * r.scale) / 2).toBeLessThanOrEqual(1000);
     expect(r.scale).toBeGreaterThanOrEqual(0.55);
+  });
+
+  it("keeps resting papers below the header on a tablet-width window (768 px)", () => {
+    const tW = 768;
+    const tH = 1000;
+    const tabletCopy: Rect = { l: 206, r: 546, t: 230, b: 704, w: 340, h: 474 };
+    const tabletFace: Oval = { x: 300, y: 250, rx: 160, ry: 200 };
+    const tabletSeeds = createPaperSeeds(22, seeded(7));
+    const laid = layoutPapers(tabletSeeds, tW, tH, false, tabletCopy);
+    const top = headerClear(tW, false);
+    expect(top).toBeGreaterThanOrEqual(64);
+    for (const angle of [0, 0.7, 1.9, 3.3, 4.6])
+      for (const home of laid.homes) {
+        const [, y] = paperHomePosition(home, angle, 205, 270, { W: tW, H: tH, orbit: laid.orbit, face: tabletFace, copy: tabletCopy, top });
+        expect(y - (270 * home.scale) / 2).toBeGreaterThanOrEqual(top);
+      }
+  });
+
+  it("leaves the papers free to pass under the header on a wide window and on a phone", () => {
+    expect(headerClear(1024, false)).toBe(0);
+    expect(headerClear(1440, false)).toBe(0);
+    expect(headerClear(390, true)).toBe(0);
   });
 
   it("places the selected paper below the copy on a phone", () => {

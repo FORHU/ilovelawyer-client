@@ -1,8 +1,8 @@
 # ilovelawyer-client
 
-Consumer web app for ilovelawyer: free cases with starting chat credits, paid credit top-ups, AI consultation inside each case, and a free optional lawyer request.
+Consumer web app for ilovelawyer: free cases with included chat credits (none are sold), AI consultation inside each case, and a free optional lawyer request.
 
-Sign up, sign in, cases, documents and the AI consultation are real, against ilovelawyer-api (accounts with `role = USER`). Payments and chat credits are recorded by the API, but the payment itself is a dummy for now (see below). Lawyer matching is still mocked in the client store.
+Sign up, sign in, cases, documents and the AI consultation are real, against ilovelawyer-api (accounts with `role = USER`). Chat credits are counted by the API. Lawyer matching is still mocked in the client store.
 
 ## Run
 
@@ -40,12 +40,11 @@ Every client account is in the **UK** tenant. The client app is served from one 
 - After each AI answer the chat asks the API whether the case has what a lawyer needs (`src/lib/cases/readiness.ts`). Jev checks five points: the problem, where in the UK, the other side, what happened and when, and what the client wants. The chat suggests a lawyer, naming the kind, only once all five are covered. Until then it shows what's still missing. With `USE_JEV_LAWYER_READINESS` off on the API, it offers a lawyer after any answer, as before.
 - Uploads go straight from the browser to S3 on a signed URL, so the S3 bucket's CORS rules must allow this app's origin (`PUT`). Locally that's `http://localhost:3004`.
 
-## Payments (dummy for now)
+## Chat credits
 
-- The credits a new case starts with, top-up packs and promo codes (which come off a top-up) come from the API (`GET /api/client/pricing`). The numbers are placeholders.
-- Creating a case is free (`POST /api/client/cases`, no payment). The only payment is a chat-credit top-up (`POST /api/client/cases/:id/top-ups`), optionally with a promo code.
-- The API's payment provider is a dummy: it always succeeds, except a card number ending in `0002`, which declines so the failure screen can be seen. The card form never sends card details anywhere. Stripe replaces the dummy later, on the API side.
-- Chat credits are counted on the server. Each AI message uses one, and the chat stops at 0 until the client tops up.
+- The credits a new case starts with come from the API (`GET /api/client/pricing`).
+- Creating a case is free (`POST /api/client/cases`, no payment). Clients can't buy credits: there are no top-ups or promo codes.
+- Chat credits are counted on the server. Each AI message uses one, and the AI chat stops at 0. Documents and requesting a lawyer stay free.
 
 ## Asking for a lawyer
 
@@ -67,7 +66,6 @@ Next.js (App Router), React, TypeScript, Tailwind CSS v4 (design tokens in `src/
 | `feat/onboarding` | Create account, email, phone, OTP, About you, Consent, Sign in |
 | `feat/shell-cases` | App shell, collapsible sidebar (persisted), phone top bar, banner, cases list |
 | `feat/new-case-wizard` | 3-step New case wizard, sticky phone footer |
-| `feat/payment-modal` | New-case payment and credit top-up (dialog on web, bottom sheet on phone) |
 | `feat/case-workspace` | Consultation (AI chat, credits), Overview, Documents |
 | `feat/lawyer-request` | Request lawyer, matching state, lawyer chat tab |
 | `feat/polish-docs` | Build check, edge states, this README |
@@ -81,4 +79,4 @@ Each branch starts from the previous one, so merge them in order.
 
 ## Open questions (from the handoff)
 
-Top-up pack prices, credit expiry, refund policy, lawyer pricing visibility, bank-transfer confirmation timing, case-detail editing, and real upload limits are still undecided. See the handoff README.
+Credit expiry, refund policy, lawyer pricing visibility, bank-transfer confirmation timing, case-detail editing, and real upload limits are still undecided. See the handoff README.

@@ -5,12 +5,12 @@ import { currentSite } from "@/lib/tenant/current-site";
 import type { LawyerReadiness } from "@/lib/cases/readiness";
 import type { IneligibleReason, LawyerRequest, LawyerRequestEligibility } from "@/lib/lawyer-requests/api";
 import type { Case } from "@/lib/types";
-import { takesCase, useMarketplaceCase, type ClientLawyer } from "./marketplace";
+import { takesCase, type ClientLawyer } from "./marketplace";
 
 // Find a lawyer first (Path A): the client picks a lawyer before they have a case. The lawyer is
-// held here while they tell us about it on New case, then kept against the case it became, so
-// once the case has what a lawyer needs (lib/cases/readiness.ts) the Interview offers to send it
-// to that lawyer by name. In localStorage, as a case can take a few visits to get there.
+// held here while they tell us about it on New case, then kept on the case it becomes, by the API
+// (Case.chosenLawyer, #394), so once the case has what a lawyer needs (lib/cases/readiness.ts) the
+// Interview offers to send it to that lawyer by name, on any device. use-chosen-lawyer.ts reads it.
 
 /** What's needed to name the lawyer and to check they take the case (takesCase). */
 export type ChosenLawyer = Pick<ClientLawyer, "id" | "name" | "caseAreas" | "qualifiedJurisdictions">;
@@ -18,12 +18,14 @@ export type ChosenLawyer = Pick<ClientLawyer, "id" | "name" | "caseAreas" | "qua
 interface ChosenLawyerState {
   /** Chosen for the next new case, by this client. */
   pending: (ChosenLawyer & { ownerId: string }) | null;
-  /** Chosen for a case, by case id. */
+  /** Chosen for a case the API doesn't have them on yet, by case id: a story the client filed
+   * themselves, or a choice from before the API kept it. useHandOverChosenLawyer passes it on. */
   byCase: Record<string, ChosenLawyer>;
   choose: (lawyer: ChosenLawyer, ownerId: string) => void;
   clearPending: () => void;
-  /** The case is made: the pending lawyer (if it's this client's) goes with it. */
-  attach: (caseId: string, ownerId: string) => void;
+  /** The case is made: the pending lawyer (if it's this client's) goes with it. `kept`: who the API
+   * has on the case; nothing more to remember here once it's them. */
+  attach: (caseId: string, ownerId: string, kept?: { id: string } | null) => void;
   /** Sent, or the client went another way. */
   forget: (caseId: string) => void;
   /** Signed out: nothing of this account stays in the browser. */
@@ -41,9 +43,10 @@ export const useChosenLawyer = create<ChosenLawyerState>()(
       byCase: {},
       choose: (lawyer, ownerId) => set({ pending: { ...only(lawyer), ownerId } }),
       clearPending: () => set({ pending: null }),
-      attach: (caseId, ownerId) =>
+      attach: (caseId, ownerId, kept) =>
         set((s) => {
           if (!s.pending || s.pending.ownerId !== ownerId) return s;
+          if (kept?.id === s.pending.id) return { pending: null };
           return { pending: null, byCase: { ...s.byCase, [caseId]: only(s.pending) } };
         }),
       forget: (caseId) =>
@@ -71,19 +74,17 @@ export function usePendingLawyer(ownerId: string | undefined) {
   return useChosenLawyer((s) => (ownerId && s.pending?.ownerId === ownerId ? s.pending : null));
 }
 
+/** The same, to send with the case as it's made. */
+export function pendingLawyerId(ownerId: string | undefined): string | undefined {
+  const { pending } = useChosenLawyer.getState();
+  return ownerId && pending?.ownerId === ownerId ? pending.id : undefined;
+}
+
 /** Whether the chosen lawyer takes the case: "unknown" until the case has its area (and, on the UK,
  * its part of the UK), then "fits" or "mismatch". Another site (KR) has no parts: area alone. */
 export function chosenLawyerFit(lawyer: ChosenLawyer, c: Pick<Case, "areas" | "ukJurisdiction">): "unknown" | "fits" | "mismatch" {
   if (c.areas.length === 0 || (currentSite() === "UK" && !c.ukJurisdiction)) return "unknown";
   return takesCase(lawyer, c) ? "fits" : "mismatch";
-}
-
-/** The client went another way on Find a lawyer: drop this lawyer and browse again, with the
- * marketplace set to this case. */
-export function pickAnotherLawyer(caseId: string, push: (href: string) => void) {
-  useMarketplaceCase.getState().set(caseId);
-  useChosenLawyer.getState().forget(caseId);
-  push("/lawyers");
 }
 
 /** Why the case can't go to a lawyer yet, in NOT_AVAILABLE_TEXT's terms (get-lawyer-action.tsx). */

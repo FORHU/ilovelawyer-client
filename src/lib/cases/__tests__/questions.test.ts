@@ -9,6 +9,8 @@ import {
   isStillPreparing,
   progressOf,
   remainingOf,
+  retryOf,
+  suggestedReplies,
   threadOf,
   type QuestionsState,
 } from "../questions";
@@ -21,6 +23,15 @@ const state = (over: Partial<QuestionsState> = {}): QuestionsState => ({
   current: null,
   history: [],
   ...over,
+});
+
+describe("suggestedReplies", () => {
+  it("shows only the current assistant turn's suggestions", () => {
+    const turn = { id: "a", role: "assistant" as const, text: "When was pay due?", suggestions: ["Where could I check the pay date?"] };
+    expect(suggestedReplies(state({ messages: [turn] }))).toEqual(turn.suggestions);
+    expect(suggestedReplies(state({ messages: [turn, { id: "u", role: "user", text: "Please pause." }] }))).toEqual([]);
+    expect(suggestedReplies(state({ messages: [turn, { id: "b", role: "assistant", text: "We can pause." }] }))).toEqual([]);
+  });
 });
 
 describe("progressOf", () => {
@@ -111,5 +122,26 @@ describe("isStillPreparing", () => {
     expect(isStillPreparing(new ApiError("writing", 409, "QUESTIONS_PREPARING"))).toBe(true);
     expect(isStillPreparing(new ApiError("failed", 502, "QUESTIONS_FAILED"))).toBe(false);
     expect(isStillPreparing(new Error("network"))).toBe(false);
+  });
+});
+
+describe("retryOf (api#899)", () => {
+  const user = (id: string, text: string) => ({ id, role: "user" as const, text });
+  const reply = (id: string, replyNeedsRetry?: boolean) => ({ id, role: "assistant" as const, text: "…", replyNeedsRetry });
+
+  it("resends the story's opening turn, after nothing, when its reply couldn't be verified", () => {
+    expect(retryOf({ messages: [user("u1", "I wasn't paid."), reply("a1", true)] })).toEqual({ after: null, text: "I wasn't paid." });
+  });
+
+  it("resends a later turn after the message before it", () => {
+    const messages = [user("u1", "Hi"), reply("a1"), user("u2", "Should I complain?"), reply("a2", true)];
+    expect(retryOf({ messages })).toEqual({ after: "a1", text: "Should I complain?" });
+  });
+
+  it("offers nothing when the last reply is fine, an earlier one failed, or there are no messages", () => {
+    expect(retryOf({ messages: [user("u1", "Hi"), reply("a1", false)] })).toBeNull();
+    expect(retryOf({ messages: [user("u1", "Hi"), reply("a1", true), user("u2", "Hello?"), reply("a2")] })).toBeNull();
+    expect(retryOf({ messages: [user("u1", "Hi")] })).toBeNull();
+    expect(retryOf(null)).toBeNull();
   });
 });

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Responsive } from "@/components/device/responsive";
+import { useSignedInVisitor } from "@/components/site/visitor-provider";
+import { solidHeaderStart } from "@/lib/marketing/landing-nav";
 import { useAnchorScroll } from "./use-anchor-scroll";
 import { ScrollTrigger, useGSAP } from "./use-gsap-setup";
 import { LandingHeaderDesktop } from "./header.desktop";
@@ -9,26 +11,38 @@ import { LandingHeaderMobile } from "./header.mobile";
 
 export interface HeaderViewProps {
   solid: boolean;
+  /** A client is signed in on this browser: the account links lead to My cases and a new case. */
+  signedIn: boolean;
   onAnchor: (e: MouseEvent<HTMLAnchorElement>) => void;
+  /** The <header> itself, measured for when it turns solid. */
+  headerRef: RefObject<HTMLElement | null>;
 }
 
-/** The fixed header: see-through over the hero, solid once scrolled past most of it. */
+/** The fixed header: see-through over the hero, solid once scrolled past most of it, and solid by the
+ * time the hero has scrolled out from under it. */
 export function LandingHeader() {
   const [solid, setSolid] = useState(false);
   const onAnchor = useAnchorScroll();
+  const headerRef = useRef<HTMLElement>(null);
+  const signedIn = useSignedInVisitor();
 
   useGSAP(() => {
     ScrollTrigger.create({
-      start: () => window.innerHeight * 0.7,
+      start: () => {
+        const hero = document.getElementById("top");
+        const heroBottom = hero ? hero.getBoundingClientRect().bottom + window.scrollY : null;
+        return solidHeaderStart({
+          viewportHeight: window.innerHeight,
+          heroBottom,
+          headerHeight: headerRef.current?.offsetHeight ?? 0,
+        });
+      },
       end: "max",
+      invalidateOnRefresh: true,
       onToggle: (self) => setSolid(self.isActive),
     });
   });
 
-  return (
-    <Responsive
-      desktop={<LandingHeaderDesktop solid={solid} onAnchor={onAnchor} />}
-      mobile={<LandingHeaderMobile solid={solid} onAnchor={onAnchor} />}
-    />
-  );
+  const view = { solid, signedIn, onAnchor, headerRef };
+  return <Responsive desktop={<LandingHeaderDesktop {...view} />} mobile={<LandingHeaderMobile {...view} />} />;
 }

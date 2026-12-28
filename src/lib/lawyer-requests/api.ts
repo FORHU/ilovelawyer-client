@@ -4,6 +4,8 @@ import { create } from "zustand";
 import { apiFetch } from "@/lib/api/fetch";
 import { useSession } from "@/lib/auth/session";
 import { caseKeys } from "@/lib/cases/queries";
+import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import type { Case } from "@/lib/types";
 import type { ExcludedDocument } from "./excluded-documents";
 import {
   clientRequestStage,
@@ -491,9 +493,14 @@ export function useCreateLawyerRequestMutation(caseId: string) {
   return useMutation({
     mutationFn: ({ idempotencyKey, ...input }: CreateRequestInput & { idempotencyKey?: string }) => createLawyerRequest({ caseId, ...input, consentAccepted: true }, idempotencyKey),
     // The new request is the case's open one from now: shown right away, before the refetch, so
-    // nothing in between offers a lawyer as if none was asked (the form's own onSuccess runs after
-    // this, and drops a lawyer chosen first).
-    onSuccess: (sent) => seedOpenRequest(queryClient, userId, caseId, sent),
+    // nothing in between offers a lawyer as if none was asked.
+    onSuccess: (sent) => {
+      seedOpenRequest(queryClient, userId, caseId, sent);
+      // The API took a lawyer chosen first off the case with it, by name or not.
+      useChosenLawyer.getState().forget(caseId);
+      queryClient.setQueryData<Case>(caseKeys.detail(userId, caseId), (c) => c && { ...c, chosenLawyer: c.chosenLawyer && null });
+      queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+    },
     onSettled: () => invalidateLawyerRequests(queryClient, userId, caseId),
   });
 }

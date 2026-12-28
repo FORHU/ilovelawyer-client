@@ -51,9 +51,10 @@ describe("the Korean site's Terms", () => {
 });
 
 describe("the UK and Philippine Terms", () => {
-  it.each(["UK", "PH"] as const)("keep their own deletion and credit wording on %s", (tenant) => {
+  it.each(["UK", "PH"] as const)("keep their own deletion wording, and no chat credits, on %s", (tenant) => {
     expect(text("en", tenant)).toContain("You can delete a case and its documents at any time.");
-    expect(text("en", tenant)).toContain("Credits that haven't been used don't carry over.");
+    expect(text("en", tenant)).toContain("Creating a case is free, and so is asking the AI about it.");
+    expect(text("en", tenant)).not.toMatch(/uses one credit|credits don't carry over/i);
     expect(text("en", tenant)).not.toContain("automatically refund");
   });
 });

@@ -891,7 +891,7 @@ export function ExpiredStage({ caseId }: { caseId: string }) {
     <section className={cn(CARD, "border-error-line")}>
       <h2 className={HEADING}>{t("No lawyer found")}</h2>
       <p className="text-ink-soft">
-        {t("No lawyer picked up your request within 48 hours, or no quote was chosen within 7 days. You haven't been charged anything, and any case fee credit stays on your account.")}
+        {t("No lawyer picked up your request within 48 hours, or no quote was chosen within 7 days. You haven't been charged anything.")}
       </p>
       <ul className="flex list-disc flex-col gap-1 pl-[18px] text-[13px] text-ink-soft">
         <li>{t("Answering the questions still open in your interview helps lawyers see what you need.")}</li>

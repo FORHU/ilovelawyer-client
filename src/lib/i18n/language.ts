@@ -5,6 +5,10 @@ import type { TenantCode } from "@/lib/tenant/client-tenant";
  * renders the chosen language on the first paint. Each site is its own host, so each keeps its own. */
 export const LANG_COOKIE = "lang";
 
+/** The language the visitor was reading on ilovelawyer.com (ilovelawyer-web), which it shares with
+ * the sites under it. A choice made on the site itself wins. */
+export const SHARED_LANG_COOKIE = "gw-lang";
+
 /** The languages each site offers, its own first (the default). Only KR has a choice. */
 export const SITE_LANGS: Record<TenantCode, Lang[]> = { UK: ["en"], PH: ["en"], KR: ["ko", "en"] };
 
@@ -15,9 +19,10 @@ export function langFor(site: TenantCode, stored: string | null | undefined): La
   return offered.find((l) => l === stored) ?? offered[0];
 }
 
-/** The cookie's value in a Cookie header or document.cookie. */
+/** The chosen language in a Cookie header or document.cookie. */
 export function readLangCookie(cookieHeader: string | null | undefined): string | null {
-  if (!cookieHeader) return null;
-  const match = cookieHeader.split(/;\s*/).find((part) => part.startsWith(`${LANG_COOKIE}=`));
-  return match ? decodeURIComponent(match.slice(LANG_COOKIE.length + 1)) : null;
+  const parts = cookieHeader?.split(/;\s*/) ?? [];
+  const value = (name: string) => parts.find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
+  const chosen = value(LANG_COOKIE) ?? value(SHARED_LANG_COOKIE);
+  return chosen ? decodeURIComponent(chosen) : null;
 }

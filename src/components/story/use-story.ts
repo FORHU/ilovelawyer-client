@@ -11,7 +11,9 @@ import {
   STORY_MIN_LENGTH,
   STORY_SPEECH_MAX_SECONDS,
   storyReading,
+  unfiledStoryOf,
   useCorrectStoryMutation,
+  useFileStoryMutation,
   useRefreshStoryCase,
   useStartStoryMutation,
   factsRevealMs,
@@ -22,15 +24,20 @@ import {
 import { clearSearchText } from "@/lib/marketing/search-prefill";
 import { appendSpoken } from "@/lib/voice/live-dictation";
 import { useLiveDictation } from "@/lib/voice/use-live-dictation";
+import type { Case } from "@/lib/types";
+import { uploadId } from "@/lib/uploads/transfer";
 import { useOnline } from "@/lib/use-online";
+import { ApiError, errorKey } from "@/lib/api/fetch";
+import { msg } from "@/lib/i18n/msg";
 
 export interface StoryProps {
   /** Where the story starts from: what was typed on the landing page, or a saved draft. */
   initialText: string;
   /** The story as it changes, before it's sent, to keep as a draft. */
   onTextChange?: (text: string) => void;
-  /** The case exists now: it's no longer a draft. */
-  onCreated: (caseId: string) => void;
+  /** The case exists now: it's no longer a draft. `created`: the case,
+   * when the story made it (not when the client filed it after). */
+  onCreated: (caseId: string, created?: Case) => void;
   /** Open the saved case overview. */
   onContinue: (caseId: string) => void;
   /** The form instead, for someone who'd rather not tell it. */
@@ -41,8 +48,10 @@ export interface StoryProps {
 /** Which screen: telling the story, checking what we understood, or fixing it. */
 export type StoryView = "tell" | "check" | "fix";
 
+/** The API's own message, which is written for the client. Anything else (a script error) is never
+ * shown as it is: the fallback stands in for it (#387). A key, translated where it's shown. */
 function messageOf(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
+  return err instanceof ApiError ? errorKey(err, fallback) : fallback;
 }
 
 /** Everything the story screen does, apart from how it's laid out: the story and its recording,
@@ -60,6 +69,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
   const [view, setView] = useState<StoryView>("tell");
   const [caseId, setCaseId] = useState<string | null>(null);
   const [fix, setFix] = useState("");
+  // A translation key (or the API's own text), so it follows the language when that is switched.
   const [error, setError] = useState("");
   // When the current reading started, and the time now, ticking only while it's being waited on.
   const [readingSince, setReadingSince] = useState(0);
@@ -67,6 +77,12 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
 
   const ensureAgreed = useSensitiveInfoGate();
   const start = useStartStoryMutation();
+  // The story last sent and its key, until it gets an answer: pressing Continue again on the same
+  // words after a failure opens the case the API may already have made, not a second one.
+  const sent = useRef<{ story: string; key: string } | null>(null);
+  const file = useFileStoryMutation();
+  // The story was answered without making a case (#387): the AI's reply, and whether a case can still be opened from it.
+  const [unfiled, setUnfiled] = useState<ReturnType<typeof unfiledStoryOf> | null>(null);
   const correct = useCorrectStoryMutation(caseId);
   const intake = useStoryIntakeQuery(caseId);
   const refreshCase = useRefreshStoryCase();
@@ -139,7 +155,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
   function openForm() {
     if (text.trim()) {
       if (!onManualStory(text)) {
-        setError(t("Your story and your existing form notes are too long to combine. Shorten the story and try again. Your existing notes are saved."));
+        setError(msg("Your story and your existing form notes are too long to combine. Shorten the story and try again. Your existing notes are saved."));
       }
       return;
     }
@@ -149,12 +165,12 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
   async function send() {
     const story = text.trim();
     if (story.length < STORY_MIN_LENGTH) {
-      setError(t("Tell us a little more: a sentence or two is enough."));
+      setError(msg("Tell us a little more: a sentence or two is enough."));
       return;
     }
     // A long recording can say more than fits; the box's own limit only stops typing.
     if (story.length > STORY_MAX_LENGTH) {
-      setError(t("Your story is too long to send in one go. Shorten it a little, and you can add the rest when we ask."));
+      setError(msg("Your story is too long to send in one go. Shorten it a little, and you can add the rest when we ask."));
       return;
     }
     setError("");
@@ -172,20 +188,46 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       if (choseForm) return;
       if (site.code === "KR") {
         setError(aiNoticePending
-          ? t("AI story processing is unavailable while we prepare the overseas transfer notice.")
-          : t("Your story was not sent. AI needs both consent choices. You can also use the manual form."));
+          ? msg("AI story processing is unavailable while we prepare the overseas transfer notice.")
+          : msg("Your story was not sent. AI needs both consent choices. You can also use the manual form."));
         return;
       }
-      setError(t("We can’t read your story until you agree to how sensitive information is handled. You can fill in the form instead."));
+      setError(msg("We can’t read your story until you agree to how sensitive information is handled. You can fill in the form instead."));
       return;
     }
-    start.mutate(story, {
+    setUnfiled(null);
+    if (sent.current?.story !== story) sent.current = { story, key: uploadId() };
+    start.mutate(sent.current, {
       onSuccess: (started) => {
-        setCaseId(started.case.id);
-        onCreated(started.case.id);
-        beginReading();
+        sent.current = null;
+        if (!started.case) {
+          // Not filed: the story stays in the box, with the AI's reply under it.
+          setUnfiled(unfiledStoryOf(started));
+          return;
+        }
+        opened(started.case.id, started.case);
       },
-      onError: (err) => setError(messageOf(err, t("We couldn’t save your story. Try again."))),
+      onError: (err) => setError(messageOf(err, msg("We couldn’t save your story. Try again."))),
+    });
+  }
+
+  function opened(id: string, created?: Case) {
+    setUnfiled(null);
+    setCaseId(id);
+    onCreated(id, created);
+    beginReading();
+  }
+
+  /** The client chose to open a case from a story the AI kept out of one. */
+  function fileUnfiled() {
+    if (!unfiled?.canFile || file.isPending) return;
+    setError("");
+    file.mutate({ conversationId: unfiled.conversationId, turnId: unfiled.turnId }, {
+      onSuccess: (state) => {
+        if (state.caseId) opened(state.caseId);
+        else setError(msg("We couldn’t open a case from your story. Try again, or fill in the form instead."));
+      },
+      onError: (err) => setError(messageOf(err, msg("We couldn’t open a case from your story. Try again, or fill in the form instead."))),
     });
   }
 
@@ -198,7 +240,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
         setFix("");
         beginReading();
       },
-      onError: (err) => setError(messageOf(err, t("We couldn’t send your fix. Try again."))),
+      onError: (err) => setError(messageOf(err, msg("We couldn’t send your fix. Try again."))),
     });
   }
 
@@ -208,8 +250,14 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
     text,
     setText: (value: string) => {
       setText(value);
+      // Nothing left of what was spoken.
+      if (!value.trim()) setHeard(false);
       if (error) setError("");
     },
+    /** The AI's reply when the story wasn't made into a case, and whether one can still be opened from it. */
+    unfiled,
+    fileUnfiled,
+    filing: file.isPending,
     typing,
     heard,
     typeInstead: () => {
@@ -224,13 +272,14 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
       setTyping(false);
       setHeard(false);
       setError("");
+      setUnfiled(null);
     },
     recorder,
     startTalking: () => recorder.startAfterConsent(() => ensureAgreed({ askAgain: true, onUseForm: openForm })),
     /** Tells the AI nothing yet: there's no case until this is pressed. */
     send: () => void send(),
     sending: start.isPending,
-    canSend: online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && recorder.phase === "idle",
+    canSend: online && text.trim().length >= STORY_MIN_LENGTH && !start.isPending && !file.isPending && recorder.phase === "idle",
     /** The browser has no connection: nothing can be sent, and what's written stays (as a draft). */
     online,
 
@@ -253,7 +302,7 @@ export function useStory({ initialText, onTextChange, onCreated, onUseForm, onMa
     setFix,
     sendFix,
     sendingFix: correct.isPending,
-    error,
+    error: error && t(error),
   };
 }
 

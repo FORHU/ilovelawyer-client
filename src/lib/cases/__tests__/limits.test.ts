@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DOCUMENT_ACCEPT } from "@/components/ui/file-picker";
-import { checkFiles, describeLimits, offeredExtensions, type UploadLimits } from "../limits";
+import { setCurrentLang } from "@/lib/i18n/translate";
+import { refusedMessage, checkFiles, describeLimits, offeredExtensions, type UploadLimits } from "../limits";
 
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
 const api = (extensions: string[]): UploadLimits => ({ upload: { extensions } });
@@ -22,6 +23,15 @@ describe("upload file types", () => {
     const { accepted, rejected } = checkFiles([file("setup.exe")], api(["pdf", "png", "heic"]));
     expect(accepted).toEqual([]);
     expect(rejected).toEqual(["setup.exe isn't a type we can read. We accept PDF, PNG or HEIC."]);
+  });
+
+  it.each(["overtime_calc_macro.xlsm", "addin.XLAM"])("turns away macro-enabled Excel (%s), even if the API still lists it, or has not answered yet", (name) => {
+    for (const limits of [api(["pdf", "xlsx", "xlsm", "xlam"]), undefined]) {
+      const { accepted, rejected } = checkFiles([file(name)], limits);
+      expect(accepted).toEqual([]);
+      expect(rejected).toHaveLength(1);
+    }
+    expect(checkFiles([file("pay.xlsx")], api(["xlsx", "xlsm"])).accepted).toHaveLength(1);
   });
 
   it("never offers a type the API no longer takes", () => {
@@ -47,4 +57,15 @@ describe("upload file types", () => {
     Object.defineProperty(big, "size", { value: 5 * 1024 ** 3 });
     expect(checkFiles([big], { upload: { extensions: ["pdf"], maxBytes: 1024 ** 3 } }).accepted).toEqual([big]);
   });
+});
+
+it("words a refused file in the language of the moment it's shown", () => {
+  const limits: UploadLimits = { upload: { extensions: ["pdf"] } };
+  const { refused } = checkFiles([new File(["x"], "a.zip")], limits);
+  expect(refused).toEqual(["a.zip"]);
+  setCurrentLang("ko");
+  const korean = refusedMessage(refused[0], limits);
+  setCurrentLang("en");
+  expect(korean).toContain("a.zip은(는)");
+  expect(refusedMessage(refused[0], limits)).toBe("a.zip isn't a type we can read. We accept PDF.");
 });

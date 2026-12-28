@@ -26,7 +26,7 @@ function StoryReply({ caseId }: { caseId: string }) {
   return last?.role === "assistant" ? <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p> : null;
 }
 
-/** The story-first way into a new case: "What happened? Just tell us.", by voice or typing, then
+/** The story-first way into a new case: "What would you like help with?", by voice or typing, then
  * "Here's your story so far" once the AI has read it. Phone and desktop share the screens; only
  * where the buttons sit differs (a bar at the bottom on a phone, under the text on a desktop). */
 export function StoryIntake(props: StoryProps) {
@@ -73,6 +73,7 @@ export function StoryIntake(props: StoryProps) {
         {body}
         {screen === "choose" && <StoryFilePicker disabled={s.sending} />}
         {s.caseId && <StoryUploadStatus caseId={s.caseId} />}
+        {s.unfiled && s.view === "tell" && <UnfiledReply s={s} />}
         {s.error && (
           <p role="alert" className="text-[14px] leading-[1.45] text-error">
             {s.error}
@@ -93,6 +94,38 @@ export function StoryIntake(props: StoryProps) {
         </ChatBar>
       )}
     </ChatScreen>
+  );
+}
+
+/** The story was answered without opening a case (#387): the AI's reply, under the story it
+ * answers, and a way to open a case from it when the client can still choose that. */
+function UnfiledReply({ s }: { s: StoryController }) {
+  const t = useT();
+  const unfiled = s.unfiled!;
+  return (
+    <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl border border-line bg-subtle px-4 py-3.5">
+      <div className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-2.5">
+        <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-gold font-display text-[15px] leading-none text-white">
+          i
+        </span>
+        <p className="whitespace-pre-wrap pt-0.5 text-[15px] leading-normal text-ink">
+          <span className="sr-only">{t("ilovelawyer AI:")} </span>
+          {unfiled.reply || t("We kept your story in your account, without opening a case.")}
+        </p>
+      </div>
+      <p className="text-[13.5px] leading-[1.45] text-ink-2">
+        {unfiled.canFile
+          ? t("No case was opened yet. Open one with this story, or change your story and press Continue again.")
+          : t("No case was opened. You can change your story and press Continue again, or fill in the form instead.")}
+      </p>
+      {unfiled.canFile && (
+        <div>
+          <Button variant="primary" size="md" onClick={s.fileUnfiled} disabled={s.filing || s.sending || !s.online}>
+            {s.filing ? t("Opening your case…") : t("Open a case with this story")}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -196,7 +229,7 @@ function StorySuggestions({ onPick, onOther, grouped }: { onPick: (text: string)
   );
 }
 
-/** The big mic on a phone's first screen. A flat halo (no blur) marks it as the way in without a glow. */
+/** The big mic and its label, one button. A flat halo (no blur) marks it as the way in without a glow. */
 function TalkButton({ s }: { s: StoryController }) {
   const t = useT();
   return (
@@ -204,10 +237,12 @@ function TalkButton({ s }: { s: StoryController }) {
       type="button"
       onClick={s.startTalking}
       data-no-tap
-      aria-label={t("Tap to start talking")}
-      className="flex size-18 shrink-0 items-center justify-center rounded-full bg-gold text-white shadow-[0_0_0_8px_var(--color-gold-soft)] transition-[background-color,transform] hover:bg-gold-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-[12px] focus-visible:outline-gold motion-reduce:transition-none"
+      className="group flex flex-col items-center gap-5 rounded-2xl text-[15px] font-medium text-ink outline-none"
     >
-      <Mic size={28} aria-hidden="true" />
+      <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-gold text-white shadow-[0_0_0_8px_var(--color-gold-soft)] transition-[background-color,transform] group-hover:bg-gold-hover group-active:scale-95 group-focus-visible:outline-2 group-focus-visible:outline-offset-[12px] group-focus-visible:outline-gold motion-reduce:transition-none">
+        <Mic size={28} aria-hidden="true" />
+      </span>
+      {t("Tap to start talking")}
     </button>
   );
 }
@@ -234,7 +269,6 @@ function TalkChoice({ s }: { s: StoryController }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-8 md:py-12">
       <TalkButton s={s} />
-      <p className="mt-2 text-[15px] font-medium text-ink">{t("Tap to start talking")}</p>
       <Button variant="soft" size="md" onClick={s.typeInstead}>
         <Keyboard size={18} aria-hidden="true" />{t("Type it instead")}
       </Button>
@@ -362,7 +396,7 @@ function CardMic({ s, className }: { s: StoryController; className?: string }) {
       <span className="flex size-7 items-center justify-center rounded-full bg-gold text-white">
         <Mic size={15} aria-hidden="true" />
       </span>
-      {s.text.trim() ? t("Keep talking") : t("Talk instead")}
+      {s.heard && s.text.trim() ? t("Keep talking") : t("Talk instead")}
     </button>
   );
 }
@@ -441,7 +475,7 @@ function ChooseScreen({ s }: { s: StoryController }) {
   };
   return (
     <>
-      <Heading eyebrow={t("Your story")} title={t("What happened? Just tell us.")}>
+      <Heading eyebrow={t("Your story")} title={t("What would you like help with?")}>
         {t("Talk the way you’d tell a friend. We’ll ask about anything we need.")}
       </Heading>
       {s.recorder.error && (
@@ -481,7 +515,7 @@ function ScreenBody({ s }: { s: StoryController }) {
   if (name === "listening") {
     return (
       <>
-        <Heading eyebrow={t("Your story")} title={t("Tell us what happened")}>
+        <Heading eyebrow={t("Your story")} title={t("Tell us about your situation.")}>
           {t("Take your time. Tap “I’m done talking” when you’ve said it all.")}
         </Heading>
         {/* The same card as the typed story, so the words stay where they'll land. */}
@@ -499,7 +533,7 @@ function ScreenBody({ s }: { s: StoryController }) {
     const short = s.text.trim().length < STORY_MIN_LENGTH;
     return (
       <>
-        <Heading eyebrow={t("Your story")} title={t("What happened? Type it out.")}>
+        <Heading eyebrow={t("Your story")} title={t("Tell us about your situation.")}>
           {t("Start from the beginning. Plain words are fine, and so is a rough draft.")}
         </Heading>
         {s.recorder.error && (
@@ -698,7 +732,7 @@ function ScreenActions({ s, props }: { s: StoryController; props: StoryProps }) 
   const caseId = s.caseId!;
   return (
     <>
-      <Link href={`/cases/${encodeURIComponent(caseId)}/questions`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
+      <Link href={`/cases/${encodeURIComponent(caseId)}?tab=chat`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Continue conversation")}</Link>
       {s.reading === "unread" && <Link href={`/cases/${encodeURIComponent(caseId)}/evidence`} className={cn(buttonClass("primary", "lg"), wide)}>{t("Add your proof")}</Link>}
       <Button variant="soft" size="lg" className={wide} onClick={() => props.onContinue(caseId)}>{t("Open your case")}</Button>
       {canRequest && <Link href={directoryHref(caseId)} className={cn(buttonClass("soft", "lg"), wide)}>{t("Request a lawyer")}</Link>}

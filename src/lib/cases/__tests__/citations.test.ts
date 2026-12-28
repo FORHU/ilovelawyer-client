@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { citationsByDocument } from "../citations";
+import { translate } from "@/lib/i18n/translate";
 import type { CaseIntake, IntakeSource } from "@/lib/types";
 
 const doc = (documentId: string): IntakeSource => ({ kind: "DOCUMENT", messageId: null, documentId, documentName: "x.pdf", page: 1 });
@@ -26,6 +27,11 @@ describe("citationsByDocument", () => {
       }),
     );
     expect(m.get("d1")?.map((c) => c.label)).toEqual(["Timeline · 6 Mar 2026", "Key fact · “loss of trust”"]);
+  });
+
+  it("labels the sections in Korean", () => {
+    const m = citationsByDocument(intake({ goals: [{ id: "g1", text: "복직", sources: [doc("d1")] }] }), (key, vars) => translate("ko", key, vars));
+    expect(m.get("d1")?.map((c) => c.label)).toEqual(["원하는 결과 · 복직"]);
   });
 
   it("counts an item once however many times it cites the same document", () => {

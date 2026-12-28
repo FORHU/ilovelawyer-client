@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ArrowUp, FileText, Mic, Paperclip, Square, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { ErrorBox } from "@/components/ui/banner";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -13,24 +12,25 @@ import { TypingDots } from "@/components/ui/typing-dots";
 import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/mobile/chat";
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
-import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
+import { DeleteConfirm, MessageMenu, useMessageLongPress } from "@/components/case/message-actions";
+import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { hasNothingToShow } from "@/lib/cases/sent-messages";
 import { cn } from "@/lib/cn";
-import { usePayment } from "@/lib/payment-store";
-import { caseRegion, type Case } from "@/lib/types";
+import { caseRegion, type Case, type ChatMessage } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
 export function ConsultationMobile({ c, consultation }: { c: Case; consultation: Consultation }) {
   const t = useT();
   const {
-    recorder, out, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, lastFailed, latestAnswer, connected, loadError, notice, credits, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
+    recorder, thinking, messages, documentById, scroller, missing, missingGaps, suggestions, openRequest, latestAnswer, connected, loadError, notice, attachedIds, failedAttachedIds, removeAttached, input, setInput, onPaste, textareaRef, attach, upload, attachmentPending, sendableAttachedIds, send, stop, canStop, askAbout,
   } = consultation;
   const [showMissing, setShowMissing] = useState(false);
   // See consultation.desktop.tsx's identical note: RegionPrompt only shows while the case has no
   // region AND the AI's latest message is actually the jurisdiction question; #158's chips are
   // suppressed only for that exact collision, not whenever the region happens to be unset.
-  const { regionQuestion, code } = useSite();
+  const { regionQuestion } = useSite();
   const regionPromptShowing = regionQuestion && caseRegion(c) === "" && isJurisdictionQuestion(suggestions);
 
   return (
@@ -43,7 +43,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           </p>
         </div>
       ) : (
-        <div ref={scroller} role="log" aria-label="Interview" aria-live="polite" className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={scroller} role="log" aria-label={t("Interview")} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-4 px-4 py-4">
             {missing > 0 && !thinking && (
               <div className="flex flex-col items-center gap-2">
@@ -57,7 +57,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                   {missing === 1 ? t("1 thing still to cover. See the Overview tab, or tap to ask here") : t("{n} things still to cover. See the Overview tab, or tap to ask here", { n: missing })}
                 </button>
                 {showMissing && (
-                  <div role="group" aria-label="Still to cover" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+                  <div role="group" aria-label={t("Still to cover")} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
                     {missingGaps.map((gap) => (
                       <button
                         key={gap.id}
@@ -74,55 +74,13 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {messages.map((m) =>
-              m.role === "user" ? (
-                <div key={m.id} className="group flex flex-col gap-2">
-                  <div className="flex max-w-[92%] flex-col items-end gap-1.5 self-end">
-                    <div className="flex items-center">
-                      <MessageMenu m={m} consultation={consultation} />
-                      <div className="min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]">
-                        <span className="sr-only">You: </span>
-                        {m.text}
-                      </div>
-                    </div>
-                    {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-                    {(m.documentIds ?? []).length > 0 && (
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {(m.documentIds ?? []).map((id) => (
-                          <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[12px] text-ink-2">
-                            <FileText size={11} className="shrink-0" aria-hidden="true" />
-                            <span className="truncate">{documentById.get(id)?.name ?? "Document"}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {m.replyStatus === "CANCELLED" && (
-                      <div className="text-[13px] text-muted">You stopped this answer. Your credit was given back.</div>
-                    )}
-                  </div>
-                  <DeleteConfirm m={m} consultation={consultation} />
-                </div>
+              hasNothingToShow(m) ? null : m.role === "user" ? (
+                <UserMessage key={m.id} m={m} consultation={consultation} />
               ) : (
-                <div key={m.id} className="group flex flex-col gap-2">
-                  <div className="flex gap-2.5">
-                    <AiMark size={28} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 break-words text-[15px] leading-[1.6]">
-                      <span className="sr-only">ilovelawyer AI: </span>
-                      <div className="whitespace-pre-line">
-                        <CitationText text={m.text} />
-                      </div>
-                      {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-                      <div className="-mb-2 flex justify-end">
-                        <MessageMenu m={m} consultation={consultation} />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="pl-[38px]">
-                    <DeleteConfirm m={m} consultation={consultation} />
-                  </div>
-                </div>
+                <AnswerMessage key={m.id} m={m} consultation={consultation} />
               ),
             )}
-            {lastFailed && !thinking && <div className="ml-[38px] text-[14px] text-error">That didn&apos;t go through, so it didn&apos;t use a credit. Try asking again.</div>}
+            <FailedAnswer consultation={consultation} className="ml-[38px] text-[14px]" />
             {latestAnswer && !thinking && !openRequest && (
               <AfterAnswer c={c} latestAnswerId={latestAnswer.id} suggestions={suggestions} onAnswered={send} />
             )}
@@ -130,8 +88,8 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                rather than pinned to the composer — tap to send as-is, or type/speak a different
                answer instead. Suppressed while RegionPrompt is showing: that card already covers
                this exact question. */}
-            {suggestions.length > 0 && !thinking && !out && !regionPromptShowing && (
-              <div role="group" aria-label="Suggested replies" className="ml-[38px] flex flex-wrap gap-1.5">
+            {suggestions.length > 0 && !thinking && !regionPromptShowing && (
+              <div role="group" aria-label={t("Suggested replies")} className="ml-[38px] flex flex-wrap gap-1.5">
                 {suggestions.map((s, i) => (
                   <PromptChip key={`${s}-${i}`} onClick={() => send(s)} data-no-tap className="shrink-0 whitespace-nowrap">
                     {s}
@@ -140,11 +98,11 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {thinking && (
-              <div className="flex gap-2.5" role="status" aria-label="The assistant is typing">
+              <div className="flex gap-2.5" role="status" aria-label={t("The assistant is typing")}>
                 <AiMark size={28} />
                 <div className="flex items-center gap-1 py-2.5">
                   <TypingDots />
-                  {!connected && <span className="ml-2 text-[13px] text-muted">Reconnecting…</span>}
+                  {!connected && <span className="ml-2 text-[13px] text-muted">{t("Reconnecting…")}</span>}
                 </div>
               </div>
             )}
@@ -161,7 +119,6 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               <button
                 key={p}
                 type="button"
-                disabled={out}
                 onClick={() => send(t(p))}
                 data-no-tap
                 className="min-h-9 shrink-0 whitespace-nowrap rounded-full border border-line-chip bg-subtle px-3.5 text-[13px] font-medium text-ink active:bg-chip disabled:opacity-40"
@@ -176,17 +133,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
           <SensitiveInfoNotice />
         </div>
         {notice && <div className="mb-2 px-1 text-[13px] leading-[1.4] text-ink-2">{notice}</div>}
-        {out && (
-          <div className="mb-2.5 flex flex-col gap-3 rounded-card border border-line bg-subtle p-4">
-            <div className="text-[14px] leading-[1.45]">
-              <b>You&apos;re out of chat credits for this case.</b> Top up to keep going.
-            </div>
-            <Button variant="outline" size="lg" className="w-full" onClick={() => usePayment.getState().openFor(c.id)}>
-              Top up
-            </Button>
-          </div>
-        )}
-        {attachedIds.length > 0 && !out && (
+        {attachedIds.length > 0 && (
           <div className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
             {attachedIds.map((id) => {
               const d = documentById.get(id);
@@ -200,10 +147,10 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                   )}
                 >
                   <FileText size={13} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{failed ? `Couldn't read ${d?.name ?? "document"}` : (d?.name ?? "Document")}</span>
+                  <span className="truncate">{failed ? t("Couldn't read {name}", { name: d?.name ?? t("document") }) : (d?.name ?? t("Document"))}</span>
                   <button
                     type="button"
-                    aria-label={`Remove ${d?.name ?? "document"}`}
+                    aria-label={t("Remove {name}", { name: d?.name ?? t("document") })}
                     onClick={() => removeAttached(id)}
                     data-no-tap
                     className="flex size-9 shrink-0 items-center justify-center rounded-full opacity-80 active:opacity-100"
@@ -217,7 +164,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
         )}
         {recorder.error && (
           <div role="alert" className="mb-2 px-1 text-[13px] text-error">
-            {recorder.error}
+            {t(recorder.error)}
           </div>
         )}
         <form
@@ -226,19 +173,18 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
             e.preventDefault();
             send(input);
           }}
-          className={cn(out && "pointer-events-none opacity-50")}
         >
           <ComposerPill>
             {recorder.phase === "recording" ? (
               <>
-                <ComposerButton onClick={recorder.cancel} aria-label="Cancel recording">
+                <ComposerButton onClick={recorder.cancel} aria-label={t("Cancel recording")}>
                   <X size={20} aria-hidden="true" />
                 </ComposerButton>
-                <div role="status" aria-label="Recording" className="flex min-h-11 flex-1 items-center justify-center gap-2.5 text-[14px]">
+                <div role="status" aria-label={t("Recording")} className="flex min-h-11 flex-1 items-center justify-center gap-2.5 text-[14px]">
                   <span aria-hidden className="size-2.5 rounded-full bg-error motion-safe:animate-pulse" />
-                  <span className="text-ink-2">Recording</span>
+                  <span className="text-ink-2">{t("Recording")}</span>
                 </div>
-                <ComposerButton tone="send" onClick={recorder.stop} aria-label="Stop and send recording">
+                <ComposerButton tone="send" onClick={recorder.stop} aria-label={t("Stop and send recording")}>
                   <Square size={16} className="fill-current" aria-hidden="true" />
                 </ComposerButton>
               </>
@@ -246,7 +192,7 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               <>
                 <FilePicker onPick={attach}>
                   {(open) => (
-                    <ComposerButton onClick={open} disabled={out || upload.isPending} aria-label="Attach a document">
+                    <ComposerButton onClick={open} disabled={upload.isPending} aria-label={t("Attach a document")}>
                       <Paperclip size={20} aria-hidden="true" />
                     </ComposerButton>
                   )}
@@ -254,7 +200,6 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 <textarea
                   ref={textareaRef}
                   value={input}
-                  disabled={out}
                   rows={1}
                   onChange={(e) => setInput(e.target.value)}
                   onPaste={onPaste}
@@ -266,13 +211,13 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                 />
                 <ComposerButton
                   onClick={recorder.start}
-                  disabled={out || thinking || upload.isPending || recorder.phase === "transcribing"}
-                  aria-label="Record a voice message"
+                  disabled={thinking || upload.isPending || recorder.phase === "transcribing"}
+                  aria-label={t("Record a voice message")}
                 >
                   <Mic size={20} aria-hidden="true" />
                 </ComposerButton>
                 {thinking ? (
-                  <ComposerButton key="stop" tone="send" onClick={stop} disabled={!canStop} aria-label="Stop the answer">
+                  <ComposerButton key="stop" tone="send" onClick={stop} disabled={!canStop} aria-label={t("Stop the answer")}>
                     <Square size={16} className="fill-current" aria-hidden="true" />
                   </ComposerButton>
                 ) : (
@@ -280,8 +225,8 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
                     key="send"
                     type="submit"
                     tone="send"
-                    aria-label="Send"
-                    disabled={out || attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
+                    aria-label={t("Send")}
+                    disabled={attachmentPending || (!input.trim() && sendableAttachedIds.length === 0)}
                   >
                     <ArrowUp size={20} aria-hidden="true" />
                   </ComposerButton>
@@ -297,12 +242,83 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               ? t("Transcribing…")
               : upload.isPending || attachmentPending
                 ? t("Uploading…")
-                : code === "KR"
-                  ? null
-                  : t("{credits} credits left · 1 per chat answer, free if stopped or failed. Case questions are free.", { credits })}{" "}
+                : null}{" "}
           {t("I’m not a lawyer and can’t give legal advice.")}
         </p>
       </ChatBar>
     </ChatScreen>
+  );
+}
+
+/** The client's own message. On a phone there's no "…" to tap: a long press on the bubble opens its
+ * menu (#425). The "…" stays in the DOM, hidden, for screen readers and keyboards. A message with no
+ * text (a voice note or documents only) has no bubble, so the long press is on what it does show. */
+function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
+  const t = useT();
+  const { documentById } = consultation;
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress(!m.offCase);
+  const hasText = m.text.trim() !== "";
+  return (
+    <div className="group flex flex-col gap-2">
+      <div
+        ref={hasText ? undefined : anchor}
+        {...(hasText ? {} : bind)}
+        className={cn("flex max-w-[92%] flex-col items-end gap-1.5 self-end", !hasText && pressedClass)}
+      >
+        <div className="flex items-center">
+          <MessageMenu m={m} consultation={consultation} longPress={menu} />
+          {hasText && (
+            <div
+              ref={anchor}
+              {...bind}
+              className={cn(
+                "min-w-0 whitespace-pre-wrap break-words rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-[15px] leading-[1.5]",
+                pressedClass,
+              )}
+            >
+              <span className="sr-only">{t("You: ")}</span>
+              {m.text}
+            </div>
+          )}
+        </div>
+        {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+        {(m.documentIds ?? []).length > 0 && (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {(m.documentIds ?? []).map((id) => (
+              <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[12px] text-ink-2">
+                <FileText size={11} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{documentById.get(id)?.name ?? t("Document")}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        {m.replyStatus === "CANCELLED" && <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>}
+        <OffCaseNote m={m} consultation={consultation} />
+      </div>
+      <DeleteConfirm m={m} consultation={consultation} />
+    </div>
+  );
+}
+
+/** One of the AI's answers: a long press on its text opens the menu, like the client's own messages. */
+function AnswerMessage({ m, consultation }: { m: ChatMessage; consultation: Consultation }) {
+  const { anchor, bind, pressedClass, menu } = useMessageLongPress(!m.offCase);
+  return (
+    <div className="group flex flex-col gap-2">
+      <div className="flex gap-2.5">
+        <AiMark size={28} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1 break-words text-[15px] leading-[1.6]">
+          <span className="sr-only">ilovelawyer AI: </span>
+          <div ref={anchor} {...bind} className={cn("whitespace-pre-line", pressedClass)}>
+            <CitationText text={m.text} />
+          </div>
+          {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
+          <MessageMenu m={m} consultation={consultation} longPress={menu} className="self-end" />
+        </div>
+      </div>
+      <div className="pl-[38px]">
+        <DeleteConfirm m={m} consultation={consultation} />
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearSearchText, readSearchText, saveSearchText } from "../search-prefill";
+import { bringsStory, clearSearchText, keepTypedStory, noteTypedStory, readSearchText, saveSearchText } from "../search-prefill";
 
 function fakeStore() {
   const data = new Map<string, string>();
@@ -56,5 +56,36 @@ describe("search prefill", () => {
     expect(() => saveSearchText("text", blocked)).not.toThrow();
     expect(readSearchText(blocked)).toBeNull();
     expect(() => clearSearchText(blocked)).not.toThrow();
+  });
+});
+
+describe("the story in the hero's box", () => {
+  it("goes along with whichever button starts the case", () => {
+    const store = fakeStore();
+    noteTypedStory("I was fired");
+    keepTypedStory(store);
+    expect(readSearchText(store)).toBe("I was fired");
+    noteTypedStory("");
+    keepTypedStory(store);
+    expect(readSearchText(store)).toBeNull();
+  });
+
+  it("leaves a story kept earlier alone on a page without the box", () => {
+    const store = fakeStore();
+    saveSearchText("kept on the landing page", store);
+    noteTypedStory(null);
+    keepTypedStory(store);
+    expect(readSearchText(store)).toBe("kept on the landing page");
+  });
+});
+
+describe("bringsStory", () => {
+  it("is a new case for the chat when a story is waiting, and leaves it waiting on the form", () => {
+    const store = fakeStore();
+    expect(bringsStory("chat", store)).toBe(false);
+    saveSearchText("I was fired", store);
+    expect(bringsStory("chat", store)).toBe(true);
+    expect(bringsStory("form", store)).toBe(false);
+    expect(readSearchText(store)).toBe("I was fired");
   });
 });

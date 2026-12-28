@@ -14,7 +14,7 @@ import { addStoryToNotes, KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/n
 import { startStoryUploads } from "@/lib/cases/story-uploads";
 import { useRefreshStoryCase } from "@/lib/cases/story";
 import { StoryIntake } from "@/components/story/story-intake";
-import { readSearchText } from "@/lib/marketing/search-prefill";
+import { bringsStory, readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
 import { useSession } from "@/lib/auth/session";
 import { sendMessage } from "@/lib/cases/api";
@@ -35,13 +35,16 @@ import {
 import { useFailedUploads } from "@/lib/failed-uploads";
 import { useCreateCaseFromWizard, useStillHere } from "@/lib/cases/new-case";
 import { useCreateCaseMutation, useUploadAll } from "@/lib/cases/queries";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { pendingLawyerId, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
-import { useWizard } from "@/lib/wizard-store";
+import { startNewCase, useWizard } from "@/lib/wizard-store";
+import { pickableRegion, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
+import { errorKey } from "@/lib/api/fetch";
+import { msg } from "@/lib/i18n/msg";
 
 type ChatState = { chat: DraftChat; files: File[] };
 
@@ -154,12 +157,19 @@ function NewCase() {
       await Promise.all([useWizard.persist.rehydrate(), loadDrafts()]);
       if (!live) return;
       useWizard.getState().claimFor(userId);
+      // A story brought from the landing page mustn't land on the draft this tab was on, which stays
+      // under Drafts.
+      if (bringsStory(modeNow.current)) {
+        useWizard.setState({ draftId: null });
+        useWizard.getState().reset();
+      }
       let id = useWizard.getState().draftId;
       const saved = id ? useDrafts.getState().drafts[id] : undefined;
       if (saved?.ownerId === userId) {
         const files = saved.fileCount ? await loadDraftFiles(saved.id) : null;
         if (!live) return;
-        useWizard.setState({ ...saved.form, files: files?.form ?? [] });
+        // A draft saved on "Outside the UK", from when it was offered, picks again.
+        useWizard.setState({ ...saved.form, region: pickableRegion(saved.form.region), files: files?.form ?? [] });
         const chat = saved.chat ? { chat: saved.chat, files: files?.chat ?? [] } : null;
         chatState.current = chat;
         setChatStart(chat);
@@ -221,17 +231,17 @@ function NewCase() {
     // isn't agreed to, nothing is created and what they typed stays in the box.
     if (!(await ensureAgreed({ askAgain: true }))) {
       setChatCreating(false);
-      setChatError(t("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
+      setChatError(msg("The AI can’t read your message until you agree to how sensitive information is handled. You can also fill in the form instead, which the AI doesn’t need to read."));
       return;
     }
     if (!isCurrentAccount(userId)) return;
     const id = draftId.current;
     let created;
     try {
-      created = await createCaseDirect.mutateAsync(describeCasePayload(text, caseAreas ?? [], site.regionQuestion));
+      created = await createCaseDirect.mutateAsync({ ...describeCasePayload(text, caseAreas ?? [], site.regionQuestion), chosenLawyerId: pendingLawyerId(userId) });
     } catch (err) {
       setChatCreating(false);
-      setChatError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
+      setChatError(errorKey(err, msg("We couldn't create the case. Try again.")));
       return;
     }
     if (!isCurrentAccount(userId)) return;
@@ -239,7 +249,7 @@ function NewCase() {
     if (id) removeDraft(id);
     if (useWizard.getState().draftId === id) useWizard.setState({ draftId: null });
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId, created.chosenLawyer);
     const notUploaded = await uploadAll(created.id, files);
     if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);
@@ -267,9 +277,9 @@ function NewCase() {
     setMode("form");
     return true;
   };
-  const onStoryCreated = (caseId: string) => {
+  const onStoryCreated = (caseId: string, created?: Case) => {
     // A lawyer chosen first (Find a lawyer) goes with the case, as from the chat.
-    if (userId) useChosenLawyer.getState().attach(caseId, userId);
+    if (userId) useChosenLawyer.getState().attach(caseId, userId, created?.chosenLawyer);
     if (userId) startStoryUploads(userId, caseId, useWizard.getState().files, () => refreshStoryCase(caseId));
     const id = draftId.current;
     if (id) removeDraft(id);
@@ -299,9 +309,9 @@ function NewCase() {
               type="button"
               onClick={() => router.push("/cases")}
               data-no-tap
-              className="flex min-h-11 items-center gap-2 text-[10px] font-semibold uppercase tracking-[1.2px] text-ink-2 md:hidden"
+              className="flex min-h-11 items-center gap-2 text-[14px] font-medium text-ink-2 md:hidden"
             >
-              <ArrowLeft size={14} aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               {t("Cases")}
             </button>
             {/* The phone has no top bar on this screen, so the guide is here. A desktop has it in the app header. */}
@@ -329,7 +339,7 @@ function NewCase() {
         ) : (
         <IntakeChat
           creating={creating || chatCreating}
-          error={error || chatError}
+          error={t(error || chatError)}
           onFirstMessage={onFirstMessage}
           onCreate={onChatCreate}
           onEditDetails={(draft, files) => {
@@ -351,7 +361,7 @@ function NewCase() {
   return (
     <NewCaseForm
       creating={creating}
-      error={error}
+      error={t(error)}
       onBack={onBack}
       onNext={onNext}
       onChat={
@@ -361,6 +371,7 @@ function NewCase() {
               save();
               setChatStart(chatState.current);
               setMode("chat");
+              if (bringsStory("chat")) startNewCase();
             }
           : undefined
       }

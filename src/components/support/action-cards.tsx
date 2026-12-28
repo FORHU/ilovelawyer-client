@@ -37,13 +37,12 @@ function PaymentCard({ payment }: { payment: SupportPayment }) {
   return (
     <li className={row}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] text-ink-2">{payment.kind === "CASE" ? "New case" : "Chat Credits top-up"}</span>
+        <span className="text-[13px] text-ink-2">{payment.kind === "CASE" ? "New case" : "Earlier purchase"}</span>
         <StatusChip status={payment.status} />
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="text-[16px] font-semibold tabular-nums text-ink">{money(payment.amount)}</span>
         <span className="text-[13px] tabular-nums text-ink-2">
-          {payment.credits > 0 ? `${payment.credits} credits · ` : ""}
           {formatDateTime(payment.createdAt)}
         </span>
       </div>
@@ -68,21 +67,6 @@ export function ActionCardView({ card }: { card: SupportActionCard }) {
         <ul aria-label="Recent payments" className="flex w-full flex-col gap-2">
           {card.payments.map((payment) => (
             <PaymentCard key={payment.paymentId} payment={payment} />
-          ))}
-        </ul>
-      );
-    case "CREDITS":
-      return (
-        <ul aria-label="Chat Credits by case" className="flex w-full flex-col gap-2">
-          {card.cases.map((c) => (
-            <li key={c.caseId} className={cn(row, "flex-row items-center justify-between gap-3")}>
-              <Link href={`/cases/${c.caseId}`} onClick={closeSupport} className={caseLink}>
-                {c.title}
-              </Link>
-              <span className="shrink-0 text-[14px] tabular-nums text-ink-2">
-                <span className="text-[16px] font-semibold text-ink">{c.credits}</span> credits
-              </span>
-            </li>
           ))}
         </ul>
       );

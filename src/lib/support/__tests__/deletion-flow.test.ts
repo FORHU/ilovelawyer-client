@@ -4,7 +4,7 @@ import { blockingFromError, isWrongPassword, requestHref, stepAfterCheck } from 
 import type { SupportBlockingRequest, SupportDeletionCheck } from "../types";
 
 const request = (action: SupportBlockingRequest["action"], status: string): SupportBlockingRequest => ({ id: "r1", caseId: "c1", caseTitle: "Dispute", status, action });
-const check = (over: Partial<SupportDeletionCheck> = {}): SupportDeletionCheck => ({ blocking: [], hasPassword: true, creditsRemaining: 0, ...over });
+const check = (over: Partial<SupportDeletionCheck> = {}): SupportDeletionCheck => ({ blocking: [], hasPassword: true, ...over });
 
 describe("stepAfterCheck", () => {
   it("stops at the open requests, whatever else is true", () => {

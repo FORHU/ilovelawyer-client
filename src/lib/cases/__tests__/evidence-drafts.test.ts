@@ -1,6 +1,6 @@
 ﻿import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, ApiError } from "@/lib/api/fetch";
-import { acknowledgeDraft, confirmDraft, removeDraft, saveDraftNote, stageEmail, stageFile } from "../evidence-drafts";
+import { acknowledgeDraft, confirmDraft, datesOf, removeDraft, saveDraftNote, stageEmail, stageFile } from "../evidence-drafts";
 
 vi.mock("@/lib/api/fetch", async (original) => ({ ...await original<typeof import("@/lib/api/fetch")>(), apiFetch: vi.fn() }));
 const api = vi.mocked(apiFetch);
@@ -10,8 +10,22 @@ describe("evidence confirmation", () => {
   it("sends a timeline event only for a date the client reviewed", async () => {
     await confirmDraft("case", "a");
     expect(api.mock.lastCall?.[1]?.body).toBeUndefined();
-    await confirmDraft("case", "b", { date: "2026-09-01", purpose: "Deposit paid" });
-    expect(JSON.parse(String(api.mock.lastCall?.[1]?.body))).toEqual({ eventDate: "2026-09-01", eventPurpose: "Deposit paid" });
+    await confirmDraft("case", "b", [{ date: "2026-09-01", purpose: "Deposit paid" }]);
+    expect(JSON.parse(String(api.mock.lastCall?.[1]?.body))).toEqual({ events: [{ date: "2026-09-01", purpose: "Deposit paid" }], eventDate: "2026-09-01", eventPurpose: "Deposit paid" });
+  });
+  it("sends every ticked date, and one the older way too (api#930)", async () => {
+    const [a, b] = [{ date: "2026-10-03", purpose: "Reported" }, { date: "2026-10-10", purpose: "Visited" }];
+    await confirmDraft("case", "c", [a, b]);
+    expect(JSON.parse(api.mock.lastCall?.[1]?.body as string)).toEqual({ events: [a, b] });
+    await confirmDraft("case", "c", [a]);
+    expect(JSON.parse(api.mock.lastCall?.[1]?.body as string)).toEqual({ events: [a], eventDate: a.date, eventPurpose: a.purpose });
+  });
+  it("offers every date found, or the one an older API gives", () => {
+    const [a, b] = [{ date: "2026-10-03", purpose: "Reported" }, { date: "2026-10-10", purpose: "Visited" }];
+    const draft = { id: "d", name: "log.txt", source: "FILE" as const, suggestionId: null };
+    expect(datesOf({ ...draft, dateSuggestion: null, dateSuggestions: [a, b] })).toEqual([a, b]);
+    expect(datesOf({ ...draft, dateSuggestion: a })).toEqual([a]);
+    expect(datesOf(draft)).toEqual([]);
   });
   it("saves a pending note on its grant without confirming or creating a document", async () => {
     await saveDraftNote("case", "pending-item", "Payment confirmed");

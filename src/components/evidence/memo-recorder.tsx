@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/components/site/language-provider";
+import { msg } from "@/lib/i18n/msg";
 import { MIC_OFF, UNSUPPORTED, clock, levelOf } from "@/lib/voice/live-dictation";
 import { Waveform } from "@/components/voice/waveform";
 import { memoFormat, memoName } from "@/lib/cases/evidence";
@@ -81,7 +82,7 @@ export function MemoRecorder({ onAdd, onClose, adding }: { onAdd: (file: File) =
     setError("");
     const format = typeof MediaRecorder === "undefined" ? null : memoFormat((type) => MediaRecorder.isTypeSupported(type));
     if (!format || !navigator.mediaDevices?.getUserMedia) {
-      setError(t(UNSUPPORTED));
+      setError(UNSUPPORTED);
       return;
     }
     setPhase("starting");
@@ -89,7 +90,7 @@ export function MemoRecorder({ onAdd, onClose, adding }: { onAdd: (file: File) =
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setPhase("idle");
-      setError(t(MIC_OFF));
+      setError(MIC_OFF);
       return;
     }
     const chunks: Blob[] = [];
@@ -102,7 +103,7 @@ export function MemoRecorder({ onAdd, onClose, adding }: { onAdd: (file: File) =
       const blob = new Blob(chunks, { type: format.mimeType });
       if (!blob.size) {
         setPhase("idle");
-        setError(t("We didn’t catch anything. Try again."));
+        setError(msg("We didn’t catch anything. Try again."));
         return;
       }
       const file = new File([blob], memoName(new Date(), format.extension), { type: format.mimeType });
@@ -181,7 +182,7 @@ export function MemoRecorder({ onAdd, onClose, adding }: { onAdd: (file: File) =
       )}
       {error && (
         <p role="alert" className="text-[13.5px] text-error">
-          {error}
+          {t(error)}
         </p>
       )}
 

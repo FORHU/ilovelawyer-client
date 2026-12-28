@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/site/language-provider";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { checkboxClass } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/fetch";
 import {
   issueConsentScope, useApprovalConsents, useConsentQuery, useConsultationPreview, useCreateLawyerRequestMutation,
@@ -11,7 +12,6 @@ import {
   type RenewalInput, type RequestedLawyer, type ScopeInput,
 } from "@/lib/lawyer-requests/api";
 import { ambiguousConsent, matchesSelection, scopedWording, staleConsent } from "@/lib/lawyer-requests/scoped-consent";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useLawyerQuery } from "@/lib/lawyers/marketplace";
 import { toast } from "@/lib/toast";
 import { excludedToNotify, useExcludedDocumentsToast } from "@/lib/lawyer-requests/excluded-documents";
@@ -84,7 +84,6 @@ export function ScopedConsultationForm({ caseId, lawyer, onClose, onAttempt, ren
         await renewal?.refresh();
       } else {
         await create.mutateAsync(intent.body);
-        useChosenLawyer.getState().forget(caseId);
         toast.success(t("Request sent to {name}", { name: lawyer.name }), {
           description: t("Follow the consultation request in your case."),
           link: { href: `/cases/${caseId}?tab=lawyer`, label: t("Go to my case") },
@@ -215,7 +214,7 @@ function PurposeChecks({ wording, renewal, saving, onAccept }: { wording: Wordin
   const group = (title: string, permissions: Permission[]) => <fieldset className="grid gap-2">
     <legend className="mb-2 font-semibold">{title}</legend>
     {permissions.map(({purpose, text}) => <label key={purpose} className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={!!checked[purpose]} onChange={(e) => setChecked({...checked, [purpose]: e.target.checked})} />{text}
+      <input type="checkbox" className={checkboxClass} checked={!!checked[purpose]} onChange={(e) => setChecked({...checked, [purpose]: e.target.checked})} /><span className="min-w-0">{text}</span>
     </label>)}
   </fieldset>;
   const required = renewal ? wording.approvalPermissions : [...wording.requests, ...wording.approvalPermissions];

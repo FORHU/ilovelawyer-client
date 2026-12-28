@@ -29,7 +29,7 @@ export function LawyerMessagesMobile(props: LawyerMessagesProps) {
         <MessageCircleMore size={18} className="text-muted" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{t("Messages with {name}", { name: lawyerName })}</span>
         {unread > 0 && (
-          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-error px-1.5 text-[11px] text-white" aria-label={`${unread} unread`}>
+          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-error px-1.5 text-[11px] text-white" aria-label={t("{n} unread", { n: unread })}>
             {unread}
           </span>
         )}
@@ -91,7 +91,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
         </button>
         <div className="min-w-0 flex-1 py-2">
           <h2 className="truncate font-display text-[18px] leading-[1.25] tracking-[-0.01em]">{lawyerName}</h2>
-          <p className="truncate text-[12px] text-ink-2">{beforeHire ? "Before you hire · they see an anonymised summary" : "Your lawyer"}</p>
+          <p className="truncate text-[12px] text-ink-2">{beforeHire ? t("Before you hire · they see an anonymised summary") : t("Your lawyer")}</p>
         </div>
       </header>
 
@@ -126,7 +126,7 @@ function MessagesScreen({ c, requestId, claimId, lawyerName, closed, beforeHire 
                   <span className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-chip pl-3 pr-1 text-[13px] text-ink">
                     <FileText size={13} className="shrink-0 text-gold" aria-hidden="true" />
                     <span className="truncate">{shared.name}</span>
-                    <button type="button" aria-label={`Don't share ${shared.name}`} onClick={() => setDocumentId("")} data-no-tap className="flex size-9 items-center justify-center rounded-full active:bg-ink/10">
+                    <button type="button" aria-label={t("Don't share {name}", { name: shared.name })} onClick={() => setDocumentId("")} data-no-tap className="flex size-9 items-center justify-center rounded-full active:bg-ink/10">
                       <X size={14} aria-hidden="true" />
                     </button>
                   </span>

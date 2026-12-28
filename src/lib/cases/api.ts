@@ -1,21 +1,21 @@
 import { apiFetch, apiFetchBlob } from "@/lib/api/fetch";
 import type { ClientBudget } from "@/lib/cases/budget";
-import type { CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
+import type { AccountMessage, CancelMessageResponse, Case, CaseDocument, CaseIntake, ChatMessage, OtherParty, UkJurisdiction } from "@/lib/types";
+import { tr } from "@/lib/i18n/translate";
 
 // The client app's own routes (/api/client, ilovelawyer-api's client.route.ts). They only answer
 // a client account, and always work in that client's personal workspace, so no organization
 // header is needed.
 
-/** A new case is free: it starts with the chat credits GET /api/client/pricing names. */
+/** A new case is free, and so is its AI chat. */
 export interface NewCase {
   title: string;
   /** Case area codes, one or more. */
   areas: string[];
-  /** null: outside the UK, or not known yet (see outsideUk). */
+  /** null: not known yet. */
   ukJurisdiction: UkJurisdiction | null;
-  /** With ukJurisdiction null: true is outside the UK, false not known yet. Always send it with a
-   * null ukJurisdiction: left out, the API reads null as outside the UK, for older apps. */
-  outsideUk?: boolean;
+  /** Only false: "outside the UK" isn't offered any more, and the API refuses true. */
+  outsideUk?: false;
   where: string;
   side: "CLAIMANT" | "RESPONDENT" | null;
   others: Omit<OtherParty, "id">[];
@@ -23,19 +23,23 @@ export interface NewCase {
   notes?: string;
   /** What they can spend on a lawyer; null: "Not sure" (or, on an edit, clears it). */
   budget?: ClientBudget | null;
+  /** The lawyer chosen on Find a lawyer before the case. Only when it's made: chooseCaseLawyer after. */
+  chosenLawyerId?: string;
 }
 
 /** Any of the case's details; what's left out stays as it is (PATCH /api/client/cases/:id). */
-export type CaseChanges = Partial<NewCase>;
+export type CaseChanges = Partial<Omit<NewCase, "chosenLawyerId">>;
 
 export interface CaseMessages {
   /** The AI is still answering the last message. */
   replying: boolean;
   messages: ChatMessage[];
+  /** What was said here but not added to the case. Missing from an API older than this app. */
+  accountMessages?: AccountMessage[];
 }
 
-function post<T>(path: string, body: unknown): Promise<T> {
-  return apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
+function post<T>(path: string, body: unknown, headers?: HeadersInit): Promise<T> {
+  return apiFetch<T>(path, { method: "POST", body: JSON.stringify(body), ...(headers && { headers }) });
 }
 
 export function listCases(archived = false) {
@@ -52,6 +56,12 @@ export function createCase(input: NewCase) {
 
 export function updateCase(id: string, changes: CaseChanges) {
   return apiFetch<Case>(`/api/client/cases/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+/** The lawyer chosen for the case, or null once the client goes another way. Nothing is sent to the
+ * lawyer. 404 LAWYER_NOT_FOUND, 409 REQUEST_ALREADY_OPEN. */
+export function chooseCaseLawyer(id: string, lawyerId: string | null) {
+  return apiFetch<Case>(`/api/client/cases/${id}/chosen-lawyer`, { method: "PUT", body: JSON.stringify({ lawyerId }) });
 }
 
 export function archiveCase(id: string) {
@@ -81,7 +91,7 @@ export function restorePendingCase(id: string) {
 }
 
 export function listMessages(caseId: string) {
-  return apiFetch<CaseMessages>(`/api/client/cases/${caseId}/messages`);
+  return apiFetch<CaseMessages>(`/api/client/cases/${caseId}/messages?account=true`);
 }
 
 /** The Overview tab's content and status — a plain read, no AI call. */
@@ -91,16 +101,35 @@ export function getIntake(caseId: string) {
 
 /** What POST /cases/story answers: the new case, the story's message, and the intake, RUNNING while
  * the AI reads the story (poll getIntake until it isn't). */
-export interface StoryStarted {
-  case: Case;
-  messageId: string;
-  intake: CaseIntake;
+/** One message of the account conversation the story opened. */
+export interface StoryAccountMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  /** On an assistant message: the client message it answers. */
+  replyToId?: string;
+  /** On the client's message: it waits for them to say whether it goes in a case. */
+  filingPending?: boolean;
 }
 
-/** The story-first way in: makes a case from what the client told us and starts reading it. No
- * chat credit is spent. Needs the sensitive-information consent (403 CONSENT_REQUIRED). */
-export function startStory(text: string) {
-  return post<StoryStarted>("/api/client/cases/story", { text });
+/** `case` and `intake` are null when the story wasn't filed as a case (a general question, a private
+ * or made-up story, or not clear yet): the AI's reply is then in `accountMessages` (#387). */
+export interface StoryStarted {
+  case: Case | null;
+  messageId: string;
+  intake: CaseIntake | null;
+  conversationId: string;
+  accountMessages: StoryAccountMessage[];
+}
+
+/** The story-first way in: sends what the client told us, and makes a case from it and starts reading it when it's filed. Needs the sensitive-information consent (403 CONSENT_REQUIRED). Sent again with the same key and text, it answers with the case already made. */
+export function startStory(text: string, key: string, chosenLawyerId?: string) {
+  return post<StoryStarted>("/api/client/cases/story", { text, ...(chosenLawyerId && { chosenLawyerId }) }, { "Idempotency-Key": key });
+}
+
+/** Opens a new case from a story turn that's waiting for the client's choice. Returns the conversation, with its case. */
+export function fileStoryAsCase(conversationId: string, turnId: string) {
+  return post<{ caseId: string | null }>(`/api/client/conversations/${conversationId}/filings`, { turnId, destination: "new" });
 }
 
 /** One fact picked out of the story ("Date" "Mar 3, 2026"), shown as a chip while it's read. */
@@ -130,11 +159,10 @@ export function refreshIntake(caseId: string) {
 }
 
 /** The case summary PDF, or (format: "zip") that same PDF plus every file the client uploaded to the
- * case ("Download case files"): built by the API from the stored intake — never an AI refresh, never
- * a credit. The response is the file itself (nothing is stored), its labels in `lang`; the filename
+ * case ("Download case files"): built by the API from the stored intake — never an AI refresh. The response is the file itself (nothing is stored), its labels in `lang`; the filename
  * comes from Content-Disposition. An empty intake is 409 INTAKE_EMPTY, one still being prepared 409
  * INTAKE_RUNNING. */
-export function exportCaseSummary(caseId: string, lang: "en" | "ko", format: "pdf" | "zip" = "pdf") {
+export function exportCaseSummary(caseId: string, lang: "en" | "ko" | "tl" | "story", format: "pdf" | "zip" = "pdf") {
   return apiFetchBlob(`/api/client/cases/${caseId}/export?format=${format}&lang=${lang}`);
 }
 
@@ -146,14 +174,19 @@ export function sendMessage(caseId: string, text: string, documentIds?: string[]
 }
 
 /** The Stop button. `messageId` is the client's own message whose answer is being written. Keeps
- * what was written so far and gives the credit back, once. An answer that already ended comes back
+ * what was written so far, once. An answer that already ended comes back
  * with its current replyStatus and nothing changes. */
 export function cancelMessage(caseId: string, messageId: string) {
   return post<CancelMessageResponse>(`/api/client/cases/${caseId}/messages/${messageId}/cancel`, {});
 }
 
+/** Puts a message of the client's that was kept off the case, or the rest of one, on it (#927). */
+export function addMessageToCase(caseId: string, messageId: string) {
+  return post<{ messageId: string }>(`/api/client/cases/${caseId}/messages/${messageId}/add`, {});
+}
+
 /** Deletes a message (a question takes its answer with it). 409 TURN_IN_PROGRESS while its answer
- * is being written. No credit back. */
+ * is being written. */
 export function deleteMessage(caseId: string, messageId: string) {
   return apiFetch<void>(`/api/client/cases/${caseId}/messages/${messageId}`, { method: "DELETE" });
 }
@@ -215,5 +248,5 @@ export async function putDocumentBytes(uploadUrl: string, file: File, contentTyp
     return null;
   });
   if (put && !put.ok) console.error(`Upload of ${file.name} to S3 failed with ${put.status}`);
-  if (!put?.ok) throw new Error(`Couldn't upload ${file.name}. Try again.`);
+  if (!put?.ok) throw new Error(tr("Couldn't upload {name}. Try again.", { name: file.name }));
 }

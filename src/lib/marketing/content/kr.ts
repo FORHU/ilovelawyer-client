@@ -3,7 +3,7 @@
 // remain; a test fails if one comes back.
 //
 // Pricing follows the Korean model (copy review, 19 Nov 2026): creating a case is free, and so is
-// the client's AI chat, with no credits sold (SiteConfig.aiUnlimited; the API's clientAiUnlimited).
+// the client's AI chat (no site sells or counts chat credits).
 // ilovelawyer takes no fee for introducing or hiring a lawyer. The client picks one lawyer and agrees
 // and pays that lawyer's fee directly with them; ilovelawyer earns from lawyers' software
 // subscriptions. The Attorney-at-Law Act bars paid referrals and fee sharing. This
@@ -12,11 +12,10 @@
 // same release as that change.
 //
 // Round 2 (#160, 20 Nov review): no "quote" or matching language, no promises the product can't back
-// up, and the footer names the operator. The Korean is a translation of the review's English
+// up. The Korean is a translation of the review's English
 // suggestions and still needs Edda's and a Korean lawyer's review.
 
-import { sellerRegistrationLine } from "../kr-seller";
-import { COMPANY, SUPPORT_EMAIL } from "../copy";
+import { SUPPORT_EMAIL } from "../copy";
 import { KR_PROBLEMS, KR_START_PROBLEM } from "./kr-problems";
 import type { LandingContent } from "./types";
 
@@ -29,7 +28,7 @@ const DISCLAIMER =
 export const KR_CONTENT: LandingContent = {
   htmlLang: "ko",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "ko_KR", siteName: "ilovelawyer" },
-  nav: { how: "이용 방법", faq: "자주 묻는 질문", signIn: "로그인", start: "사건 시작하기", menu: "메뉴" },
+  nav: { how: "이용 방법", faq: "자주 묻는 질문", signIn: "로그인", start: "사건 시작하기", myCases: "내 사건", menu: "메뉴" },
   checklist: {
     link: "준비 목록 보기",
     heading: "변호사 상담 전 무엇을 준비해야 할까요?",
@@ -257,7 +256,7 @@ export const KR_CONTENT: LandingContent = {
     cards: [
       {
         title: "사건 생성은 무료",
-        body: "사건에 관해 AI와 대화하는 것도 무료이며, 따로 구매할 크레딧이 없습니다.",
+        body: "사건에 관해 AI와 대화하는 것도 무료입니다.",
       },
       {
         title: "변호사 보수",
@@ -310,7 +309,7 @@ export const KR_CONTENT: LandingContent = {
       },
       {
         q: "환불받을 수 있나요?",
-        a: "과거에 구매한 미사용 크레딧은 환불 정책에서 안내합니다. 현재 한국에서는 유료 크레딧을 판매하지 않습니다.",
+        a: "과거 구매에 대한 환불은 환불 정책에서 안내합니다.",
       },
       {
         q: "어떤 사건을 다루나요?",
@@ -339,7 +338,5 @@ export const KR_CONTENT: LandingContent = {
     privacy: "개인정보처리방침",
     refunds: "환불 정책",
     supportEmail: SUPPORT_EMAIL,
-    legalNote:
-      `ilovelawyer는 ${COMPANY.name}(미국 델라웨어주 법인, File No. ${COMPANY.fileNo})가 운영합니다. 대표: ${COMPANY.representative} · 주소: ${COMPANY.address}${sellerRegistrationLine("ko")} · 고객 문의: ${SUPPORT_EMAIL}. ilovelawyer는 법률사무소가 아니며 법률 자문을 제공하지 않습니다. 플랫폼의 변호사는 대한변호사협회에 등록된 독립 변호사입니다.`,
   },
 };

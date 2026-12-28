@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { DeviceProvider } from "@/components/device/device-provider";
 import { ServerSite } from "@/components/site/server-site";
+import { VisitorProvider } from "@/components/site/visitor-provider";
+import { hasSessionCookie } from "@/lib/auth/session-hint";
 import { deviceFromUserAgent } from "@/lib/device";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./landing.css";
@@ -19,13 +21,14 @@ const caslonItalic = localFont({
 });
 
 /** The server's guess at the device paints first (ADR 0001), so phones don't flash the desktop tree.
- * The site comes from the host the same way, so a KR visitor never sees the UK page first. */
+ * The site comes from the host the same way, so a KR visitor never sees the UK page first, and
+ * whether they seem signed in from the session flag, so a client never sees "Sign in" first. */
 async function ServerDevice({ children }: { children: React.ReactNode }) {
   const h = await headers();
   return (
     <ServerSite>
       <DeviceProvider initial={deviceFromUserAgent(h.get("user-agent"), h.get("sec-ch-ua-mobile"))}>
-        {children}
+        <VisitorProvider hint={hasSessionCookie(h.get("cookie"))}>{children}</VisitorProvider>
       </DeviceProvider>
     </ServerSite>
   );

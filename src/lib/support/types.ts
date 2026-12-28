@@ -4,7 +4,6 @@
 
 export type SupportActionKey =
   | "CHECK_PAYMENT"
-  | "SHOW_CREDITS"
   | "SHOW_LAWYER_REQUESTS"
   | "SEND_PASSWORD_RESET"
   | "RESEND_CODE"
@@ -93,17 +92,10 @@ export interface SupportPayment {
   kind: "CASE" | "TOP_UP";
   status: "PENDING" | "SUCCEEDED" | "FAILED";
   amount: SupportMoney;
-  credits: number;
   caseId: string | null;
   caseTitle: string | null;
   createdAt: string;
   failureReason: string | null;
-}
-
-export interface SupportCaseCredits {
-  caseId: string;
-  title: string;
-  credits: number;
 }
 
 export interface SupportLawyerRequest {
@@ -127,13 +119,11 @@ export interface SupportBlockingRequest {
 export interface SupportDeletionCheck {
   blocking: SupportBlockingRequest[];
   hasPassword: boolean;
-  creditsRemaining: number;
 }
 
 /** A result shown in the conversation under the assistant's message. */
 export type SupportActionCard =
   | { kind: "PAYMENTS"; payments: SupportPayment[] }
-  | { kind: "CREDITS"; cases: SupportCaseCredits[] }
   | { kind: "REQUESTS"; requests: SupportLawyerRequest[] }
   | { kind: "BLOCKING"; requests: SupportBlockingRequest[] };
 

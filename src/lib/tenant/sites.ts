@@ -20,27 +20,23 @@ export interface SiteConfig {
   /** The AI intake chat. "coming-soon" until the site has its own intake persona: the UK one must
    * never answer a client of another country. */
   intakeChat: "open" | "coming-soon";
+  /** Readiness, document analysis suggestions and Gmail suggestions. */
+  additionalAi: boolean;
   /** The story-first way into a new case: the client tells what happened, by voice or typing, and
    * sees what we understood before any question. Needs the site's AI, so never "open" where
    * `intakeChat` isn't. "off" keeps the chat's own start screen. */
   storyIntake: "open" | "off";
-  /** The client's AI chat takes no credits and there's nothing to buy, so no screen mentions
-   * credits. The API's clientAiUnlimited says the same (ilovelawyer-api#291). */
-  aiUnlimited: boolean;
   /** Ask which part of the UK a case is in (England and Wales, Scotland, Northern Ireland). */
   regionQuestion: boolean;
   /** The client pays the hired lawyer directly, and ilovelawyer takes no fee (ilovelawyer-api#695,
    * #694). The API's `paysLawyerDirectly` on a request says the same; this is for screens with no
    * request, like Find a lawyer. */
   paysLawyerDirectly: boolean;
-  /** A new account must tick "I am 18 or older" (password sign-up's form, or the Google step). The
-   * API refuses a sign-up on these sites without it (its requiresAgeConfirmation,
-   * AGE_CONFIRMATION_REQUIRED; ilovelawyer-api#771). */
+  /** A new account must tick "I am 18 or older" on the sign-up form (every site), and the API records
+   * it (ageConfirmedAt). On KR the API also refuses a sign-up without it (its requiresAgeConfirmation,
+   * AGE_CONFIRMATION_REQUIRED; ilovelawyer-api#771) and asks a Google sign-up for it (the Google
+   * step); on UK and PH it doesn't require it, so only this form asks. */
   asksAgeConfirmation: boolean;
-  /** A case is archived before it can be deleted, deleting an archived case is permanent at once, and a
-   * case with an open lawyer request (still up, or accepted) can't be archived. The API refuses the
-   * same (CASE_NOT_ARCHIVED, CASE_HAS_OPEN_REQUEST; FORHU/ilovelawyer-app#1087). */
-  archiveBeforeDelete: boolean;
   /** Settings offers "Close account" and the support chat runs the delete-account flow. Elsewhere the
    * client is pointed to support. */
   selfServiceAccountClosure: boolean;
@@ -56,12 +52,12 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     locale: "en-GB",
     clientRequests: "open",
     intakeChat: "open",
+    additionalAi: true,
     storyIntake: "open",
-    aiUnlimited: false,
     regionQuestion: true,
     paysLawyerDirectly: true,
-    asksAgeConfirmation: false,
-    archiveBeforeDelete: false,
+    // Every site's service is for people 18 and over.
+    asksAgeConfirmation: true,
     selfServiceAccountClosure: false,
     lawyerAppUrl: lawyerAppUrl("UK"),
   },
@@ -71,13 +67,12 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     placeExample: msg("Quezon City"),
     locale: "en-PH",
     clientRequests: "coming-soon",
-    intakeChat: "coming-soon",
-    storyIntake: "off",
-    aiUnlimited: false,
+    intakeChat: "open",
+    additionalAi: false,
+    storyIntake: "open",
     regionQuestion: false,
     paysLawyerDirectly: true,
-    asksAgeConfirmation: false,
-    archiveBeforeDelete: false,
+    asksAgeConfirmation: true,
     selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("PH"),
   },
@@ -90,15 +85,12 @@ export const SITES: Record<TenantCode, SiteConfig> = {
     clientRequests: "open",
     // Chat Wonder's Korean intake persona (intake_kr).
     intakeChat: "open",
+    additionalAi: true,
     storyIntake: "open",
-    // KR clients don't pay for anything: their chat takes no credits.
-    aiUnlimited: true,
     regionQuestion: false,
     // KR clients pay the lawyer directly: no payment or fee through ilovelawyer.
     paysLawyerDirectly: true,
-    // The KR policy says the service is for people 18 and over.
     asksAgeConfirmation: true,
-    archiveBeforeDelete: true,
     selfServiceAccountClosure: true,
     lawyerAppUrl: lawyerAppUrl("KR"),
   },

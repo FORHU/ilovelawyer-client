@@ -1,47 +1,177 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
+import { MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { useDeleteCaseNow, usePendingCases, useRestorePendingCase } from "@/lib/cases/queries";
-import { useEffect, useState } from "react";
 import { useT } from "@/components/site/language-provider";
-import { useSite } from "@/components/site/site-provider";
+import { BottomSheet, SheetRow } from "@/components/mobile/bottom-sheet";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
+import { ErrorBox } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { cn } from "@/lib/cn";
 import { formatDayLocal } from "@/lib/format";
+import { toast } from "@/lib/toast";
 
-export function PendingCases() {
-  const t = useT();
-  const { archiveBeforeDelete } = useSite();
-  const pending = usePendingCases();
-  const restore = useRestorePendingCase();
-  const remove = useDeleteCaseNow();
-  const [confirming, setConfirming] = useState<string | null>(null);
+// The Pending deletion view of Your cases, on a site with a 30-day restore (UK, PH; KR deletes at
+// once and never shows it). A deleted case waits here until its restore date: drawn as the cases
+// list draws a case, a table row on desktop and a card on the phone, with Restore and Delete now in
+// its menu.
+
+type PendingCase = NonNullable<ReturnType<typeof usePendingCases>["data"]>[number];
+
+/** Case, menu: the same row as the cases table, without the date and lawyer columns. */
+const GRID = "grid grid-cols-[minmax(180px,1fr)_44px] items-center gap-4";
+
+/** Now, moved on at each restore deadline so Restore goes once a case's date has passed. */
+function useNow(items: PendingCase[] | undefined) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const deadlines = pending.data?.filter(item => !item.clientPurgeStarted).map(item => Date.parse(item.clientPurgeAt)) ?? [];
+    const deadlines = items?.filter((item) => !item.clientPurgeStarted).map((item) => Date.parse(item.clientPurgeAt)) ?? [];
     if (!deadlines.length) return;
     let timer: ReturnType<typeof setTimeout>;
     function refresh() {
       const current = Date.now();
       setNow(current);
-      const next = Math.min(...deadlines.filter(deadline => deadline > current));
+      const next = Math.min(...deadlines.filter((deadline) => deadline > current));
       if (Number.isFinite(next)) timer = setTimeout(refresh, Math.min(next - current, 2_147_483_647));
     }
     timer = setTimeout(refresh, 0);
     return () => clearTimeout(timer);
-  }, [pending.data]);
-  // KR deletes a case for good at once (#1087): it has no Pending deletion.
-  if (archiveBeforeDelete || !pending.data?.length) return null;
-  return <section className="space-y-3">
-    <h2 className="font-semibold">{t("Pending deletion")}</h2>
-    {pending.data.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3">
-      <div><p>{item.caseName}</p><p className="text-sm text-muted">{t("Restore until {date}", { date: formatDayLocal(item.clientPurgeAt) })}</p></div>
-      {!item.clientPurgeStarted && Date.parse(item.clientPurgeAt) > now && <Button variant="outline" disabled={restore.isPending} onClick={() => restore.mutate(item.id)}>{t("Restore")}</Button>}
-      {confirming === item.id ? <div className="flex flex-wrap items-center gap-2">
-        <span>{t("Delete now and give up my 30-day restore period.")}</span>
-        <Button variant="outline" disabled={remove.isPending} onClick={() => setConfirming(null)}>{t("Cancel")}</Button>
-        <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id, { onSuccess: () => setConfirming(null) })}>{t("Confirm deletion")}</Button>
-      </div> : <Button variant="outline" disabled={item.clientPurgeStarted} onClick={() => setConfirming(item.id)}>{t("Delete now")}</Button>}
-    </div>)}
-    {restore.error && <p role="alert">{restore.error.message}</p>}
-    {remove.error && <p role="alert">{remove.error.message}</p>}
-  </section>;
+  }, [items]);
+  return now;
+}
+
+export function PendingCasesList({ mobile = false, search }: { mobile?: boolean; search: string }) {
+  const t = useT();
+  const pending = usePendingCases();
+  const restore = useRestorePendingCase();
+  const [deleting, setDeleting] = useState<PendingCase | null>(null);
+  const [menuFor, setMenuFor] = useState<PendingCase | null>(null);
+  const now = useNow(pending.data);
+
+  const q = search.trim().toLowerCase();
+  const rows = useMemo(
+    // The soonest to go first.
+    () => (pending.data ?? []).filter((item) => !q || item.caseName.toLowerCase().includes(q)).sort((a, b) => Date.parse(a.clientPurgeAt) - Date.parse(b.clientPurgeAt)),
+    [pending.data, q],
+  );
+
+  const menu = (item: PendingCase): ActionMenuItem[] => [
+    {
+      label: t("Restore case"),
+      icon: <RotateCcw size={14} />,
+      disabled: restore.isPending || item.clientPurgeStarted || Date.parse(item.clientPurgeAt) <= now,
+      onSelect: () => restore.mutate(item.id, { onSuccess: () => toast.success(t("Case restored.")) }),
+    },
+    { label: t("Delete now"), icon: <Trash2 size={14} />, danger: true, disabled: item.clientPurgeStarted, onSelect: () => setDeleting(item) },
+  ];
+  const when = (item: PendingCase) => (item.clientPurgeStarted ? t("Being deleted") : t("Restore until {date}", { date: formatDayLocal(item.clientPurgeAt) }));
+
+  return (
+    <>
+      {pending.error && <ErrorBox message={pending.error.message} />}
+      {restore.error && <ErrorBox message={restore.error.message} />}
+
+      {rows.length > 0 &&
+        (mobile ? (
+          <ul className="flex flex-col gap-3">
+            {rows.map((item) => (
+              <li key={item.id} className="relative rounded-card border border-line bg-surface">
+                <div className="flex flex-col gap-1.5 p-4">
+                  <span className="line-clamp-2 pr-10 font-display text-[18px] leading-[1.25] tracking-[-0.01em] text-ink">{item.caseName}</span>
+                  <span className="mt-1 flex items-center border-t border-line pt-2.5 text-[13px] font-medium text-muted">{when(item)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuFor(item)}
+                  aria-label={t("Actions for {title}", { title: item.caseName })}
+                  aria-haspopup="dialog"
+                  data-no-tap
+                  className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-ink-2 active:bg-chip"
+                >
+                  <MoreHorizontal size={20} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div>
+            <div className={cn("border-b border-line px-4 py-3 text-[10px] font-semibold uppercase tracking-[1px] text-muted", GRID)}>
+              <span>{t("Case")}</span>
+              <span />
+            </div>
+            {rows.map((item) => (
+              <div key={item.id} className={cn("rounded-lg border-b border-line px-4 py-4 transition-colors hover:bg-subtle", GRID)}>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="truncate font-display text-[16px] leading-tight tracking-[-0.02em] text-ink">{item.caseName}</span>
+                  <span className="text-[12px] text-muted">{when(item)}</span>
+                </div>
+                <ActionMenu label={t("Actions for {title}", { title: item.caseName })} items={menu(item)} className="justify-self-end" />
+              </div>
+            ))}
+          </div>
+        ))}
+
+      {!pending.isPending && !pending.error && rows.length === 0 && (
+        <div className={cn("text-center text-ink-2", mobile ? "py-8 text-[14px]" : "py-10 text-sm")}>
+          {q ? t("No cases match “{search}”.", { search: search.trim() }) : t("Nothing is waiting to be deleted.")}
+        </div>
+      )}
+
+      {mobile && (
+        <BottomSheet open={menuFor !== null} onClose={() => setMenuFor(null)} title={menuFor?.caseName ?? t("Case")}>
+          <div role="menu" aria-label={t("Case actions")}>
+            {(menuFor ? menu(menuFor) : []).map((item) => (
+              <SheetRow
+                key={item.label}
+                icon={item.icon}
+                danger={item.danger}
+                disabled={item.disabled}
+                onSelect={() => {
+                  setMenuFor(null);
+                  item.onSelect();
+                }}
+              >
+                {item.label}
+              </SheetRow>
+            ))}
+          </div>
+        </BottomSheet>
+      )}
+
+      {deleting && <DeleteNowModal item={deleting} onClose={() => setDeleting(null)} />}
+    </>
+  );
+}
+
+/** Delete now gives up what is left of the 30 days: said first, then confirmed. */
+function DeleteNowModal({ item, onClose }: { item: PendingCase; onClose: () => void }) {
+  const t = useT();
+  const remove = useDeleteCaseNow();
+  return (
+    <Modal open onClose={onClose} locked={remove.isPending} title={t("Delete this case now?")} subtitle={item.caseName}>
+      <p className="text-[13.5px] leading-[1.5] text-ink-2">{t("Delete now and give up my 30-day restore period.")}</p>
+      {remove.error && <ErrorBox message={remove.error.message} />}
+      <div className="flex justify-end gap-2.5">
+        <Button variant="outline" onClick={onClose} disabled={remove.isPending}>
+          {t("Cancel")}
+        </Button>
+        <Button
+          variant="danger"
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate(item.id, {
+              onSuccess: () => {
+                toast.success(t("Case deleted."));
+                onClose();
+              },
+            })
+          }
+        >
+          {remove.isPending ? t("Deleting…") : t("Confirm deletion")}
+        </Button>
+      </div>
+    </Modal>
+  );
 }

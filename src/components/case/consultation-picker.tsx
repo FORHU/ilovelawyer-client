@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useT } from "@/components/site/language-provider";
+import { checkboxClass } from "@/components/ui/input";
 import { useOpenDocument } from "./document-row";
 
 export function ConsultationPicker({ availableFiles, fileIds, setFileIds, shareConversation, setShareConversation, privatePreviewCaseId }: {
@@ -23,19 +24,19 @@ export function ConsultationPicker({ availableFiles, fileIds, setFileIds, shareC
         <label className="flex items-start gap-2 font-medium">
           <input
             type="checkbox"
-            className="mt-1 shrink-0"
+            className={checkboxClass}
             checked={allFilesSelected}
             ref={(input) => {
               if (input) input.indeterminate = someFilesSelected;
             }}
             onChange={(event) => setFileIds(event.target.checked ? availableFiles.map((file) => file.id) : [])}
           />
-          {t("Select all files")}
+          <span className="min-w-0">{t("Select all files")}</span>
         </label>
       )}
       {availableFiles.map((file) => <div key={file.id} className="flex flex-wrap items-baseline gap-2">
         <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-1 shrink-0" checked={fileIds.includes(file.id)} onChange={(event) => {
+          <input type="checkbox" className={checkboxClass} checked={fileIds.includes(file.id)} onChange={(event) => {
             const checked = event.target.checked;
             setFileIds((ids) => checked ? [...ids, file.id] : ids.filter((id) => id !== file.id));
           }} />
@@ -45,8 +46,8 @@ export function ConsultationPicker({ availableFiles, fileIds, setFileIds, shareC
         {viewer.errorFor(file.id) && <p role="alert">{viewer.errorFor(file.id)}</p>}
       </div>)}
     </fieldset>
-    <label className="flex items-start gap-2"><input type="checkbox" checked={shareConversation}
-      onChange={(e) => setShareConversation(e.target.checked)} />{t("Include my conversation with the AI after approval")}</label>
+    <label className="flex items-start gap-2"><input type="checkbox" className={checkboxClass} checked={shareConversation}
+      onChange={(e) => setShareConversation(e.target.checked)} /><span className="min-w-0">{t("Include my conversation with the AI after approval")}</span></label>
     {viewer.modal}
   </>;
 }

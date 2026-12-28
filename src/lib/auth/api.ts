@@ -1,4 +1,5 @@
-import { apiFetch, hasSessionHint, refreshAccessToken } from "@/lib/api/fetch";
+import { ApiError, apiFetch, hasSessionHint, refreshAccessToken } from "@/lib/api/fetch";
+import { clearSessionHint } from "./session-hint";
 import { useSession, type SessionUser } from "./session";
 
 /** What every sign-in style endpoint returns. `deletionCancelled` is true when signing in
@@ -51,7 +52,7 @@ export function signup(input: { name: string; email: string; password: string; c
 }
 
 /** Always answers 200 (the API never reveals whether the email exists); ignored by the API within
- * its 30-second resend cooldown. */
+ * its resend cooldown (3 minutes, the same as the code's expiry). */
 export function sendOtp(email: string) {
   return post<{ message: string }>("/api/auth/send-otp", { email: normalizeEmail(email) });
 }
@@ -105,6 +106,13 @@ export function fetchMe() {
   return apiFetch<SessionUser>("/api/users/me");
 }
 
+/** The longest name the API takes (updateMeSchema). */
+export const NAME_MAX_LENGTH = 100;
+
+export function updateName(name: string) {
+  return apiFetch<SessionUser>("/api/users/me", { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
 let restoring: Promise<void> | null = null;
 
 /** Runs once per page load: resumes the session from the refresh cookie (refresh → /users/me) when
@@ -114,11 +122,19 @@ export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
     const session = useSession.getState();
     if (!hasSessionHint()) return session.clear();
-    try {
+    const resume = async () => {
       const accessToken = await refreshAccessToken();
       const user = await fetchMe();
       session.setSession(user, accessToken);
-    } catch {
+    };
+    const refused = (err: unknown) => err instanceof ApiError && err.status === 401;
+    try {
+      // Refused: asked once more, as another tab may have signed in while this was on its way.
+      await resume().catch((err) => (refused(err) ? resume() : Promise.reject(err)));
+    } catch (err) {
+      // Signed in on this page in the meantime: that session stands.
+      if (useSession.getState().status === "signedIn") return;
+      if (refused(err)) clearSessionHint();
       session.clear();
     }
   })().finally(() => {

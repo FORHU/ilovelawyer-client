@@ -13,8 +13,10 @@ import { krAiNoticePending } from "@/lib/consent/kr-ai";
 import { useKrAiTransferNotice } from "@/lib/consent/kr-ai-query";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { useFailedUploads } from "@/lib/failed-uploads";
+import { errorKey } from "@/lib/api/fetch";
+import { msg } from "@/lib/i18n/msg";
 import { tr } from "@/lib/i18n/translate";
-import { useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
+import { pendingLawyerId, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { regionFields, type CaseRegion, type OtherParty, type Side } from "@/lib/types";
@@ -78,6 +80,7 @@ export function useCreateCaseFromWizard() {
   const ensureAgreed = useSensitiveInfoGate();
   const stillHere = useStillHere();
   const [creating, setCreating] = useState(false);
+  // A translation key (or the API's own text): the screen shows it with t().
   const [error, setError] = useState("");
 
   const create = async (mode: "chat" | "form") => {
@@ -93,16 +96,16 @@ export function useCreateCaseFromWizard() {
     const { round, draftId } = w;
     let created;
     try {
-      created = await createCase.mutateAsync(newCaseFromDraft(w, site.code !== "KR", site.regionQuestion));
+      created = await createCase.mutateAsync({ ...newCaseFromDraft(w, site.code !== "KR", site.regionQuestion), chosenLawyerId: pendingLawyerId(userId) });
     } catch (err) {
       setCreating(false);
-      return setError(err instanceof Error && err.message ? err.message : "We couldn't create the case. Try again.");
+      return setError(errorKey(err, msg("We couldn't create the case. Try again.")));
     }
     if (!isCurrentAccount(userId)) return;
     // It's a case now, not a draft.
     if (draftId) removeDraft(draftId);
     // A lawyer chosen first (Find a lawyer) goes with the case.
-    useChosenLawyer.getState().attach(created.id, userId);
+    useChosenLawyer.getState().attach(created.id, userId, created.chosenLawyer);
     const notUploaded = await uploadAll(created.id, w.files);
     if (!isCurrentAccount(userId)) return;
     useFailedUploads.getState().set(created.id, notUploaded);
@@ -123,9 +126,7 @@ export function useCreateCaseFromWizard() {
         durationMs: 15_000,
       });
     } else {
-      toast.success(mode === "form" || site.aiUnlimited
-        ? tr("Your case is created.")
-        : tr("Your case is created with {n} chat credits.", { n: created.credits }));
+      toast.success(tr("Your case is created."));
     }
     setCreating(false);
     if (stillHere()) router.push(`/cases/${created.id}`);

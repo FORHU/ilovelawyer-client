@@ -2,7 +2,7 @@
 // cards, questions and disclaimer are in lib/marketing/copy.ts, next to the legal pages that share
 // them; the hero's problems are in lib/marketing/problems.ts.
 
-import { DISCLAIMER, FAQS, OPERATOR_NOTE, SUPPORT_EMAIL, TRUST_CARDS } from "../copy";
+import { DISCLAIMER, FAQS, SUPPORT_EMAIL, TRUST_CARDS } from "../copy";
 import { HOW_HEADINGS, TERMINAL_CAPTIONS } from "../how-timeline";
 import { DEFAULT_HEADLINE, PROBLEMS, START_PROBLEM } from "../problems";
 import type { LandingContent } from "./types";
@@ -14,7 +14,7 @@ const DESCRIPTION =
 export const UK_CONTENT: LandingContent = {
   htmlLang: "en",
   meta: { title: TITLE, description: DESCRIPTION, ogLocale: "en_GB", siteName: "ilovelawyer" },
-  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start your case", menu: "Menu" },
+  nav: { how: "How it works", faq: "FAQ", signIn: "Sign in", start: "Start your case", myCases: "My cases", menu: "Menu" },
   checklist: {
     link: "View the preparation guide",
     heading: "Prepare for your first solicitor appointment",
@@ -96,8 +96,6 @@ export const UK_CONTENT: LandingContent = {
     city: "Leeds",
     clientName: "Jane Smith",
     clientFirst: "Jane",
-    credits: "46 credits",
-    topUp: "Top up",
     getLawyer: "Get a lawyer",
     tabs: { interview: "Interview", overview: "Overview", documents: "Documents", lawyer: "Lawyer" },
     composerPlaceholder: "Tell me what's going on…",
@@ -222,6 +220,5 @@ export const UK_CONTENT: LandingContent = {
     privacy: "Privacy",
     refunds: "Refunds",
     supportEmail: SUPPORT_EMAIL,
-    legalNote: OPERATOR_NOTE,
   },
 };

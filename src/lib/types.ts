@@ -27,25 +27,32 @@ export function areasLabel(areas: CaseArea[]) {
 /** The three UK legal systems. A lawyer is qualified in one or more of them. */
 export type UkJurisdiction = "England and Wales" | "Scotland" | "Northern Ireland";
 export const UK_JURISDICTIONS: UkJurisdiction[] = ["England and Wales", "Scotland", "Northern Ireland"];
-/** What the wizard asks: one of the three, or outside the UK (no UK jurisdiction). */
-export type CaseRegion = UkJurisdiction | "OUTSIDE_UK";
+/** What "Which part of the UK?" offers: one of the three. "Outside the UK" isn't offered any more
+ * (there are no lawyers outside the UK to take the case), and the API refuses it. */
+export type CaseRegion = UkJurisdiction;
 
-/** Where a case is: one of the three, outside the UK (the client said so), or "" when nobody has
- * said yet — a case started from the first message begins that way, and it is never read as
- * outside the UK (#973). */
+/** A region kept from before (a saved draft, the wizard's session copy) as one the form can still
+ * show: "OUTSIDE_UK" from when it was offered, or anything else, is "" so the client picks again. */
+export function pickableRegion(value: unknown): CaseRegion | "" {
+  return UK_JURISDICTIONS.find((r) => r === value) ?? "";
+}
+
+/** Where a case is: one of the three, or "" when nobody has said yet. A case started from the first
+ * message begins that way (#973), and so does an older case marked outside the UK: the client is
+ * asked to pick one of the three. */
 export function caseRegion(c: Pick<Case, "ukJurisdiction" | "outsideUk">): CaseRegion | "" {
-  return c.ukJurisdiction ?? (c.outsideUk ? "OUTSIDE_UK" : "");
+  return c.ukJurisdiction ?? "";
 }
 
-/** "Scotland", "Outside the UK", or "Not set". */
+/** "Scotland", "Not set", or "Outside the UK" on an older case marked that way. */
 export function regionLabel(c: Pick<Case, "ukJurisdiction" | "outsideUk">) {
-  const region = caseRegion(c);
-  return region === "OUTSIDE_UK" ? "Outside the UK" : region || tr("Not set");
+  return c.ukJurisdiction ?? (c.outsideUk ? tr("Outside the UK") : tr("Not set"));
 }
 
-/** What to send the API to put a case in `region` (POST or PATCH /api/client/cases). */
-export function regionFields(region: CaseRegion): { ukJurisdiction: UkJurisdiction | null; outsideUk: boolean } {
-  return region === "OUTSIDE_UK" ? { ukJurisdiction: null, outsideUk: true } : { ukJurisdiction: region, outsideUk: false };
+/** What to send the API to put a case in `region` (POST or PATCH /api/client/cases). outsideUk is
+ * always false: it clears the mark from an older case marked outside the UK. */
+export function regionFields(region: CaseRegion): { ukJurisdiction: UkJurisdiction; outsideUk: false } {
+  return { ukJurisdiction: region, outsideUk: false };
 }
 
 export type Side = "CLAIMANT" | "RESPONDENT" | "";
@@ -131,10 +138,10 @@ export interface Case {
   title: string;
   /** One or more, in the list's order. May include one an admin has since switched off. */
   areas: CaseArea[];
-  /** Null when outside the UK or not known yet; outsideUk tells which (caseRegion). */
+  /** Null when not known yet, or on an older case marked outside the UK (outsideUk). */
   ukJurisdiction: UkJurisdiction | null;
-  /** True: the client said it's outside the UK. False with no ukJurisdiction: not known yet. Absent
-   * from an API that predates it. */
+  /** True only on an older case, from when "outside the UK" could be picked (it no longer can).
+   * False with no ukJurisdiction: not known yet. Absent from an API that predates it. */
   outsideUk?: boolean;
   where: string;
   /** What happened and what the client wants (lib/cases/notes.ts). Empty when not given. */
@@ -144,8 +151,9 @@ export interface Case {
   /** What the client can spend on a lawyer. Null: not set ("Not sure"). */
   budget: ClientBudget | null;
   documents: CaseDocument[];
-  /** Chat credits left. Each message to the AI uses one. */
-  credits: number;
+  /** The lawyer chosen for it on Find a lawyer, before any request (#394). Null: none, or one no
+   * longer listed. Absent from an API that predates it. */
+  chosenLawyer?: { id: string; name: string; caseAreas: string[]; qualifiedJurisdictions: UkJurisdiction[] } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -168,10 +176,37 @@ export interface ChatMessage {
    * absent/empty when CW isn't confident enough to suggest any. Assumed field name; CW/#158's
    * payload wasn't landed yet when this was written. Only ever meaningful on the latest AI turn. */
   suggestions?: string[];
+  /** Kept in the client's account and never added to the case (withOffCase). */
+  offCase?: boolean;
+  /** On the client's message: why it, or a part of it, isn't on the case. They can add it (#927). */
+  offCaseReason?: OffCaseReason;
+  /** With "partial": the words left out, empty when only a file was. Missing from an API that can't
+   * say or add them. */
+  leftOut?: string;
+}
+
+/** It reads as a general question, they asked to keep it out, it wasn't clear, or only part went on. */
+export type OffCaseReason = "general" | "private" | "unsure" | "partial";
+
+/** GET messages' `accountMessages`: what was said in the chat but not added to the case. */
+export interface AccountMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  /** On a reply: the client's message it answers. */
+  replyToId?: string;
+  /** Missing from an API older than this app; null on the reply to a message the client added themselves. */
+  offCaseReason?: OffCaseReason | null;
+  /** On the reply to a partly added message: what of the client's words was left out. */
+  leftOut?: string;
+  documentIds?: string[];
+  suggestions?: string[];
+  audioUrl?: string;
+  createdAt: string;
 }
 
 /** POST /api/client/cases/:caseId/messages/:messageId/cancel (the Stop button). CANCELLED means this
- * Stop ended the answer and the message's credit came back; any other status means the answer had
+ * Stop ended the answer; any other status means the answer had
  * already ended and nothing changed. */
 export interface CancelMessageResponse {
   messageId: string;
@@ -201,7 +236,10 @@ export interface IntakeSource {
 
 export interface IntakeItem {
   id: string;
+  /** For something the client said, their exact words: what the sources point to. */
   text: string;
+  /** The same fact worded for the case file. Absent on older files. */
+  display?: string;
   sources: IntakeSource[];
 }
 
@@ -269,9 +307,12 @@ export interface IntakeFormFields {
 }
 
 export interface CaseIntake {
+  basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
-  updates: { allowed: boolean; leftToday: number };
+  /** `budgetReached`: the case has used its AI budget, so the API refuses Update (402) and starts no
+   * automatic re-read. Absent from an API older than client#443. */
+  updates: { allowed: boolean; leftToday: number; budgetReached?: boolean };
   /** AI-written, neutral — always shown labelled as an AI summary, never as settled fact. */
   summary: string | null;
   people: IntakePerson[];

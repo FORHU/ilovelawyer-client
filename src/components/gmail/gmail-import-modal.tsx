@@ -91,7 +91,7 @@ function SearchView({
   const { typed, setTyped, submitted, setSubmitted, filters, setFilters } = state;
   const t = useT();
   // Suggest by AI is the AI's: only where it's open.
-  const aiOpen = useSite().intakeChat === "open";
+  const aiOpen = useSite().additionalAi;
 
   const q = [submitted, ...FILTERS.filter((f) => filters.has(f.id)).map((f) => f.operator)].filter(Boolean).join(" ");
   const canSearch = !requireSearch || submitted.length > 0;

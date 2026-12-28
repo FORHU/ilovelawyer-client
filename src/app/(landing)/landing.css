@@ -92,6 +92,10 @@
   -webkit-backdrop-filter: blur(16px);
   border-bottom-color: var(--line);
 }
+/* The phone header: fully opaque once solid, so body text never shows through behind the logo. */
+.landing-header[data-solid="true"][data-opaque] {
+  background: var(--bg);
+}
 .landing-header :focus-visible {
   outline-color: var(--hc);
 }

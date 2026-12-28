@@ -95,3 +95,8 @@ export function levelOf(samples: Float32Array): number {
   const db = 20 * Math.log10(rms);
   return Math.min(1, Math.max(0, (db + 50) / 40));
 }
+
+/** The PH interface is English. A Filipino device locale selects Filipino dictation. */
+export function spokenLanguage(site: string, interfaceLanguage: string, deviceLocale: string | undefined): string {
+  return site === "PH" && /^(?:fil|tl)(?:-|$)/i.test(deviceLocale ?? "") ? "tl" : interfaceLanguage;
+}

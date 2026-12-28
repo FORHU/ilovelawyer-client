@@ -31,7 +31,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
     t,
   );
 
-  const empties = editableTimeline ? allEmpties.filter(section => section.title !== "Timeline") : allEmpties;
+  const empties = editableTimeline ? allEmpties.filter(section => section.title !== t("Timeline")) : allEmpties;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-14 pt-7 md:px-10">
@@ -56,7 +56,7 @@ export function OverviewDesktop({ c, onOpenDocument, onOpenChat, onOpenLawyer }:
               </p>
             </div>
 
-            <aside aria-label="Next steps" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+            <aside aria-label={t("Next steps")} className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
               {/* The lawyer the client chose first is their next step, so it leads. */}
               <ChosenLawyerCard caseId={c.id} onOpenChat={onOpenChat} onOpenLawyer={onOpenLawyer} />
               <DownloadSummaryButton c={c} />

@@ -3,8 +3,11 @@ import { consultationPreviewKey } from "@/lib/lawyer-requests/api";
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/fetch";
+import { pendingLawyerId } from "@/lib/lawyers/chosen-lawyer";
+import { isCurrentAccount } from "@/lib/store";
 import type { CaseIntake } from "@/lib/types";
-import { correctStory, getIntake, getStoryFacts, startStory } from "./api";
+import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
 import { caseKeys } from "./queries";
 import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
 import { msg } from "@/lib/i18n/msg";
@@ -103,17 +106,58 @@ export function useStoryIntakeQuery(caseId: string | null) {
   });
 }
 
+/** How long to wait before sending a story again. */
+const STORY_RETRY_MS = 1000;
+
+/** Sends the story, and once more when the API failed or couldn't be reached: it may have made the
+ * case before failing to say so, and the same key then gets that case back (#436). An answer that
+ * refuses the story (no consent, too many) stands, and it never goes out under another account. */
+export async function sendStory({ story, key }: { story: string; key: string }): Promise<StoryStarted> {
+  const userId = useSession.getState().user?.id;
+  const lawyerId = pendingLawyerId(userId);
+  try {
+    return await startStory(story, key, lawyerId);
+  } catch (err) {
+    if (!(err instanceof ApiError) || (err.status !== 0 && err.status < 500)) throw err;
+    await new Promise((resolve) => setTimeout(resolve, STORY_RETRY_MS));
+    if (!isCurrentAccount(userId)) throw err;
+    // The first failure is the one to show: the second can be about sending twice.
+    return startStory(story, key, lawyerId).catch(() => Promise.reject(err));
+  }
+}
+
 export function useStartStoryMutation() {
   const queryClient = useQueryClient();
   const userId = useUserId();
   return useMutation({
-    mutationFn: (text: string) => startStory(text),
+    mutationFn: sendStory,
     onSuccess: (started) => {
+      // No case when the story wasn't filed (#387): there's nothing to keep but the reply.
+      if (!started.case) return;
       queryClient.setQueryData(caseKeys.detail(userId, started.case.id), started.case);
-      queryClient.setQueryData(caseKeys.intake(userId, started.case.id), started.intake);
+      if (started.intake) queryClient.setQueryData(caseKeys.intake(userId, started.case.id), started.intake);
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
     },
   });
+}
+
+/** Opens a case from a story that wasn't filed, when the client chooses to. */
+export function useFileStoryMutation() {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: ({ conversationId, turnId }: { conversationId: string; turnId: string }) => fileStoryAsCase(conversationId, turnId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) }),
+  });
+}
+
+/** What the story page shows when the story wasn't filed as a case: the AI's reply to it, and
+ * whether the client can still choose to open a case from it. */
+export function unfiledStoryOf(started: StoryStarted): { reply: string; conversationId: string; turnId: string; canFile: boolean } {
+  const sent = started.accountMessages.find((m) => m.id === started.messageId && m.role === "user");
+  const reply = started.accountMessages.find((m) => m.role === "assistant" && m.replyToId === started.messageId)
+    ?? started.accountMessages.filter((m) => m.role === "assistant").at(-1);
+  return { reply: reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
 }
 
 export function useCorrectStoryMutation(caseId: string | null) {

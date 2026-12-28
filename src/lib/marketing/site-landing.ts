@@ -1,7 +1,6 @@
 import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
 import type { ConsultationChecklistCopy } from "./content/types";
-import { OPERATOR_NOTE } from "./copy";
 
 /**
  * The landing page of a site whose lawyers and AI chat aren't open yet (PH; see lib/tenant/sites.ts).
@@ -18,11 +17,10 @@ export interface SiteLandingCopy {
   checklist: ConsultationChecklistCopy;
   start: string;
   signIn: string;
+  myCases: string;
   features: { title: string; body: string; soon?: boolean }[];
   soon: string;
   disclaimer: string;
-  /** Who runs the site (FORHU Inc.), in the footer. */
-  legalNote: string;
   legal: { label: string; terms: string; privacy: string; refunds: string };
   seo: { title: string; description: string };
 }
@@ -44,14 +42,15 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
     },
     start: "Start your case",
     signIn: "Sign in",
+    myCases: "My cases",
     features: [
       { title: "Your case, in order", body: "Keep the people involved, the dates and your own notes together, one case for each problem." },
       { title: "Your documents, kept safe", body: "Add contracts, letters and photos to your case, and find them again when you need them." },
-      { title: "AI help and lawyers", body: "AI help with your case, and approved lawyers in the Philippines.", soon: true },
+      { title: "Philippine lawyers", body: "Lawyer requests will open on this site later.", soon: true },
+      { title: "Tell your story", body: "Write your story in English or Filipino. You can add details or correct them in chat." },
     ],
     soon: "Coming soon",
     disclaimer: "ilovelawyer is not a law firm and does not give legal advice.",
-    legalNote: OPERATOR_NOTE,
     legal: { label: "Legal", terms: "Terms", privacy: "Privacy", refunds: "Refunds" },
     seo: {
       title: "What to prepare before consulting a lawyer | ilovelawyer Philippines",

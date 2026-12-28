@@ -8,18 +8,18 @@ const PILL_CLASS =
   "mx-0.5 inline-flex items-center gap-0.5 whitespace-normal rounded-full bg-chip px-2 py-0.5 align-[-2px] " +
   "text-[13px] font-medium text-ink hover:bg-chip/70";
 
-/** Renders plain text as-is, and every `[label](url)` in it as a pill-styled external link.
- * Preserves the caller's `whitespace-pre-line` handling of the surrounding text — only inline
- * elements are introduced, so line breaks in the plain-text parts still render normally. */
+/** Only inline elements are used so the caller controls how line breaks are displayed. */
 export function CitationText({ text }: { text: string }) {
   return (
     <>
       {citationSegments(text).map((seg, i) =>
         seg.kind === "text" ? (
           seg.text
+        ) : seg.kind === "strong" ? (
+          <strong key={i}><CitationText text={seg.text} /></strong>
         ) : (
           <a key={i} href={seg.href} target="_blank" rel="noopener noreferrer" className={PILL_CLASS}>
-            {seg.label}
+            <CitationText text={seg.label} />
             <ArrowUpRight size={11} className="shrink-0" />
           </a>
         ),

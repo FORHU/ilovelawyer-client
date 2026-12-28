@@ -4,13 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { returnFromPrivacy } from "@/lib/marketing/privacy-return";
+import { returnFromLegal } from "@/lib/marketing/legal-return";
 import { Responsive } from "@/components/device/responsive";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
 import { LanguageButton, LanguageSegmented } from "@/components/site/language-toggle";
 import { DISCLAIMER, legalSectionId, type LegalSection } from "@/lib/marketing/copy";
 import { landingContentFor } from "@/lib/marketing/content";
+import { siteLandingCopy } from "@/lib/marketing/site-landing";
 import { CopyText } from "./copy-text";
+import { SiteFooter, SiteHeader } from "./site-frame";
+import { AccountLink, StartCaseLink } from "./visitor-links";
+import { SocialLinks } from "./social-links";
 import { useLanguage, useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
 
@@ -66,59 +70,63 @@ function ContentsMobile({ sections }: { sections: LegalSection[] }) {
   );
 }
 
-/** The Terms, Privacy and Refunds pages. `updated` may hold a [placeholder] until the date is set. */
-export function LegalPage({ title, updated, sections, showBack = false }: { title: string; updated: string; sections: LegalSection[]; showBack?: boolean }) {
+/** The Terms, Privacy and Refunds pages. `updated` may hold a [placeholder] until the date is set.
+ * Each has a "Go back" button to the previous page on this site (returnFromLegal), or home. */
+export function LegalPage({ title, updated, sections }: { title: string; updated: string; sections: LegalSection[] }) {
   const router = useRouter();
   const t = useT();
   const { lang } = useLanguage();
   const site = useSite();
+  // PH's own header and footer, the same as on its landing.
+  const own = siteLandingCopy(site.code, lang);
   // The UK disclaimer speaks of the AI and a solicitor. Korea's pages repeat its landing's AI notice, in
-  // the page's language; a site without the AI says only what's true there.
-  const disclaimer =
-    site.code === "KR"
-      ? landingContentFor("KR", lang).footer.disclaimer
-      : site.intakeChat === "open"
-        ? DISCLAIMER
-        : t("ilovelawyer isn't a law firm and doesn't give legal advice.");
+  // the page's language.
+  const disclaimer = site.code === "KR" ? landingContentFor("KR", lang).footer.disclaimer : DISCLAIMER;
   return (
     <div className="flex min-h-svh flex-col bg-(--band) text-(--band-ink)" style={{ backgroundImage: "radial-gradient(50% 30% at 85% 0%, rgba(201,154,46,.14) 0%, rgba(0,0,0,0) 70%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-(--band-ink)/10 bg-(--band)/82 px-4 py-3.5 backdrop-blur-[14px] md:px-8">
-        <Link href="/" className="font-display text-[20px] tracking-[-0.02em]">
-          ilovelawyer
-        </Link>
-        <div className="flex items-center gap-2">
-          {/* The language switch shows only on a site with two languages (KR); the page re-renders in
-              the chosen one, as the landing's does. */}
-          <Responsive
-            desktop={
-              <>
-                <LanguageSegmented tone="band" size="md" />
-                <ThemeSegmented tone="band" size="md" className="mr-1" />
-                <Link href="/login" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]">
-                  {t("Sign in")}
-                </Link>
-              </>
-            }
-            mobile={
-              <>
-                <LanguageButton className="text-(--band-ink)/80! active:bg-(--band-ink)/8!" />
-                <ThemeSegmented tone="band" size="md" />
-              </>
-            }
-          />
-          <Link href="/signup" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
-            {t("Start your case")}
+      {own ? (
+        // On a narrow phone it takes two rows: too much to keep on screen, or for a contents link to clear.
+        <SiteHeader copy={own} className="top-0 z-20 md:sticky border-b border-(--line) bg-(--band)/82 backdrop-blur-[14px]" />
+      ) : (
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-(--band-ink)/10 bg-(--band)/82 px-4 py-3.5 backdrop-blur-[14px] md:px-8">
+          <Link href="/" className="font-display text-[20px] tracking-[-0.02em]">
+            ilovelawyer
           </Link>
-        </div>
-      </header>
+          <div className="flex items-center gap-2">
+            {/* The language switch shows only on a site with two languages (KR); the page re-renders in
+                the chosen one, as the landing's does. */}
+            <Responsive
+              desktop={
+                <>
+                  <LanguageSegmented tone="band" size="md" />
+                  <ThemeSegmented tone="band" size="md" className="mr-1" />
+                  <AccountLink
+                    signIn={t("Sign in")}
+                    myCases={t("My cases")}
+                    data-btn
+                    className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]"
+                  />
+                </>
+              }
+              mobile={
+                <>
+                  <LanguageButton className="text-(--band-ink)/80! active:bg-(--band-ink)/8!" />
+                  <ThemeSegmented tone="band" size="md" />
+                </>
+              }
+            />
+            <StartCaseLink data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
+              {t("Start your case")}
+            </StartCaseLink>
+          </div>
+        </header>
+      )}
 
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[120px] pt-[72px] md:px-8">
         <div className="mb-12 flex flex-col gap-[18px] border-b border-(--band-ink)/12 pb-12">
-          {showBack && (
-            <button type="button" onClick={() => returnFromPrivacy((href) => router.replace(href))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
-              <ArrowLeft size={16} aria-hidden />{t("Go back")}
-            </button>
-          )}
+          <button type="button" onClick={() => returnFromLegal((href) => router.replace(href))} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-(--band-ink)/40 px-4 text-sm">
+            <ArrowLeft size={16} aria-hidden />{t("Go back")}
+          </button>
           <span className={LABEL}>{t("Legal")}</span>
           <h1 className="font-archivo m-0 text-[clamp(48px,8vw,112px)] font-[250] leading-[0.95] tracking-[-0.045em]">{title}</h1>
           <p className="m-0 text-[15px] text-(--band-ink)/78">
@@ -142,16 +150,21 @@ export function LegalPage({ title, updated, sections, showBack = false }: { titl
         />
       </main>
 
-      <footer className="border-t border-(--band-ink)/12 p-8 max-md:px-4">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 text-[14px] text-(--band-ink)/74">
-          <span>{disclaimer}</span>
-          <nav aria-label={t("Legal")} className="flex gap-5">
-            <Link href="/terms">{t("Terms")}</Link>
-            <Link href="/privacy">{t("Privacy")}</Link>
-            <Link href="/refunds">{t("Refunds")}</Link>
-          </nav>
-        </div>
-      </footer>
+      {own ? (
+        <SiteFooter copy={own} />
+      ) : (
+        <footer className="border-t border-(--band-ink)/12 p-8 max-md:px-4">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 text-[14px] text-(--band-ink)/74">
+            <span>{disclaimer}</span>
+            <nav aria-label={t("Legal")} className="flex gap-5">
+              <Link href="/terms">{t("Terms")}</Link>
+              <Link href="/privacy">{t("Privacy")}</Link>
+              <Link href="/refunds">{t("Refunds")}</Link>
+            </nav>
+            <SocialLinks className="-mx-2.5" />
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

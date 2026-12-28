@@ -36,7 +36,7 @@ export function DocumentsDesktop({ c, focusDocumentId, onFocused, onOpenOverview
   const scrollRoot = useRef<HTMLDivElement>(null);
   const [gmailOpen, setGmailOpen] = useState(false);
   const t = useT();
-  const aiOpen = useSite().intakeChat === "open";
+  const aiOpen = useSite().additionalAi;
 
   // The panel always shows a document: the picked one, or else the first in the list.
   const selected = picked ?? visible[0] ?? null;
@@ -265,7 +265,7 @@ function DocumentPanel({
       </div>
       {resolvedGap && (
         <div className="rounded-xl bg-chip px-3 py-2.5 text-xs text-ink-2">
-          Resolves: <span className="text-ink">{resolvedGap.label}</span>
+          {t("Resolves:")} <span className="text-ink">{resolvedGap.label}</span>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">

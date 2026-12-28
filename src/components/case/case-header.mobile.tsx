@@ -1,35 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, TriangleAlert } from "lucide-react";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
-import { cn } from "@/lib/cn";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
-import { useSite } from "@/components/site/site-provider";
-import { usePayment } from "@/lib/payment-store";
+import { cn } from "@/lib/cn";
+import { MainMenuButton } from "@/components/shell/main-menu";
+import { CaseMenuSheet } from "./case-menu-sheet";
+import { Fold } from "./fold";
 import { useCaseActions } from "./use-case-actions";
-import { useCaseCredits } from "./use-case-credits";
 import { useT } from "@/components/site/language-provider";
 
-const CREDITS_TONE = {
-  normal: "border-line bg-subtle text-ink",
-  warning: "border-warn-line bg-warn-bg text-warn-ink",
-  critical: "border-error-line bg-error-bg text-error-ink",
-} as const;
-
-/** The phone's case header: one row (back, title, credits, menu), plus a full-width "Get a lawyer"
- * row only when there is one. The credits chip opens the top-up. A low balance is shown by its
- * colour and by an icon, and the chip's label says so for a screen reader, so colour is not the
- * only sign. */
-export function CaseHeaderMobile({ c }: { c: Case }) {
+/** The phone's case header: one row (back, title, the main menu, the case's own menu), plus a full-width "Get a lawyer"
+ * row only when there is one. `collapsed` (the client has scrolled the tab's content down, #409)
+ * folds it to back, a one-line title and the menus, so the case itself gets the screen. */
+export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?: boolean }) {
   const router = useRouter();
   const { items, modal } = useCaseActions(c);
-  const { percent, status } = useCaseCredits(c);
-  const low = status !== "normal";
+  const [menuOpen, setMenuOpen] = useState(false);
   const t = useT();
-  const kr = useSite().code === "KR";
-  const usage = low && percent !== null ? t(", {percent}% used", { percent }) : "";
 
   return (
     <div className="keyboard-hide shrink-0 border-b border-line px-3 py-2">
@@ -44,29 +34,34 @@ export function CaseHeaderMobile({ c }: { c: Case }) {
           <ArrowLeft size={20} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">
-            {areasLabel(c.areas)}
-            {` · ${c.where || regionLabel(c)}`}
-          </div>
-          <h1 className="line-clamp-2 break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]">{c.title}</h1>
+          <Fold folded={collapsed}>
+            <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">
+              {areasLabel(c.areas)}
+              {` · ${c.where || regionLabel(c)}`}
+            </div>
+          </Fold>
+          <h1 className={cn("break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]", collapsed ? "line-clamp-1" : "line-clamp-2")}>{c.title}</h1>
         </div>
-        {kr ? null : <button
+        <MainMenuButton />
+        <button
           type="button"
-          onClick={() => usePayment.getState().openFor(c.id)}
-          data-tour="case-credits"
+          aria-label={t("More actions")}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          data-tour="case-menu"
+          onClick={() => setMenuOpen(true)}
           data-no-tap
-          aria-label={t("{n} credits left{usage}{low}. Top up", { n: c.credits, usage, low: low ? t(", running low") : "" })}
-          className={cn("flex min-h-11 shrink-0 items-center rounded-full border px-3 text-[13px] font-semibold tabular-nums", CREDITS_TONE[status])}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink-2 active:bg-chip"
         >
-          {low && <TriangleAlert size={13} aria-hidden="true" className="mr-1 shrink-0" />}
-          {c.credits}
-          <span className="ml-1 font-medium">{t("credits")}</span>
-        </button>}
-        <ActionMenu label={t("More actions")} tourId="case-menu" items={items} />
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
       </div>
-      <div className="flex empty:hidden [&:not(:empty)]:mt-2">
-        <GetLawyerAction caseId={c.id} />
-      </div>
+      <Fold folded={collapsed}>
+        <div className="flex empty:hidden [&:not(:empty)]:mt-2">
+          <GetLawyerAction caseId={c.id} />
+        </div>
+      </Fold>
+      <CaseMenuSheet open={menuOpen} title={c.title} items={items} onClose={() => setMenuOpen(false)} />
       {modal}
     </div>
   );
