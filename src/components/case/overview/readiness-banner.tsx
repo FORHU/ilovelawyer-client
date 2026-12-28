@@ -146,10 +146,11 @@ function labelColumns(count: number): string {
 /** What the stale overview offers beside "Your latest message isn't included yet". A site with no
  * interview has nothing for the client to press, so it says the overview updates on its own. "No
  * updates left today" only when today's count is really used up (#443): a run already going
- * (`allowed` false) disables the button without claiming the client ran out. */
+ * (`allowed` false) disables the button without claiming the client ran out. A case past its AI
+ * budget says so, since the API would refuse the press (402) and starts no update by itself. */
 export type UpdateControl =
   | { kind: "automatic" }
-  | { kind: "button"; disabled: boolean; label: "updating" | "update" | "update-count" | "none-left"; leftToday: number };
+  | { kind: "button"; disabled: boolean; label: "updating" | "update" | "update-count" | "none-left" | "budget-reached"; leftToday: number };
 
 export function updateControl({ aiOpen, unlimited, updates, pending }: {
   aiOpen: boolean;
@@ -158,9 +159,10 @@ export function updateControl({ aiOpen, unlimited, updates, pending }: {
   pending: boolean;
 }): UpdateControl {
   if (!aiOpen) return { kind: "automatic" };
+  const budgetReached = !unlimited && updates.budgetReached === true;
   const noneLeft = !unlimited && updates.leftToday <= 0;
-  const label = pending ? "updating" : unlimited ? "update" : noneLeft ? "none-left" : "update-count";
-  return { kind: "button", disabled: pending || !updates.allowed || noneLeft, label, leftToday: updates.leftToday };
+  const label = pending ? "updating" : unlimited ? "update" : budgetReached ? "budget-reached" : noneLeft ? "none-left" : "update-count";
+  return { kind: "button", disabled: pending || !updates.allowed || noneLeft || budgetReached, label, leftToday: updates.leftToday };
 }
 
 function Freshness({
@@ -208,9 +210,11 @@ function Freshness({
               ? t("Updating…")
               : control.label === "update"
                 ? t("Update")
-                : control.label === "none-left"
-                  ? t("No updates left today")
-                  : t("Update · {remaining} left today", { remaining: control.leftToday })}
+                : control.label === "budget-reached"
+                  ? t("This case's AI limit is used up")
+                  : control.label === "none-left"
+                    ? t("No updates left today")
+                    : t("Update · {remaining} left today", { remaining: control.leftToday })}
           </button>
         )}
       </span>

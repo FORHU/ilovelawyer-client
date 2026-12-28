@@ -33,6 +33,16 @@ describe("updateControl", () => {
       .toEqual({ kind: "button", disabled: false, label: "update", leftToday: 0 });
   });
 
+  it("says the case's AI limit is used up, and disables Update, once the API reports the budget reached", () => {
+    expect(updateControl({ aiOpen: true, unlimited: false, updates: { allowed: true, leftToday: 5, budgetReached: true }, pending: false }))
+      .toEqual({ kind: "button", disabled: true, label: "budget-reached", leftToday: 5 });
+  });
+
+  it("ignores the budget on KR, which has none", () => {
+    expect(updateControl({ aiOpen: true, unlimited: true, updates: { allowed: true, leftToday: 5, budgetReached: true }, pending: false }))
+      .toMatchObject({ disabled: false, label: "update" });
+  });
+
   it("offers no button on a site with no interview, and says the overview updates on its own", () => {
     expect(updateControl({ aiOpen: false, unlimited: false, updates: fresh, pending: false })).toEqual({ kind: "automatic" });
   });

@@ -296,7 +296,9 @@ export interface CaseIntake {
   basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
-  updates: { allowed: boolean; leftToday: number };
+  /** `budgetReached`: the case has used its AI budget, so the API refuses Update (402) and starts no
+   * automatic re-read. Absent from an API older than client#443. */
+  updates: { allowed: boolean; leftToday: number; budgetReached?: boolean };
   /** AI-written, neutral — always shown labelled as an AI summary, never as settled fact. */
   summary: string | null;
   people: IntakePerson[];
