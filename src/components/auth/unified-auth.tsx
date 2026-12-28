@@ -90,7 +90,8 @@ export function UnifiedAuth() {
   const googleLinkMutation = useGoogleLinkMutation();
   const { data: sessionStatus } = useRestoreSessionQuery();
 
-  const [tab, setTab] = useState<Tab>(() => tabFromParam(searchParams.get("tab")));
+  const askedTab = tabFromParam(searchParams.get("tab"));
+  const [tab, setTab] = useState<Tab>(askedTab);
   // The new-client sign-up opens on its one-tap choices; "Continue with email" opens the form.
   const [emailOpen, setEmailOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +155,15 @@ export function UnifiedAuth() {
   useEffect(() => {
     if (sessionStatus === "signedIn") router.replace(signedInPath());
   }, [sessionStatus, router]);
+
+  // Next keeps this page mounted but hidden after a visit, so a link here (Sign in, then Start a case)
+  // can bring it back asking for another tab. What's typed stays.
+  const [lastAsked, setLastAsked] = useState(askedTab);
+  if (askedTab !== lastAsked) {
+    setLastAsked(askedTab);
+    setTab(askedTab);
+    if (askedTab !== tab) clearMessages();
+  }
 
   function clearMessages() {
     setError(null);
@@ -429,7 +439,7 @@ export function UnifiedAuth() {
 
   const otpComplete = otpDigits.every((d) => d !== "");
 
-  // Reached from the new-client Welcome (/start): the same sign-up, worded as step 1 of 2, with
+  // The new-client flow (/signup on a story-first site): the same sign-up, worded as step 1 of 2, with
   // Google first.
   const onboarding = tab === "signup" && searchParams.get("flow") === "start" && site.storyIntake === "open";
 

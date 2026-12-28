@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_CASE_PATH, ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath } from "../after-sign-in";
+import { FIRST_CASE_PATH, ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath, signUpPath, startCasePath } from "../after-sign-in";
 
 describe("afterSignInPath", () => {
   it("takes an account made just now on to the privacy step, where the site has the story-first way in", () => {
@@ -25,5 +25,24 @@ describe("afterSignInPath", () => {
 
   it("lands as a returning client when the cases couldn't be checked", () => {
     expect(afterSignInPath({ isNewAccount: false, hasCases: null, storyIntake: true, searchText: null })).toBe(SIGNED_IN_PATH);
+  });
+});
+
+describe("startCasePath", () => {
+  it("opens a new case for a signed-in client, and sign-up for anyone else", () => {
+    expect(startCasePath(true)).toBe(FIRST_CASE_PATH);
+    expect(startCasePath(false)).toBe("/signup");
+  });
+});
+
+describe("signUpPath", () => {
+  it("takes a client who is signed in already on to a new case", () => {
+    expect(signUpPath({ hasSession: true, storyIntake: true })).toBe(FIRST_CASE_PATH);
+    expect(signUpPath({ hasSession: true, storyIntake: false })).toBe(FIRST_CASE_PATH);
+  });
+
+  it("opens the sign-up tab itself for anyone else, as the new-client flow's first step where there is one", () => {
+    expect(signUpPath({ hasSession: false, storyIntake: true })).toBe("/login?tab=signup&flow=start");
+    expect(signUpPath({ hasSession: false, storyIntake: false })).toBe("/login?tab=signup");
   });
 });

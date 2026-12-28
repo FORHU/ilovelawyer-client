@@ -17,6 +17,7 @@ export interface SiteLandingCopy {
   checklist: ConsultationChecklistCopy;
   start: string;
   signIn: string;
+  myCases: string;
   features: { title: string; body: string; soon?: boolean }[];
   soon: string;
   disclaimer: string;
@@ -41,6 +42,7 @@ const COPY: Partial<Record<TenantCode, Partial<Record<Lang, SiteLandingCopy>>>> 
     },
     start: "Start your case",
     signIn: "Sign in",
+    myCases: "My cases",
     features: [
       { title: "Your case, in order", body: "Keep the people involved, the dates and your own notes together, one case for each problem." },
       { title: "Your documents, kept safe", body: "Add contracts, letters and photos to your case, and find them again when you need them." },

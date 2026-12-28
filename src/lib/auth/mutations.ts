@@ -27,7 +27,7 @@ import {
   type AuthResponse,
 } from "./api";
 import { useSession } from "./session";
-import { readSearchText } from "@/lib/marketing/search-prefill";
+import { clearSearchText, readSearchText } from "@/lib/marketing/search-prefill";
 import { useSite } from "@/components/site/site-provider";
 import { ONBOARDING_PRIVACY_PATH, SIGNED_IN_PATH, afterSignInPath } from "./after-sign-in";
 import { hasAnyCase } from "./has-any-case";
@@ -192,6 +192,7 @@ export function useResetPasswordMutation() {
 
 /** Drops everything of the account this browser holds: its local data and every cached query. */
 function clearAccountData(queryClient: QueryClient) {
+  clearSearchText();
   clearConfirmations();
   useApp.getState().signOut();
   useWizard.getState().claimFor("");

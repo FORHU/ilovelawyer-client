@@ -11,6 +11,7 @@ import { LanguageButton, LanguageSegmented } from "@/components/site/language-to
 import { DISCLAIMER, legalSectionId, type LegalSection } from "@/lib/marketing/copy";
 import { landingContentFor } from "@/lib/marketing/content";
 import { CopyText } from "./copy-text";
+import { AccountLink, StartCaseLink } from "./visitor-links";
 import { SocialLinks } from "./social-links";
 import { useLanguage, useT } from "@/components/site/language-provider";
 import { useSite } from "@/components/site/site-provider";
@@ -96,9 +97,12 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
               <>
                 <LanguageSegmented tone="band" size="md" />
                 <ThemeSegmented tone="band" size="md" className="mr-1" />
-                <Link href="/login" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]">
-                  {t("Sign in")}
-                </Link>
+                <AccountLink
+                  signIn={t("Sign in")}
+                  myCases={t("My cases")}
+                  data-btn
+                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]"
+                />
               </>
             }
             mobile={
@@ -108,9 +112,9 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
               </>
             }
           />
-          <Link href="/signup" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
+          <StartCaseLink data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
             {t("Start your case")}
-          </Link>
+          </StartCaseLink>
         </div>
       </header>
 

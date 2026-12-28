@@ -14,7 +14,7 @@ import { addStoryToNotes, KR_HAPPENED_MAX, NOTES_FIELD_MAX } from "@/lib/cases/n
 import { startStoryUploads } from "@/lib/cases/story-uploads";
 import { useRefreshStoryCase } from "@/lib/cases/story";
 import { StoryIntake } from "@/components/story/story-intake";
-import { readSearchText } from "@/lib/marketing/search-prefill";
+import { bringsStory, readSearchText } from "@/lib/marketing/search-prefill";
 import { NewCaseForm } from "@/components/wizard/new-case-form";
 import { useSession } from "@/lib/auth/session";
 import { sendMessage } from "@/lib/cases/api";
@@ -39,7 +39,7 @@ import { pendingLawyerId, useChosenLawyer } from "@/lib/lawyers/chosen-lawyer";
 import { useSensitiveInfoGate } from "@/lib/consent/sensitive-info";
 import { isCurrentAccount } from "@/lib/store";
 import { toast } from "@/lib/toast";
-import { useWizard } from "@/lib/wizard-store";
+import { startNewCase, useWizard } from "@/lib/wizard-store";
 import { pickableRegion, type Case } from "@/lib/types";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
@@ -157,6 +157,12 @@ function NewCase() {
       await Promise.all([useWizard.persist.rehydrate(), loadDrafts()]);
       if (!live) return;
       useWizard.getState().claimFor(userId);
+      // A story brought from the landing page mustn't land on the draft this tab was on, which stays
+      // under Drafts.
+      if (bringsStory(modeNow.current)) {
+        useWizard.setState({ draftId: null });
+        useWizard.getState().reset();
+      }
       let id = useWizard.getState().draftId;
       const saved = id ? useDrafts.getState().drafts[id] : undefined;
       if (saved?.ownerId === userId) {
@@ -365,6 +371,7 @@ function NewCase() {
               save();
               setChatStart(chatState.current);
               setMode("chat");
+              if (bringsStory("chat")) startNewCase();
             }
           : undefined
       }

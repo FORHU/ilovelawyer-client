@@ -7,6 +7,7 @@ import { landingAccountLinks } from "@/lib/marketing/landing-nav";
 import type { HeaderViewProps } from "./header";
 import { useLandingContent } from "./landing-content";
 import { useHeaderMenu } from "./use-header-menu";
+import { StartCaseLink } from "./visitor-links";
 
 /** Every control in the bar stands 36px tall, the nav links on the left included, so the row reads
  * as one line. */
@@ -43,9 +44,9 @@ export function LandingHeaderDesktop({ solid, signedIn, onAnchor, headerRef }: H
         <Link href={account.href} data-btn className={`${PILL} border border-(--hbd)`}>
           {account.label}
         </Link>
-        <Link href={start.href} data-btn className={`landing-cta ${PILL} bg-(--hb) font-medium transition-opacity duration-160 hover:opacity-85`}>
+        <StartCaseLink data-btn className={`landing-cta ${PILL} bg-(--hb) font-medium transition-opacity duration-160 hover:opacity-85`}>
           {start.label}
-        </Link>
+        </StartCaseLink>
         <SettingsMenu label={nav.menu} />
       </div>
     </header>
