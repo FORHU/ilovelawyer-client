@@ -310,6 +310,9 @@ export interface CaseIntake {
   basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
+  /** KR: the text isn't fully in the app's language yet. PENDING while the API translates it, FAILED when
+   * that didn't work this time; lines without a translation come as they were written. */
+  translation?: "PENDING" | "FAILED";
   updates: { allowed: boolean; leftToday: number };
   /** AI-written, neutral — always shown labelled as an AI summary, never as settled fact. */
   summary: string | null;

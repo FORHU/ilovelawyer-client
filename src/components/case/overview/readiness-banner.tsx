@@ -102,6 +102,7 @@ export function ReadinessBanner({
       </div>
 
       <div className="flex min-w-[240px] flex-[1_1_240px] flex-col items-start gap-2.5">
+        <Translating intake={intake} />
         <Freshness
           intake={intake}
           canUpdate={canUpdate}
@@ -140,6 +141,20 @@ function labelColumns(count: number): string {
   if (count === 5) return "@min-[34rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
   if (count === 6) return "@min-[40rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
   return "@min-[48rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
+}
+
+/** The Overview is in another language than the app, and is being put into it (KR). */
+function Translating({ intake }: { intake: CaseIntake }) {
+  const t = useT();
+  if (!intake.translation || intake.status === "RUNNING") return null;
+  return (
+    <span role="status" className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+      {intake.translation === "PENDING" && <span className="size-[7px] animate-pulse rounded-full bg-gold" aria-hidden />}
+      {intake.translation === "PENDING"
+        ? t("Translating your overview…")
+        : t("We couldn't translate your overview just now, so some of it is shown as it was written.")}
+    </span>
+  );
 }
 
 function Freshness({

@@ -8,6 +8,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ApiError } from "@/lib/api/fetch";
 import { SiteProvider } from "@/components/site/site-provider";
 import { LanguageProvider } from "@/components/site/language-provider";
+import { useRefetchOnLanguageSwitch } from "@/lib/cases/app-language";
 import { useSiteTheme } from "@/lib/theme";
 import { PagePullToRefresh } from "@/components/shell/pull-to-refresh";
 
@@ -43,6 +44,11 @@ function LegalRouteTracker() {
   return null;
 }
 
+function LanguageSwitchRefetch() {
+  useRefetchOnLanguageSwitch();
+  return null;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   // Light / dark mode on every page (lib/theme.ts).
   useSiteTheme();
@@ -53,6 +59,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       </Suspense>
       <SiteProvider>
         <LanguageProvider>
+          <LanguageSwitchRefetch />
           {children}
           {/* Pull down to refresh on every page outside the signed-in shell (sign in, sign up, recover…). */}
           <PagePullToRefresh />
