@@ -32,13 +32,15 @@ export function ReadinessBanner({
   const fromApi = !intake.basics?.length && !!intake.completeness?.criteria.length;
   const lawyerReady = intake.completeness?.ready === true;
   const criteria = fromApi ? intake.completeness!.criteria : intake.basics ?? caseBasics(c, intake, site.regionQuestion);
-  // Updating the overview is the AI's job, so a site whose AI isn't open has no Update.
-  const aiOpen = site.additionalAi;
+  // The overview is read from the interview, so Update and "Continue the interview" go with the
+  // site's intake chat, as the Overview itself does (overview.desktop/mobile) and as the API's own
+  // guard on Update does (requireClientIntake). Not `additionalAi`: PH has the interview without
+  // the extra AI, and gating on that left every PH case with a dead button (#443).
+  const aiOpen = site.intakeChat === "open";
   const met = criteria.filter((cr) => cr.met).length;
   const left = criteria.length - met;
   // KR has no daily limit on updates (#291), so there's no count to show or run out of.
   const unlimited = site.code === "KR";
-  const canUpdate = aiOpen && intake.updates.allowed && (unlimited || intake.updates.leftToday > 0);
   const t = useT();
 
   return (
@@ -104,8 +106,7 @@ export function ReadinessBanner({
       <div className="flex min-w-[240px] flex-[1_1_240px] flex-col items-start gap-2.5">
         <Freshness
           intake={intake}
-          canUpdate={canUpdate}
-          unlimited={unlimited}
+          control={updateControl({ aiOpen, unlimited, updates: intake.updates, pending: updatePending })}
           updatePending={updatePending}
           onUpdate={onUpdate}
         />
@@ -142,16 +143,34 @@ function labelColumns(count: number): string {
   return "@min-[48rem]:grid-cols-[repeat(var(--readiness-cols),minmax(0,1fr))]";
 }
 
+/** What the stale overview offers beside "Your latest message isn't included yet". A site with no
+ * interview has nothing for the client to press, so it says the overview updates on its own. "No
+ * updates left today" only when today's count is really used up (#443): a run already going
+ * (`allowed` false) disables the button without claiming the client ran out. */
+export type UpdateControl =
+  | { kind: "automatic" }
+  | { kind: "button"; disabled: boolean; label: "updating" | "update" | "update-count" | "none-left"; leftToday: number };
+
+export function updateControl({ aiOpen, unlimited, updates, pending }: {
+  aiOpen: boolean;
+  unlimited: boolean;
+  updates: CaseIntake["updates"];
+  pending: boolean;
+}): UpdateControl {
+  if (!aiOpen) return { kind: "automatic" };
+  const noneLeft = !unlimited && updates.leftToday <= 0;
+  const label = pending ? "updating" : unlimited ? "update" : noneLeft ? "none-left" : "update-count";
+  return { kind: "button", disabled: pending || !updates.allowed || noneLeft, label, leftToday: updates.leftToday };
+}
+
 function Freshness({
   intake,
-  canUpdate,
-  unlimited,
+  control,
   updatePending,
   onUpdate,
 }: {
   intake: CaseIntake;
-  canUpdate: boolean;
-  unlimited: boolean;
+  control: UpdateControl;
   updatePending: boolean;
   onUpdate: () => void;
 }) {
@@ -175,21 +194,25 @@ function Freshness({
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-warn-ink">
         <span className="size-[7px] rounded-full bg-[#b7860b]" aria-hidden />
         {t("Your latest message isn't included yet")}
-        <button
-          type="button"
-          onClick={onUpdate}
-          disabled={updatePending || !canUpdate}
-          data-no-tap
-          className="h-7 rounded-full border border-warn-line bg-warn-bg px-3 text-xs font-semibold disabled:opacity-40 max-md:h-11 max-md:px-4"
-        >
-          {updatePending
-            ? t("Updating…")
-            : unlimited
-              ? t("Update")
-              : canUpdate
-              ? t("Update · {remaining} left today", { remaining: intake.updates.leftToday })
-              : t("No updates left today")}
-        </button>
+        {control.kind === "automatic" ? (
+          <span className="text-ink-2">{t("Your overview updates on its own")}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={onUpdate}
+            disabled={control.disabled}
+            data-no-tap
+            className="h-7 rounded-full border border-warn-line bg-warn-bg px-3 text-xs font-semibold disabled:opacity-40 max-md:h-11 max-md:px-4"
+          >
+            {control.label === "updating"
+              ? t("Updating…")
+              : control.label === "update"
+                ? t("Update")
+                : control.label === "none-left"
+                  ? t("No updates left today")
+                  : t("Update · {remaining} left today", { remaining: control.leftToday })}
+          </button>
+        )}
       </span>
     );
   }
