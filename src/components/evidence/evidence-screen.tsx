@@ -17,6 +17,7 @@ import { SOURCE_ACCEPT, SOURCE_ACTION, checklistOf, evidenceErrorMessage, type E
 import type { CaseDocument } from "@/lib/types";
 import { GmailImportModal } from "@/components/gmail/gmail-import-modal";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
+import { MainMenuButton } from "@/components/shell/main-menu";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { FailedIcon, failureMessage } from "@/components/case/document-row";
@@ -44,7 +45,10 @@ export function EvidenceScreen({ caseId }: { caseId: string }) {
         aside={
           // A phone has no room for Your case beside the proof: its line opens it.
           mobile ? (
-            <CaseSheetButton caseId={caseId} onEvidence />
+            <div className="flex items-center gap-1">
+              <CaseSheetButton caseId={caseId} onEvidence />
+              <MainMenuButton />
+            </div>
           ) : (
             <span className="text-[13.5px] font-medium text-ink-2 tabular-nums">{t("{count} added", { count: e.documents.length })}</span>
           )

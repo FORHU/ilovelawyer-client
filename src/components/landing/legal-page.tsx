@@ -10,7 +10,9 @@ import { ThemeSegmented } from "@/components/site/theme-toggle";
 import { LanguageButton, LanguageSegmented } from "@/components/site/language-toggle";
 import { DISCLAIMER, legalSectionId, type LegalSection } from "@/lib/marketing/copy";
 import { landingContentFor } from "@/lib/marketing/content";
+import { siteLandingCopy } from "@/lib/marketing/site-landing";
 import { CopyText } from "./copy-text";
+import { SiteFooter, SiteHeader } from "./site-frame";
 import { AccountLink, StartCaseLink } from "./visitor-links";
 import { SocialLinks } from "./social-links";
 import { useLanguage, useT } from "@/components/site/language-provider";
@@ -75,48 +77,50 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
   const t = useT();
   const { lang } = useLanguage();
   const site = useSite();
+  // PH's own header and footer, the same as on its landing.
+  const own = siteLandingCopy(site.code, lang);
   // The UK disclaimer speaks of the AI and a solicitor. Korea's pages repeat its landing's AI notice, in
-  // the page's language; a site without the AI says only what's true there.
-  const disclaimer =
-    site.code === "KR"
-      ? landingContentFor("KR", lang).footer.disclaimer
-      : site.code === "UK"
-        ? DISCLAIMER
-        : t("ilovelawyer isn't a law firm and doesn't give legal advice.");
+  // the page's language.
+  const disclaimer = site.code === "KR" ? landingContentFor("KR", lang).footer.disclaimer : DISCLAIMER;
   return (
     <div className="flex min-h-svh flex-col bg-(--band) text-(--band-ink)" style={{ backgroundImage: "radial-gradient(50% 30% at 85% 0%, rgba(201,154,46,.14) 0%, rgba(0,0,0,0) 70%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-(--band-ink)/10 bg-(--band)/82 px-4 py-3.5 backdrop-blur-[14px] md:px-8">
-        <Link href="/" className="font-display text-[20px] tracking-[-0.02em]">
-          ilovelawyer
-        </Link>
-        <div className="flex items-center gap-2">
-          {/* The language switch shows only on a site with two languages (KR); the page re-renders in
-              the chosen one, as the landing's does. */}
-          <Responsive
-            desktop={
-              <>
-                <LanguageSegmented tone="band" size="md" />
-                <ThemeSegmented tone="band" size="md" className="mr-1" />
-                <AccountLink
-                  signIn={t("Sign in")}
-                  myCases={t("My cases")}
-                  data-btn
-                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]"
-                />
-              </>
-            }
-            mobile={
-              <>
-                <LanguageButton className="text-(--band-ink)/80! active:bg-(--band-ink)/8!" />
-                <ThemeSegmented tone="band" size="md" />
-              </>
-            }
-          />
-          <StartCaseLink data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
-            {t("Start your case")}
-          </StartCaseLink>
-        </div>
-      </header>
+      {own ? (
+        // On a narrow phone it takes two rows: too much to keep on screen, or for a contents link to clear.
+        <SiteHeader copy={own} className="top-0 z-20 md:sticky border-b border-(--line) bg-(--band)/82 backdrop-blur-[14px]" />
+      ) : (
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-(--band-ink)/10 bg-(--band)/82 px-4 py-3.5 backdrop-blur-[14px] md:px-8">
+          <Link href="/" className="font-display text-[20px] tracking-[-0.02em]">
+            ilovelawyer
+          </Link>
+          <div className="flex items-center gap-2">
+            {/* The language switch shows only on a site with two languages (KR); the page re-renders in
+                the chosen one, as the landing's does. */}
+            <Responsive
+              desktop={
+                <>
+                  <LanguageSegmented tone="band" size="md" />
+                  <ThemeSegmented tone="band" size="md" className="mr-1" />
+                  <AccountLink
+                    signIn={t("Sign in")}
+                    myCases={t("My cases")}
+                    data-btn
+                    className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--band-ink)/70 px-4 text-[14px]"
+                  />
+                </>
+              }
+              mobile={
+                <>
+                  <LanguageButton className="text-(--band-ink)/80! active:bg-(--band-ink)/8!" />
+                  <ThemeSegmented tone="band" size="md" />
+                </>
+              }
+            />
+            <StartCaseLink data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--band-ink) px-4 text-[14px] font-medium text-(--band)!">
+              {t("Start your case")}
+            </StartCaseLink>
+          </div>
+        </header>
+      )}
 
       <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[120px] pt-[72px] md:px-8">
         <div className="mb-12 flex flex-col gap-[18px] border-b border-(--band-ink)/12 pb-12">
@@ -146,17 +150,21 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
         />
       </main>
 
-      <footer className="border-t border-(--band-ink)/12 p-8 max-md:px-4">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 text-[14px] text-(--band-ink)/74">
-          <span>{disclaimer}</span>
-          <nav aria-label={t("Legal")} className="flex gap-5">
-            <Link href="/terms">{t("Terms")}</Link>
-            <Link href="/privacy">{t("Privacy")}</Link>
-            <Link href="/refunds">{t("Refunds")}</Link>
-          </nav>
-          <SocialLinks className="-mx-2.5" />
-        </div>
-      </footer>
+      {own ? (
+        <SiteFooter copy={own} />
+      ) : (
+        <footer className="border-t border-(--band-ink)/12 p-8 max-md:px-4">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 text-[14px] text-(--band-ink)/74">
+            <span>{disclaimer}</span>
+            <nav aria-label={t("Legal")} className="flex gap-5">
+              <Link href="/terms">{t("Terms")}</Link>
+              <Link href="/privacy">{t("Privacy")}</Link>
+              <Link href="/refunds">{t("Refunds")}</Link>
+            </nav>
+            <SocialLinks className="-mx-2.5" />
+          </div>
+        </footer>
+      )}
     </div>
   );
 }
