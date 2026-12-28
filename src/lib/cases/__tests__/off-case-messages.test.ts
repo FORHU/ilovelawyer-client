@@ -34,4 +34,25 @@ describe("withOffCase", () => {
     expect(shown.map((m) => [m.id, m.role, !!m.replyUnavailable])).toEqual([["u1", "user", false], ["a1", "ai", true]]);
     expect("replyUnavailable" in shown[0]).toBe(false);
   });
+
+  it("says why once, on the client's message and never on the reply", () => {
+    const reason = (over: Partial<AccountMessage>) => ({ ...kept("u2", 3), ...over });
+    const shown = withOffCase([row("u1", 1)], [
+      reason({ offCaseReason: "general" }),
+      { ...kept("a2", 4, "assistant"), replyToId: "u2", offCaseReason: "general" },
+      { ...kept("a1", 2, "assistant"), replyToId: "u1", offCaseReason: "partial", leftOut: "private words" },
+    ]);
+    expect(shown[0].leftOut).toBe("private words");
+    expect(shown.map((m) => [m.id, m.offCaseReason, !!m.offCase])).toEqual([["u1", "partial", false], ["a1", undefined, true], ["u2", "general", true], ["a2", undefined, true]]);
+  });
+
+  it("still says a message was partly added with an API that gives no reason, but not what was left out", () => {
+    const [u1] = withOffCase([row("u1", 1)], [{ ...kept("a1", 2, "assistant"), replyToId: "u1" }]);
+    expect([u1.offCaseReason, u1.leftOut, u1.offCase]).toEqual(["partial", undefined, undefined]);
+  });
+
+  it("says nothing on a message the client added themselves", () => {
+    const shown = withOffCase([row("u1", 1)], [{ ...kept("a1", 2, "assistant"), replyToId: "u1", offCaseReason: null }]);
+    expect(shown.map((m) => m.offCaseReason)).toEqual([undefined, undefined]);
+  });
 });

@@ -182,13 +182,27 @@ export interface ChatMessage {
    * client's message (and its files) was recorded (ilovelawyer-api #926). Shown as a muted line
    * under their message, never as a reply (isRecordedNote). */
   replyUnavailable?: boolean;
+  /** On the client's message: why it, or a part of it, isn't on the case. They can add it (#927). */
+  offCaseReason?: OffCaseReason;
+  /** With "partial": the words left out, empty when only a file was. Missing from an API that can't
+   * say or add them. */
+  leftOut?: string;
 }
+
+/** It reads as a general question, they asked to keep it out, it wasn't clear, or only part went on. */
+export type OffCaseReason = "general" | "private" | "unsure" | "partial";
 
 /** GET messages' `accountMessages`: what was said in the chat but not added to the case. */
 export interface AccountMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  /** On a reply: the client's message it answers. */
+  replyToId?: string;
+  /** Missing from an API older than this app; null on the reply to a message the client added themselves. */
+  offCaseReason?: OffCaseReason | null;
+  /** On the reply to a partly added message: what of the client's words was left out. */
+  leftOut?: string;
   documentIds?: string[];
   suggestions?: string[];
   audioUrl?: string;
@@ -302,7 +316,9 @@ export interface CaseIntake {
   basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
-  updates: { allowed: boolean; leftToday: number };
+  /** `budgetReached`: the case has used its AI budget, so the API refuses Update (402) and starts no
+   * automatic re-read. Absent from an API older than client#443. */
+  updates: { allowed: boolean; leftToday: number; budgetReached?: boolean };
   /** AI-written, neutral — always shown labelled as an AI summary, never as settled fact. */
   summary: string | null;
   people: IntakePerson[];

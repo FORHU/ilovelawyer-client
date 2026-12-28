@@ -116,6 +116,12 @@ export function stillWorking(docs: Pick<CaseDocument, "status" | "note" | "noteB
   });
 }
 
+/** Changes when a document is read, noted or removed: a suggestion may be filled by then (the API
+ * matches a document to one as it drafts its note), so the suggestions are worth reading again. */
+export function documentsRead(docs: Pick<CaseDocument, "id" | "status" | "noteBy">[]): string {
+  return docs.map((d) => `${d.id}:${d.status}:${d.noteBy ?? ""}`).sort().join("|");
+}
+
 /** The button a suggestion's card shows, by how it's best added: photos and files open the file
  * picker, emails open Gmail, and a memo opens the recorder. */
 export const SOURCE_ACTION: Record<EvidenceSource, string> = {
@@ -169,7 +175,8 @@ export function checklistOf(input: { questions: QuestionsState | null | undefine
       ? { label: msg("Proof"), value: msg("1 document"), tone: "ok" }
       : { label: msg("Proof"), value: msg("{count} documents"), vars: { count: input.documents }, tone: input.documents ? "ok" : "neutral" },
   );
-  const notAdded = input.evidence ? input.evidence.suggestions.filter((s) => s.state !== "ADDED").length : 0;
+  // Only what the client said they don't have: one they just haven't added says nothing (api#930).
+  const notAdded = input.evidence ? input.evidence.suggestions.filter((s) => s.state === "DISMISSED").length : 0;
   if (notAdded) rows.push({ label: msg("Not added"), value: msg("{count} for your lawyer to ask about"), vars: { count: notAdded }, tone: "neutral" });
   return rows;
 }
@@ -183,7 +190,7 @@ function useUserId() {
 export const evidenceKey = caseKeys.evidence;
 /** The plain read's own entry, kept apart from evidenceKey (whose read writes the suggestions). */
 export const evidenceStatusKey = caseKeys.evidenceStatus;
-const missingEvidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "missing-evidence", caseId] as const;
+export const missingEvidenceKey = (userId: string | undefined, caseId: string) => [...caseKeys.all(userId), "missing-evidence", caseId] as const;
 
 /** The case's suggestions. The first read writes them (one AI call), so it isn't repeated on focus. */
 export function useEvidenceQuery(caseId: string) {
@@ -193,6 +200,8 @@ export function useEvidenceQuery(caseId: string) {
     queryFn: () => loadEvidence(caseId),
     enabled: !!userId,
     staleTime: Infinity,
+    // Read again on coming back: a document may have filled one meanwhile.
+    refetchOnMount: "always",
     refetchOnWindowFocus: false,
     retry: (count, err) => count < 1 && !(err instanceof ApiError && err.status < 500),
   });

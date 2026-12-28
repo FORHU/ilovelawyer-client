@@ -110,7 +110,7 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                     {m.replyStatus === "CANCELLED" && (
                       <div className="text-[12px] text-muted">{t("You stopped this answer.")}</div>
                     )}
-                    <OffCaseNote m={m} />
+                    <OffCaseNote m={m} consultation={consultation} />
                   </div>
                   <DeleteConfirm m={m} consultation={consultation} />
                 </div>
@@ -123,7 +123,6 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
                         <CitationText text={m.text} />
                       </div>
                       {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-                      <OffCaseNote m={m} />
                       <div className="flex items-center justify-between gap-3">
                         <div className="text-xs text-muted">{t("I collect your information and put it in order for a lawyer. I can’t give legal advice.")}</div>
                         <MessageMenu m={m} consultation={consultation} />
