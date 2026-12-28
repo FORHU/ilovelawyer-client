@@ -140,6 +140,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
 ];
 
+/** Whether AI credits bought in the past expire, one line the UK and Philippine Refunds Policies share
+ * (#446, chosen 28 Dec 2026). It matches the API, which never expires a case's credits. */
+export const CREDIT_EXPIRY = "Credits don't expire.";
+
+/** The UK site's Refunds Policy (the Philippine one is in ./refunds-ph.ts, Korea's in ./refunds-kr.ts). */
 export const REFUNDS_SECTIONS: LegalSection[] = [
   {
     title: "1. Who this covers",
@@ -155,11 +160,11 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   },
   {
     title: "4. AI credits bought in the past",
-    blocks: ["Unused credits can be refunded within 14 days of purchase. Credits that have been used cannot be refunded. [DECISION: whether credits expire and when.]"],
+    blocks: [`Unused credits can be refunded within 14 days of purchase. Credits that have been used cannot be refunded. ${CREDIT_EXPIRY}`],
   },
   {
     title: "5. Paying your solicitor",
-    blocks: ["You pay your solicitor directly. Contact your solicitor about a refund of legal fees. If you need help with an earlier payment collected by ilovelawyer, contact our support team."],
+    blocks: [`You pay your solicitor directly. Contact your solicitor about a refund of legal fees. For help with any other past payment to ilovelawyer, email ${SUPPORT_EMAIL}.`],
   },
   {
     title: "6. If something went wrong",
@@ -168,7 +173,7 @@ export const REFUNDS_SECTIONS: LegalSection[] = [
   { title: "7. How refunds are paid", blocks: ["Refunds go back to the original payment method without undue delay, and within 14 days of you telling us you are cancelling. For any other refund, the 14 days run from the day we agree it."] },
   {
     title: "8. Complaints",
-    blocks: [`If you are unhappy with how we handled your refund, contact ${SUPPORT_EMAIL}. You can also use [ADR scheme, if any]. Complaints about a solicitor's service go to the solicitor first, and then to the Legal Ombudsman.`],
+    blocks: [`If you are unhappy with how we handled your refund, contact ${SUPPORT_EMAIL}. We don't use an alternative dispute resolution (ADR) scheme. Complaints about a solicitor's service go to the solicitor first. If you are still unhappy, you can then go to the body for the part of the UK where your solicitor practises: the Legal Ombudsman in England and Wales, the Scottish Legal Complaints Commission in Scotland, or the Law Society of Northern Ireland in Northern Ireland.`],
   },
 ];
 

@@ -24,6 +24,16 @@ export interface ClientTerms {
 }
 
 const EFFECTIVE = "Effective Date: October 20, 2026.";
+/** The UK site writes its dates day first, as the rest of its pages do (#446). */
+const EFFECTIVE_UK = "Effective Date: 20 October 2026.";
+
+/** Who Section 02 says can take a look at a case (its {ASK_A_LAWYER}): "solicitor" is the UK's word. KR's matches the
+ * Korean (terms-ko.ts); PH's matches its Section 06. */
+const ASK_A_LAWYER: Record<TenantCode, string> = {
+  UK: "You can ask a registered solicitor to take a look.",
+  PH: "You can ask a verified lawyer to take a look.",
+  KR: "You can ask a lawyer registered with the Korean Bar Association to take a look.",
+};
 
 // No KR entry yet: a Korean client sees the generic governing-law paragraph until the Korean Terms
 // are written (and CLIENT_TERMS_VERSION in the API is bumped with them).
@@ -67,7 +77,7 @@ const BASE_SECTIONS: TermsSection[] = [
     number: "Section 02",
     title: "What ilovelawyer Is",
     paragraphs: [
-      "ilovelawyer helps you understand a legal problem. Its AI organises the facts and documents you give it and gives general legal information, not legal advice about your case. You can ask a registered solicitor to take a look.",
+      "ilovelawyer helps you understand a legal problem. Its AI organises the facts and documents you give it and gives general legal information, not legal advice about your case. {ASK_A_LAWYER}",
       "The AI's answers are legal information, not legal advice, and they can be wrong or incomplete. Using the Platform does not create a lawyer-client relationship. That relationship starts only when a lawyer accepts your request and agrees the terms of their help with you.",
     ],
     quote:
@@ -89,7 +99,7 @@ const BASE_SECTIONS: TermsSection[] = [
     title: "Cases and Payment",
     paragraphs: [
       "Creating a case is free, and so is asking the AI about it. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Attaching documents and requesting a lawyer are free too.",
-      "If you bought chat credits in the past, the Refunds Policy and your rights under consumer law continue to apply to that purchase.",
+      "If you bought AI credits in the past, the Refunds Policy and your rights under consumer law continue to apply to that purchase.",
     ],
   },
   {
@@ -114,7 +124,7 @@ const BASE_SECTIONS: TermsSection[] = [
     title: "Your Documents and Privacy",
     paragraphs: [
       "You keep ownership of everything you upload. You give us permission to store and process it only to run the Platform for you, including the AI processing described above.",
-      "Only upload documents you have the right to share. You can delete a case and its documents at any time. Our Privacy Notice explains what we collect, how long we keep it, and your rights.",
+      "Only upload documents you have the right to share. You can delete a case and its documents at any time. Our Privacy Policy explains what we collect, how long we keep it, and your rights.",
     ],
   },
   {
@@ -133,7 +143,7 @@ const BASE_SECTIONS: TermsSection[] = [
     title: "Suspension and Closing Your Account",
     paragraphs: [
       "You can close your account at any time from your account settings. We may suspend or close an account that breaks these Terms. Where we can, we will tell you why first.",
-      "When an account closes, we delete its cases and documents after the grace period described in the Privacy Notice, except for records the law requires us to keep.",
+      "When an account closes, we delete its cases and documents after the grace period described in the Privacy Policy, except for records the law requires us to keep.",
     ],
   },
 ];
@@ -147,7 +157,7 @@ const KR_EN_PARAGRAPHS: Record<string, string[]> = {
   "Section 06": ["Requesting a lawyer is free. Only the lawyer you choose receives your consultation area. The lawyer may see the names you provide for a conflict check with your agreement. The lawyer receives the agreed case materials only after approving the request.", "Lawyers are independent professionals. You agree the scope and fees directly with your lawyer."],
   "Section 04": [
     "Creating a case is free. Asking the AI about your case is also free. To keep the service running smoothly for everyone, we may briefly limit how many messages you can send in a short time. Attaching documents and requesting a lawyer are free.",
-    "Previously purchased credits remain tied to the case they were bought for. The Refunds Policy, Section 09 and your rights under consumer law continue to apply to those purchases.",
+    "Previously purchased credits remain tied to the case they were bought for. The Refunds Policy, the section of these Terms on suspension and closing your account, and your rights under consumer law continue to apply to those purchases.",
   ],
   "Section 07": [
     "You keep ownership of everything you upload. You give us permission to store and process it only to run the Platform for you, including the AI processing described above.",
@@ -157,7 +167,7 @@ const KR_EN_PARAGRAPHS: Record<string, string[]> = {
   ],
   "Section 09": [
     "You can ask to close your account from your account settings. Any open lawyer request must be withdrawn or ended first. Closing starts a 30-day grace period, and signing in again during it cancels the closure. We may suspend or close an account that breaks these Terms. Where we can, we will tell you why first.",
-    "When the grace period ends, the closure is final and we delete the account's cases and documents, except for what Section 07 says may remain.",
+    "When the grace period ends, the closure is final and we delete the account's cases and documents, except for what the section on your documents and privacy says may remain.",
     "When the closure is final, we automatically refund your unused paid credits to your original payment method, based on the amount you actually paid, as the Refunds Policy explains. Credits included free with a case aren't refunded. If you cancel the closure during the grace period, your credits stay. A cancellation within 7 days of purchase is handled under the Refunds Policy whether or not you close your account.",
     "If we close an account because it broke these Terms, we still refund its unused paid credits on the same basis. Amounts linked to fraudulent payments or payment disputes are reviewed separately.",
   ],
@@ -175,10 +185,15 @@ export function getClientTerms(tenant: TenantCode | null, lang: Lang = "en"): Cl
     };
   }
   const law = (tenant && GOVERNING_LAW[tenant]) || null;
-  const base = tenant === "KR" ? BASE_SECTIONS.map((s) => ({ ...s, paragraphs: KR_EN_PARAGRAPHS[s.number] ?? s.paragraphs })) : BASE_SECTIONS;
+  const ask = ASK_A_LAWYER[tenant ?? "UK"];
+  const base = BASE_SECTIONS.map((s) => ({
+    ...s,
+    paragraphs: ((tenant === "KR" && KR_EN_PARAGRAPHS[s.number]) || s.paragraphs).map((p) => p.replace("{ASK_A_LAWYER}", ask)),
+  }));
+  const effective = tenant === "UK" ? EFFECTIVE_UK : EFFECTIVE;
   return {
     title: "Terms of Service",
-    effectiveDate: law ? `${EFFECTIVE} Governing law: ${law.label}.` : EFFECTIVE,
+    effectiveDate: law ? `${effective} Governing law: ${law.label}.` : effective,
     sections: [
       ...base,
       {

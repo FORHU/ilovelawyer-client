@@ -2,6 +2,7 @@ import type { TenantCode } from "@/lib/tenant/client-tenant";
 import type { Lang } from "@/lib/i18n/translate";
 import { REFUNDS_SECTIONS, type LegalSection } from "./copy";
 import { REFUNDS_KR, REFUNDS_SECTIONS_KO, REFUNDS_SECTIONS_KR_EN } from "./refunds-kr";
+import { REFUNDS_PH, REFUNDS_SECTIONS_PH } from "./refunds-ph";
 
 // What /terms and /refunds show on each site, and their search title and description (/privacy's
 // is in ./privacy.ts). The pages render from here and lib/seo/__tests__/copy.test.ts checks it, so
@@ -48,14 +49,22 @@ export function termsSeo(site: TenantCode, lang: Lang): LegalPageSeo {
 
 const UK_REFUNDS: LegalPageCopy = {
   title: "Refunds Policy",
-  updated: "Last updated: 21 December 2026",
-  description: "When and how ilovelawyer refunds chat credits bought in the past.",
+  updated: "Last updated: 28 December 2026",
+  description: "When and how ilovelawyer refunds AI credits bought in the past, and where to complain anywhere in the UK.",
   sections: REFUNDS_SECTIONS,
 };
 
-/** The site's own policy: Korea's covers its AI credits under Korean law, in the visitor's language;
- * every other site gets the UK one. */
+const PH_REFUNDS: LegalPageCopy = { ...REFUNDS_PH, sections: REFUNDS_SECTIONS_PH };
+
+/** Each site's own policy, under its own law: Korea's in the visitor's language, the Philippines'
+ * and the UK's in English. No site falls back to another's (#446). */
 export function refundsFor(site: TenantCode, lang: Lang): LegalPageCopy {
-  if (site !== "KR") return UK_REFUNDS;
-  return lang === "en" ? { ...REFUNDS_KR.en, sections: REFUNDS_SECTIONS_KR_EN } : { ...REFUNDS_KR.ko, sections: REFUNDS_SECTIONS_KO };
+  switch (site) {
+    case "KR":
+      return lang === "en" ? { ...REFUNDS_KR.en, sections: REFUNDS_SECTIONS_KR_EN } : { ...REFUNDS_KR.ko, sections: REFUNDS_SECTIONS_KO };
+    case "PH":
+      return PH_REFUNDS;
+    case "UK":
+      return UK_REFUNDS;
+  }
 }
