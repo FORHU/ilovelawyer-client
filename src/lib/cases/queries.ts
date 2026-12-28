@@ -63,7 +63,7 @@ export const caseKeys = {
 export async function fetchIntake(queryClient: QueryClient, userId: string | undefined, caseId: string): Promise<CaseIntake> {
   const wasTranslating = queryClient.getQueryData<CaseIntake>(caseKeys.intake(userId, caseId))?.translation === "PENDING";
   const intake = await getIntake(caseId);
-  if (wasTranslating && !intake.translation) {
+  if (wasTranslating && intake.translation !== "PENDING") {
     void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
     void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
   }

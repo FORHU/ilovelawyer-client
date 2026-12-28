@@ -51,7 +51,8 @@ describe("the case in the app's language (api#932)", () => {
     vi.mocked(api.getIntake).mockResolvedValueOnce(intake({ translation: "PENDING" }));
     await fetchIntake(queryClient, "u", "c");
     expect(invalidated()).toBe(false);
-    vi.mocked(api.getIntake).mockResolvedValueOnce(intake({}));
+    // One that failed in part may still have translated the title.
+    vi.mocked(api.getIntake).mockResolvedValueOnce(intake({ translation: "FAILED" }));
     await fetchIntake(queryClient, "u", "c");
     expect(invalidated()).toBe(true);
   });
