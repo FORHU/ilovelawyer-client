@@ -257,7 +257,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
         ) : (
           <div className="flex flex-col gap-4">
             {messages.map((m) => (
-              <Message key={m.id} m={m} chips={chipsOf.get(m.id) ?? []} onPick={onPick} />
+              <Message key={m.id} m={m} consultation={consultation} chips={chipsOf.get(m.id) ?? []} onPick={onPick} />
             ))}
             {thinking && (
               <div className="flex items-center gap-2 text-sm text-ink-2">
@@ -279,7 +279,7 @@ function AssistantPanel(props: GraphChatProps & { consultation: Consultation }) 
   );
 }
 
-function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onPick: (key: string) => void }) {
+function Message({ m, consultation, chips, onPick }: { m: ChatMessage; consultation: Consultation; chips: AskTarget[]; onPick: (key: string) => void }) {
   const chipRow = chips.length > 0 && (
     <div className={`flex flex-wrap gap-1.5 ${m.role === "user" ? "justify-end" : "pl-8"}`}>
       {chips.map((chip) => (
@@ -305,7 +305,7 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
         {!aboutShown && <span className="max-w-full truncate rounded-full bg-chip px-2.5 py-1 text-xs text-ink-2">{about}</span>}
         {m.text.trim() && <div className="max-w-[85%] whitespace-pre-line wrap-break-word rounded-[18px_18px_4px_18px] border border-line bg-bubble px-3.5 py-2.5 text-sm leading-relaxed">{withoutAbout(m.text)}</div>}
         {chipRow}
-        <OffCaseNote m={m} />
+        <OffCaseNote m={m} consultation={consultation} />
       </div>
     );
   }
@@ -318,11 +318,6 @@ function Message({ m, chips, onPick }: { m: ChatMessage; chips: AskTarget[]; onP
         </div>
       </div>
       {chipRow}
-      {m.offCase && (
-        <div className="pl-8">
-          <OffCaseNote m={m} />
-        </div>
-      )}
     </div>
   );
 }
