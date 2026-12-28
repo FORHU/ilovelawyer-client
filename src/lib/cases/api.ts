@@ -180,6 +180,11 @@ export function cancelMessage(caseId: string, messageId: string) {
   return post<CancelMessageResponse>(`/api/client/cases/${caseId}/messages/${messageId}/cancel`, {});
 }
 
+/** Puts a message of the client's that was kept off the case, or the rest of one, on it (#927). */
+export function addMessageToCase(caseId: string, messageId: string) {
+  return post<{ messageId: string }>(`/api/client/cases/${caseId}/messages/${messageId}/add`, {});
+}
+
 /** Deletes a message (a question takes its answer with it). 409 TURN_IN_PROGRESS while its answer
  * is being written. */
 export function deleteMessage(caseId: string, messageId: string) {

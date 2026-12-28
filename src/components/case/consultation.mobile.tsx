@@ -293,7 +293,7 @@ function UserMessage({ m, consultation }: { m: ChatMessage; consultation: Consul
           </div>
         )}
         {m.replyStatus === "CANCELLED" && <div className="text-[13px] text-muted">{t("You stopped this answer.")}</div>}
-        <OffCaseNote m={m} />
+        <OffCaseNote m={m} consultation={consultation} />
       </div>
       <DeleteConfirm m={m} consultation={consultation} />
     </div>
@@ -313,7 +313,6 @@ function AnswerMessage({ m, consultation }: { m: ChatMessage; consultation: Cons
             <CitationText text={m.text} />
           </div>
           {m.audioUrl && <audio controls src={m.audioUrl} className="h-8 w-56" />}
-          <OffCaseNote m={m} />
           <MessageMenu m={m} consultation={consultation} longPress={menu} className="self-end" />
         </div>
       </div>

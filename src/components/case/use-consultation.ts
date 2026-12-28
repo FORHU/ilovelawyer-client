@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import {
+  useAddMessageMutation,
   useCancelMessageMutation,
   useDeleteMessageMutation,
   useIntakeQuery,
@@ -56,6 +57,7 @@ export function useConsultation(c: Case) {
   const upload = useUploadDocumentsMutation(c.id);
   const limits = useLimitsQuery().data;
   const cancel = useCancelMessageMutation(c.id);
+  const add = useAddMessageMutation(c.id);
   const remove = useDeleteMessageMutation(c.id);
   // The reply arrives over the socket, so while it's down the wait is the connection's, not the AI's.
   const connected = useSocketConnected();
@@ -261,6 +263,32 @@ export function useConsultation(c: Case) {
     });
   };
 
+  /** "Add to my case" under a message kept off it. The AI reads it into the Overview, so it asks as Send does. */
+  const addToCase = async (id: string) => {
+    if (thinking || add.isPending || asking.current) return;
+    asking.current = true;
+    const agreed = await ensureAgreed({ askAgain: true }).finally(() => {
+      asking.current = false;
+    });
+    if (!agreed) {
+      setNotice(tr(NOT_AGREED));
+      return;
+    }
+    setNotice("");
+    add.mutate(id, {
+      onError: (err) => {
+        if (isSensitiveInfoConsentError(err)) {
+          void refreshConsents();
+          setNotice(tr(NOT_AGREED));
+        } else {
+          // Refused: the API says why, and trying again may not help.
+          const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
+          setNotice(refused ? sendFailure(err) : tr("Couldn't add that to your case. Try again."));
+        }
+      },
+    });
+  };
+
   const removeMessage = (id: string) => {
     setNotice("");
     remove.mutate(id, {
@@ -345,7 +373,9 @@ export function useConsultation(c: Case) {
     attachmentPending, failedAttachedIds, sendableAttachedIds,
     removeAttached, send, attach, onDrop, onDragEnter, onDragLeave, onPaste, askAbout,
     stop, canStop, retry: failed ? () => void resend(failed) : null,
-    confirmingId, setConfirmingId, removeMessage, deleting: remove.isPending, canDelete,
+    confirmingId, setConfirmingId, addToCase,
+    adding: add.isPending ? add.variables : null,
+    removeMessage, deleting: remove.isPending, canDelete,
   };
 }
 

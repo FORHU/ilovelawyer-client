@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
 import { ApiError } from "@/lib/api/fetch";
-import { deleteCaseNow, pendingCases, restorePendingCase } from "./api";
+import { addMessageToCase, deleteCaseNow, pendingCases, restorePendingCase } from "./api";
 import type { Case, CaseIntake } from "@/lib/types";
 import {
   archiveCase,
@@ -256,6 +256,20 @@ export function useCancelMessageMutation(caseId: string) {
       queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
       queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+    },
+  });
+}
+
+/** The Overview is read again with it, so everything of the case is asked again. */
+export function useAddMessageMutation(caseId: string) {
+  const queryClient = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: (messageId: string) => addMessageToCase(caseId, messageId),
+    // Only the chat is waited for: the lawyer check among the rest can take a while.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: caseKeys.all(userId) });
+      return queryClient.invalidateQueries({ queryKey: caseKeys.messages(userId, caseId) }, { cancelRefetch: false });
     },
   });
 }
