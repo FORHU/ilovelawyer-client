@@ -6,14 +6,15 @@ import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
 import { areasLabel, regionLabel, type Case } from "@/lib/types";
 import { cn } from "@/lib/cn";
+import { MainMenuButton } from "@/components/shell/main-menu";
 import { CaseMenuSheet } from "./case-menu-sheet";
 import { Fold } from "./fold";
 import { useCaseActions } from "./use-case-actions";
 import { useT } from "@/components/site/language-provider";
 
-/** The phone's case header: one row (back, title, menu), plus a full-width "Get a lawyer"
+/** The phone's case header: one row (back, title, the main menu, the case's own menu), plus a full-width "Get a lawyer"
  * row only when there is one. `collapsed` (the client has scrolled the tab's content down, #409)
- * folds it to back, a one-line title and the menu, so the case itself gets the screen. */
+ * folds it to back, a one-line title and the menus, so the case itself gets the screen. */
 export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?: boolean }) {
   const router = useRouter();
   const { items, modal } = useCaseActions(c);
@@ -41,6 +42,7 @@ export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?
           </Fold>
           <h1 className={cn("break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]", collapsed ? "line-clamp-1" : "line-clamp-2")}>{c.title}</h1>
         </div>
+        <MainMenuButton />
         <button
           type="button"
           aria-label={t("More actions")}

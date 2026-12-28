@@ -478,7 +478,7 @@ export function UnifiedAuth() {
   ) : null;
 
   return (
-    <AuthFrame heading={heading} subheading={subheading}>
+    <AuthFrame heading={heading} subheading={subheading} home={!onboarding && !otpStep}>
       {otpStep ? (
         <div className="flex flex-col gap-6">
           <div className="flex w-full justify-between gap-3">
