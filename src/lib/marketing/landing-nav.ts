@@ -1,6 +1,6 @@
 // The landing header's account links and when it turns solid. Pure, so they can be tested.
 
-import { FIRST_CASE_PATH, SIGNED_IN_PATH } from "@/lib/auth/after-sign-in";
+import { SIGNED_IN_PATH, startCasePath } from "@/lib/auth/after-sign-in";
 
 export interface LandingNavCopy {
   signIn: string;
@@ -17,19 +17,13 @@ export interface LandingAccountLink {
 
 /**
  * The two account links in the landing header and its phone menu. A signed-out visitor gets Log in
- * and Start (sign-up); a signed-in client gets My cases and Start, which opens a new case. Until the
- * session check has run the visitor counts as signed out, the same as the server's markup.
+ * and Start (sign-up); a signed-in client gets My cases and Start, which opens a new case.
  */
 export function landingAccountLinks(signedIn: boolean, nav: LandingNavCopy): [LandingAccountLink, LandingAccountLink] {
-  return signedIn
-    ? [
-        { href: SIGNED_IN_PATH, label: nav.myCases, primary: false },
-        { href: FIRST_CASE_PATH, label: nav.start, primary: true },
-      ]
-    : [
-        { href: "/login", label: nav.signIn, primary: false },
-        { href: "/signup", label: nav.start, primary: true },
-      ];
+  return [
+    signedIn ? { href: SIGNED_IN_PATH, label: nav.myCases, primary: false } : { href: "/login", label: nav.signIn, primary: false },
+    { href: startCasePath(signedIn), label: nav.start, primary: true },
+  ];
 }
 
 /**

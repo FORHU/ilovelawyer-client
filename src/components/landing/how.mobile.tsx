@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { HowFrame } from "./how-frame";
 import { useLandingContent } from "./landing-content";
 import type { StoryScroll } from "./story";
 import type { HowModel } from "./use-how";
+import { StartCaseLink } from "./visitor-links";
 
 const TITLE = "font-archivo m-0 text-[34px] font-[250] leading-none tracking-[-0.045em] text-balance";
 
@@ -24,13 +24,12 @@ export function HowMobile({ model, scroll }: { model: HowModel; scroll: StoryScr
             <p aria-hidden className={TITLE}>
               {how.intro.right}
             </p>
-            <Link
-              href="/signup"
+            <StartCaseLink
               data-btn
               className="inline-flex min-h-[50px] items-center rounded-full bg-white px-[26px] py-3.5 text-[16px] font-medium text-[#0c0c0e]!"
             >
               {how.cta}
-            </Link>
+            </StartCaseLink>
           </div>
         </>
       }

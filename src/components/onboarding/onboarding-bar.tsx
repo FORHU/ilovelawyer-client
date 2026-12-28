@@ -7,7 +7,7 @@ import { ThemeSegmented } from "@/components/site/theme-toggle";
 import { useT } from "@/components/site/language-provider";
 
 /**
- * The top of every screen of the new-client flow, so it reads as one: the Welcome and the privacy
+ * The top of every screen of the new-client flow, so it reads as one: the privacy
  * step (OnboardingFrame), then the first case's story on New case (AppShell, FirstCaseProvider).
  * The logo (in the brand panel instead on a wide screen, unless `logo` asks for it), where they are
  * ("Step 2 of 2") when there's a count, the site's languages and light / dark mode, and, once

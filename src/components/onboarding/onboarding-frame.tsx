@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { BrandPanel } from "@/components/auth/brand-panel";
 import { OnboardingBar } from "./onboarding-bar";
 
-/** The frame of the new-client flow's own screens (the Welcome, the privacy step): as the sign-up
- * before them, the dark brand panel on a wide screen and the light side beside it, with the flow's
+/** The frame of the new-client flow's own screen (the privacy step): as the sign-up
+ * before it, the dark brand panel on a wide screen and the light side beside it, with the flow's
  * top bar (OnboardingBar, the same as on the story that follows) over one narrow column. */
 export function OnboardingFrame({ step, children }: { step?: { n: number; total: number }; children: ReactNode }) {
   return (

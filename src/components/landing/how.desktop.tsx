@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { HowFrame } from "./how-frame";
 import { useLandingContent } from "./landing-content";
 import type { StoryScroll } from "./story";
 import type { HowModel } from "./use-how";
+import { StartCaseLink } from "./visitor-links";
 
 // A transform, because the scroll motion owns these elements' `translate`.
 const CENTRED = { transform: "translateY(-50%)" };
@@ -31,13 +31,12 @@ export function HowDesktop({ model, scroll }: { model: HowModel; scroll: StorySc
               {how.intro.right}
             </p>
             <p className="m-0 max-w-[34ch] text-pretty text-[17px] leading-normal text-white/86">{how.intro.sub}</p>
-            <Link
-              href="/signup"
+            <StartCaseLink
               data-btn
               className="inline-flex min-h-[50px] items-center rounded-full bg-white px-[26px] py-3.5 text-[16px] font-medium text-[#0c0c0e]! transition-opacity duration-160 hover:opacity-85"
             >
               {how.cta}
-            </Link>
+            </StartCaseLink>
           </div>
         </>
       }

@@ -1,4 +1,5 @@
-import { apiFetch, hasSessionHint, refreshAccessToken } from "@/lib/api/fetch";
+import { ApiError, apiFetch, hasSessionHint, refreshAccessToken } from "@/lib/api/fetch";
+import { clearSessionHint } from "./session-hint";
 import { useSession, type SessionUser } from "./session";
 
 /** What every sign-in style endpoint returns. `deletionCancelled` is true when signing in
@@ -121,11 +122,19 @@ export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
     const session = useSession.getState();
     if (!hasSessionHint()) return session.clear();
-    try {
+    const resume = async () => {
       const accessToken = await refreshAccessToken();
       const user = await fetchMe();
       session.setSession(user, accessToken);
-    } catch {
+    };
+    const refused = (err: unknown) => err instanceof ApiError && err.status === 401;
+    try {
+      // Refused: asked once more, as another tab may have signed in while this was on its way.
+      await resume().catch((err) => (refused(err) ? resume() : Promise.reject(err)));
+    } catch (err) {
+      // Signed in on this page in the meantime: that session stands.
+      if (useSession.getState().status === "signedIn") return;
+      if (refused(err)) clearSessionHint();
       session.clear();
     }
   })().finally(() => {

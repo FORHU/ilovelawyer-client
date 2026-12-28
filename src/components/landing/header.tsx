@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Responsive } from "@/components/device/responsive";
-import { restoreSession } from "@/lib/auth/api";
-import { useSession } from "@/lib/auth/session";
+import { useSignedInVisitor } from "@/components/site/visitor-provider";
 import { solidHeaderStart } from "@/lib/marketing/landing-nav";
 import { useAnchorScroll } from "./use-anchor-scroll";
 import { ScrollTrigger, useGSAP } from "./use-gsap-setup";
@@ -25,12 +24,7 @@ export function LandingHeader() {
   const [solid, setSolid] = useState(false);
   const onAnchor = useAnchorScroll();
   const headerRef = useRef<HTMLElement>(null);
-  // Once per page load: settles straight to signed out, with no request, when this browser has no
-  // session hint; otherwise resumes the session from the refresh cookie.
-  useEffect(() => {
-    void restoreSession();
-  }, []);
-  const signedIn = useSession((s) => s.status === "signedIn");
+  const signedIn = useSignedInVisitor();
 
   useGSAP(() => {
     ScrollTrigger.create({

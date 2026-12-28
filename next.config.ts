@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/auth/:path*", destination: "/login", permanent: false },
+      // The new-client flow opened with a Welcome of its own; it starts at sign-up now.
+      { source: "/start", destination: "/signup", permanent: false },
       // The first case's story was its own page until it became New case's first-case state.
       { source: "/start/case/:id/evidence", destination: "/cases/:id/evidence", permanent: false },
       // The Your story page showed the same conversation as the case's Interview tab; it lives there now.

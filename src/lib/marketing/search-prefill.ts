@@ -43,3 +43,22 @@ export function clearSearchText(store = tabStorage()) {
     // Nothing to clear if storage is blocked.
   }
 }
+
+/** What's in the hero's search box now, or null when the page has no such box or nobody has typed in it. */
+let typedHere: string | null = null;
+
+export function noteTypedStory(text: string | null) {
+  typedHere = text;
+}
+
+/** Keeps what's in the hero's box for the new case, whichever button on the page starts it. With no
+ * box, or one nobody has typed in, anything kept earlier stays as it is. */
+export function keepTypedStory(store = tabStorage()) {
+  if (typedHere !== null) saveSearchText(typedHere, store);
+}
+
+/** Whether New case has a story from the landing page to take in. It's a new case then, never the
+ * draft that was open. The form doesn't take the story, so there it waits. */
+export function bringsStory(mode: "chat" | "form", store = tabStorage()): boolean {
+  return mode === "chat" && !!readSearchText(store);
+}

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useLandingContent } from "./landing-content";
+import { StartCaseLink } from "./visitor-links";
 
 /** The story for anyone who asks for reduced motion: the same words, in order, with nothing pinned
  * or moving. */
@@ -15,9 +15,9 @@ export function HowStatic() {
             {how.intro.left} {how.intro.right}
           </h2>
           <p className="m-0 text-pretty text-[17px] leading-normal text-white/86">{how.intro.sub}</p>
-          <Link href="/signup" data-btn className="inline-flex min-h-[50px] items-center rounded-full bg-white px-[26px] py-3.5 text-[16px] font-medium text-[#0c0c0e]!">
+          <StartCaseLink data-btn className="inline-flex min-h-[50px] items-center rounded-full bg-white px-[26px] py-3.5 text-[16px] font-medium text-[#0c0c0e]!">
             {how.cta}
-          </Link>
+          </StartCaseLink>
         </div>
         <ol className="m-0 flex list-none flex-col gap-8 p-0">
           {how.headings.map((text) => (

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ConsultationChecklist } from "./consultation-checklist";
 import { SocialLinks } from "./social-links";
+import { AccountLink, StartCaseLink } from "./visitor-links";
 import { SUPPORT_EMAIL } from "@/lib/marketing/copy";
 import type { SiteLandingCopy } from "@/lib/marketing/site-landing";
 import { ThemeSegmented } from "@/components/site/theme-toggle";
@@ -14,12 +15,15 @@ export function SiteLanding({ copy }: { copy: SiteLandingCopy }) {
         <span className="font-display whitespace-nowrap text-[20px] tracking-[-0.02em]">ilovelawyer</span>
         <div className="flex items-center gap-2">
           <ThemeSegmented tone="band" size="md" />
-          <Link href="/login" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--line) px-4 text-[14px]">
-            {copy.signIn}
-          </Link>
-          <Link href="/signup" data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--ink) px-4 text-[14px] font-medium text-(--bg)! transition-opacity duration-160 hover:opacity-85">
+          <AccountLink
+            signIn={copy.signIn}
+            myCases={copy.myCases}
+            data-btn
+            className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-(--line) px-4 text-[14px]"
+          />
+          <StartCaseLink data-btn className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-(--ink) px-4 text-[14px] font-medium text-(--bg)! transition-opacity duration-160 hover:opacity-85">
             {copy.start}
-          </Link>
+          </StartCaseLink>
         </div>
       </header>
 
@@ -32,9 +36,9 @@ export function SiteLanding({ copy }: { copy: SiteLandingCopy }) {
             <span className="font-caslon-italic">{copy.headline[1]}</span>
           </h1>
           <p className="max-w-[540px] text-pretty text-[17px] leading-normal text-(--muted)">{copy.sub}</p>
-          <Link href="/signup" data-btn className="inline-flex min-h-[50px] items-center rounded-full bg-(--ink) px-[26px] py-3.5 text-[16px] font-medium text-(--bg)! transition-opacity duration-160 hover:opacity-85">
+          <StartCaseLink data-btn className="inline-flex min-h-[50px] items-center rounded-full bg-(--ink) px-[26px] py-3.5 text-[16px] font-medium text-(--bg)! transition-opacity duration-160 hover:opacity-85">
             {copy.start}
-          </Link>
+          </StartCaseLink>
           <a href="#consultation-checklist" className="underline! underline-offset-4">{copy.checklist.link}</a>
         </section>
 

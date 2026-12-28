@@ -8,6 +8,7 @@ import { SocialLinks } from "./social-links";
 import { useLandingContent } from "./landing-content";
 import { gsap, ScrollTrigger, useGSAP } from "./use-gsap-setup";
 import { useReducedMotion } from "./use-reduced-motion";
+import { StartCaseLink } from "./visitor-links";
 
 // The page after the story: trust, questions, the closing call to action and the footer. These are
 // the pieces; closing.desktop and closing.mobile only say how they are laid out on each device.
@@ -221,13 +222,12 @@ export function ClosingCta({ mob, shade, copyClass, copyStyle }: { mob: boolean;
       <div data-reveal className={`pointer-events-none absolute inset-0 flex flex-col gap-7 text-white ${copyClass}`} style={copyStyle}>
         <h2 className="font-archivo m-0 max-w-[9ch] text-balance text-[clamp(48px,7.5vw,132px)] font-[250] leading-[0.92] tracking-[-0.045em]">{closing.title}</h2>
         <p className="m-0 max-w-[400px] text-[17px] leading-normal">{closing.body}</p>
-        <Link
-          href="/signup"
+        <StartCaseLink
           data-btn
           className="pointer-events-auto inline-flex min-h-[52px] items-center rounded-full bg-white px-[30px] py-[15px] text-[17px] font-medium text-[#0c0c0e]! transition-opacity duration-160 hover:opacity-85"
         >
           {closing.cta}
-        </Link>
+        </StartCaseLink>
       </div>
     </section>
   );

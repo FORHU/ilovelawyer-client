@@ -1,12 +1,12 @@
 "use client";
 
 import { forwardRef, useMemo, useRef, type CSSProperties } from "react";
-import Link from "next/link";
 import { headlineSwap } from "@/lib/marketing/headline-swap";
 import { twoLines } from "@/lib/marketing/problems";
 import { useLandingContent } from "./landing-content";
 import { gsap, useGSAP } from "./use-gsap-setup";
 import type { HeroModel } from "./use-hero";
+import { StartCaseLink } from "./visitor-links";
 
 const NO_HEADLINE = -1;
 type Props = Pick<HeroModel, "headline" | "search" | "reduced"> & { style: CSSProperties };
@@ -112,9 +112,9 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
           </button>
         </div>
         {search.noMatch && (
-          <Link href="/signup" onClick={search.carryOver} className="pointer-events-auto text-[14px] text-white underline! underline-offset-3 [text-shadow:0_1px_8px_rgba(0,0,0,.6)]">
+          <StartCaseLink className="pointer-events-auto text-[14px] text-white underline! underline-offset-3 [text-shadow:0_1px_8px_rgba(0,0,0,.6)]">
             {hero.noMatch}
-          </Link>
+          </StartCaseLink>
         )}
       </form>
 
@@ -122,14 +122,12 @@ export const HeroCopy = forwardRef<HTMLDivElement, Props>(function HeroCopy({ he
         <h1 className="m-0 inline text-[inherit] font-medium">{hero.consultationHeading}</h1>{" "}
         <a href="#consultation-checklist" className="pointer-events-auto text-white underline! underline-offset-3">{checklist.link}</a>
       </div>
-      <Link
-        href="/signup"
+      <StartCaseLink
         data-btn
-        onClick={search.carryOver}
         className="pointer-events-auto inline-flex min-h-[50px] items-center rounded-full bg-white px-[26px] py-3.5 text-[16px] font-medium text-[#0c0c0e]! transition-opacity duration-160 hover:opacity-85"
       >
         {hero.cta}
-      </Link>
+      </StartCaseLink>
       <p className="m-0 max-w-[340px] text-[12.5px] leading-[1.45] text-white/85 [text-shadow:0_1px_8px_rgba(0,0,0,.6)]">
         {hero.disclaimer}
       </p>

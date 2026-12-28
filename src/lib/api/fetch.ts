@@ -1,3 +1,4 @@
+import { hasSessionCookie } from "@/lib/auth/session-hint";
 import { useSession } from "@/lib/auth/session";
 import { API_URL, COOKIE_PATHS } from "./config";
 import { msg } from "@/lib/i18n/msg";
@@ -57,8 +58,7 @@ function buildHeaders(extra?: HeadersInit): Record<string, string> {
 /** Non-httpOnly companion of the refresh cookie (a bare "1" flag). Lets a page skip a refresh
  * that's bound to fail when no session cookie can exist, e.g. a first visit to /login. */
 export function hasSessionHint(): boolean {
-  if (typeof document === "undefined") return false;
-  return document.cookie.split("; ").some((c) => c === "hasSession=1");
+  return typeof document !== "undefined" && hasSessionCookie(document.cookie);
 }
 
 let refreshPromise: Promise<string> | null = null;

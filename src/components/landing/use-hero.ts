@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
 import { heroImageSrc, matchProblem } from "@/lib/marketing/problems";
-import { saveSearchText } from "@/lib/marketing/search-prefill";
+import { noteTypedStory } from "@/lib/marketing/search-prefill";
 import { useLandingContent } from "./landing-content";
 import { useReducedMotion } from "./use-reduced-motion";
+import { useStartCase } from "./visitor-links";
 
 const NO_HEADLINE = -1;
 const HOLD_FIRST_MS = 7000;
@@ -27,6 +28,7 @@ export interface HeroLive {
  * the search box and its typewriter placeholder, and loading the photos. */
 export function useHero() {
   const router = useRouter();
+  const startCase = useStartCase();
   const reduced = useReducedMotion();
   const { hero, problems, startProblem } = useLandingContent();
 
@@ -53,6 +55,14 @@ export function useHero() {
     live.current.paused = paused;
     live.current.busy = focused.current || query !== "";
   }, [paused, query]);
+
+  // For every "Start a case" button on the page, not only the ones here (keepTypedStory). A box
+  // nobody has typed in says nothing about a story kept earlier; one they emptied does.
+  const typedIn = useRef(false);
+  useEffect(() => {
+    noteTypedStory(typedIn.current ? query : null);
+    return () => noteTypedStory(null);
+  }, [query]);
 
   const loadImage = useCallback((i: number) => {
     const known = images.current.get(i);
@@ -183,6 +193,7 @@ export function useHero() {
     /** Painted first, before the typewriter takes over. */
     initialPlaceholder: problems[startProblem].say,
     onInput: (value: string) => {
+      typedIn.current = true;
       setQuery(value);
       live.current.userAt = performance.now();
       if (value.trim().length >= 3) {
@@ -202,12 +213,10 @@ export function useHero() {
       live.current.busy = query !== "";
       if (input.current && reduced) input.current.placeholder = problems[live.current.selected].say;
     },
-    /** Keeps what they typed for the new-case chat, for any way into sign-up from here. */
-    carryOver: () => saveSearchText(query),
     onSubmit: (e: FormEvent) => {
       e.preventDefault();
-      saveSearchText(query);
-      router.push("/signup");
+      startCase.prepare();
+      router.push(startCase.href);
     },
   };
 

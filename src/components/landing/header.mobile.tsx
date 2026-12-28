@@ -8,6 +8,7 @@ import { landingAccountLinks } from "@/lib/marketing/landing-nav";
 import type { HeaderViewProps } from "./header";
 import { useLandingContent } from "./landing-content";
 import { useHeaderMenu } from "./use-header-menu";
+import { StartCaseLink } from "./visitor-links";
 
 const MENU_ITEM = "flex min-h-[52px] items-center px-4 text-[20px] tracking-[-0.02em]";
 
@@ -64,9 +65,9 @@ export function LandingHeaderMobile({ solid, signedIn, onAnchor, headerRef }: He
           <Link href={account.href} onClick={() => close()} className={`${MENU_ITEM} border-t border-(--band-ink)/12`}>
             {account.label}
           </Link>
-          <Link href={start.href} onClick={() => close()} className={MENU_ITEM}>
+          <StartCaseLink onClick={() => close()} className={MENU_ITEM}>
             {start.label}
-          </Link>
+          </StartCaseLink>
           <div className="flex flex-wrap items-center gap-2 border-t border-(--band-ink)/12 px-3 pb-2 pt-3">
             <LanguageSegmented tone="band" size="lg" />
             <ThemeSegmented tone="band" size="lg" />
