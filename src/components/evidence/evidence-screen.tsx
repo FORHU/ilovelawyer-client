@@ -21,7 +21,7 @@ import { MainMenuButton } from "@/components/shell/main-menu";
 import { CaseRail, CaseSheetButton } from "@/components/steps/case-rail";
 import { StepPage, StepTopRow } from "@/components/steps/step-page";
 import { FailedIcon, failureMessage } from "@/components/case/document-row";
-import type { EvidenceDraft } from "@/lib/cases/evidence-drafts";
+import { datesOf, type EvidenceDraft } from "@/lib/cases/evidence-drafts";
 import { useSite } from "@/components/site/site-provider";
 import { EvidenceNoteReview } from "./evidence-note-review";
 import { NoteDictation, StagedOriginal } from "./note-tools";
@@ -108,18 +108,19 @@ function PendingItem({ draft, e }: { draft: EvidenceDraft; e: EvidenceController
   const [text, setText] = useState("");
   const kr = useSite().code === "KR";
   const editing = e.noteEditor === draft.id;
+  const ticked = e.reviewedDatesFor(draft);
   return <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-3 text-sm">
     <div className="flex items-center gap-2">
-      <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {draft.source === "GMAIL" ? t("Email") : t("Document")} · {t("Pending confirmation")}</span></span>
+      <span className="min-w-0 flex-1 break-words">{draft.name} <span className="text-ink-2">· {t(labelOf(draft.name, draft.source))} · {t("Pending confirmation")}</span></span>
       <Button variant="quiet" size="sm" onClick={() => e.removeDraft(draft.id)} disabled={e.dropping || e.editingDraft || e.finishing || !e.online}>{t("Remove")}</Button>
     </div>
-    {draft.dateSuggestion && <label className="flex items-start gap-2">
-      <input type="checkbox" disabled={e.finishing || !e.online} checked={!!e.reviewedDateFor(draft)}
-        onChange={(ev) => e.chooseDate(draft.id, ev.target.checked ? draft.dateSuggestion ?? undefined : undefined)} />
-      <span>{t("Add {date} to the timeline", { date: draft.dateSuggestion.date })}<br />
-        <span className="text-ink-2">{draft.dateSuggestion.purpose}</span>
+    {datesOf(draft).map((date) => <label key={`${date.date} ${date.purpose}`} className="flex items-start gap-2">
+      <input type="checkbox" disabled={e.finishing || !e.online} checked={ticked.includes(date)}
+        onChange={(ev) => e.chooseDate(draft.id, date, ev.target.checked)} />
+      <span className="min-w-0 break-words">{t("Add {date} to the timeline", { date: date.date })}<br />
+        <span className="text-ink-2">{date.purpose}</span>
       </span>
-    </label>}
+    </label>)}
     {draft.source === "FILE" && kindOf(draft.name) === PHOTO && (
       <div className="self-start">
         {kr ? <FilePicker accept=".pdf,.txt" onPick={files => e.upload(files)}>
@@ -407,8 +408,10 @@ function SuggestionCard({ s, e }: { s: EvidenceSuggestion; e: EvidenceController
 
 const PHOTO = msg("Photo");
 const RECORDING = msg("Recording");
-const KIND_OF: Record<string, string> = { jpg: PHOTO, jpeg: PHOTO, png: PHOTO, webp: PHOTO, heic: PHOTO, mp3: RECORDING, m4a: RECORDING, wav: RECORDING, webm: RECORDING, mp4: msg("Video") };
+const KIND_OF: Record<string, string> = { pdf: msg("PDF"), jpg: PHOTO, jpeg: PHOTO, png: PHOTO, webp: PHOTO, heic: PHOTO, mp3: RECORDING, m4a: RECORDING, wav: RECORDING, webm: RECORDING, mp4: msg("Video") };
 const kindOf = (name: string) => KIND_OF[name.split(".").pop()?.toLowerCase() ?? ""] ?? msg("Document");
+/** What a file is called, waiting or in the case: an email by where it came from, the rest by type. */
+const labelOf = (name: string, source?: "FILE" | "GMAIL" | null) => (source === "GMAIL" ? msg("Email") : kindOf(name));
 
 function DocIcon({ name }: { name: string }) {
   const kind = kindOf(name);
@@ -435,7 +438,7 @@ function DocumentRow({ doc, e }: { doc: CaseDocument; e: EvidenceController }) {
       <div className="flex items-center gap-3">
         <DocIcon name={doc.name} />
         <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{doc.name}</span>
-        <span className="shrink-0 text-[12px] text-ink-2">{t(kindOf(doc.name))}</span>
+        <span className="shrink-0 text-[12px] text-ink-2">{t(labelOf(doc.name, doc.evidenceSource))}</span>
       </div>
 
       {kr ? <EvidenceNoteReview caseId={e.caseId} document={doc} /> : editing ? (

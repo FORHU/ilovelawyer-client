@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOTE_PATIENCE_MS, checklistOf, memoFormat, memoName, noteStatusOf, stillWorking, type EvidenceState } from "../evidence";
+import { NOTE_PATIENCE_MS, checklistOf, documentsRead, memoFormat, memoName, noteStatusOf, stillWorking, type EvidenceState } from "../evidence";
 import type { QuestionsState } from "../questions";
 
 describe("noteStatusOf", () => {
@@ -42,7 +42,7 @@ describe("checklistOf", () => {
   });
 
   it("lists the story, the details answered, the proof and what's left for the lawyer", () => {
-    expect(checklistOf({ questions: questions({ answered: 3, skipped: 1 }), documents: 2, evidence: evidence(["ADDED", "DISMISSED", "OPEN"]) })).toEqual([
+    expect(checklistOf({ questions: questions({ answered: 3, skipped: 1 }), documents: 2, evidence: evidence(["ADDED", "DISMISSED", "DISMISSED", "OPEN"]) })).toEqual([
       { label: "Your story", value: "Told", tone: "ok" },
       { label: "Details", value: "{answered} of {total} answered, {skipped} skipped", vars: { answered: 3, total: 4, skipped: 1 }, tone: "neutral" },
       { label: "Proof", value: "{count} documents", vars: { count: 2 }, tone: "ok" },
@@ -50,10 +50,25 @@ describe("checklistOf", () => {
     ]);
   });
 
+  it("doesn't count proof the client just hasn't added as something they don't have (api#930)", () => {
+    const rows = checklistOf({ questions: null, documents: 1, evidence: evidence(["OPEN", "OPEN", "ADDED"]) });
+    expect(rows.map((r) => r.label)).toEqual(["Your story", "Proof"]);
+  });
+
   it("leaves out the details when there were no questions, and says 1 document in the singular", () => {
     const rows = checklistOf({ questions: questions({ total: 0, answered: 0 }), documents: 1, evidence: evidence(["ADDED"]) });
     expect(rows.map((r) => r.label)).toEqual(["Your story", "Proof"]);
     expect(rows[1]).toEqual({ label: "Proof", value: "1 document", tone: "ok" });
+  });
+});
+
+describe("documentsRead", () => {
+  const doc = (id: string, over = {}) => ({ id, status: "PENDING" as const, noteBy: null, ...over });
+  it("changes when a document is read, noted, added or removed, and not with their order", () => {
+    const before = documentsRead([doc("a"), doc("b")]);
+    expect(documentsRead([doc("b"), doc("a")])).toBe(before);
+    for (const now of [[doc("a", { status: "READY" }), doc("b")], [doc("a", { noteBy: "AI" }), doc("b")], [doc("a")], [doc("a"), doc("b"), doc("c")]])
+      expect(documentsRead(now as never)).not.toBe(before);
   });
 });
 

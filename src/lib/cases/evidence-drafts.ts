@@ -8,22 +8,30 @@ export interface ProofDate {
 }
 
 export interface EvidenceDraft {
+  /** The one date found, from an API that offers no more. */
   dateSuggestion?: ProofDate | null;
+  /** Every clear date found in the file, in its order. */
+  dateSuggestions?: ProofDate[];
   id: string;
   name: string;
   source: "FILE" | "GMAIL";
   suggestionId: string | null;
   note?: string | null;
 }
+/** The dates a waiting file offers for the timeline. */
+export const datesOf = (draft: EvidenceDraft): ProofDate[] => draft.dateSuggestions ?? (draft.dateSuggestion ? [draft.dateSuggestion] : []);
+export const sameDate = (a: ProofDate, b: ProofDate) => a.date === b.date && a.purpose === b.purpose;
+
 const path = (caseId: string) => `/api/client/cases/${encodeURIComponent(caseId)}/evidence/drafts`;
 const post = <T>(url: string, body?: unknown) => apiFetch<T>(url, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 export const saveDraftNote = (caseId: string, id: string, note: string) =>
   apiFetch<void>(`${path(caseId)}/${encodeURIComponent(id)}/note`, { method: "PATCH", body: JSON.stringify({ note }) });
 export const listDrafts = (caseId: string) => apiFetch<EvidenceDraft[]>(path(caseId));
 export const removeDraft = (caseId: string, id: string) => apiFetch<void>(`${path(caseId)}/${id}`, { method: "DELETE" });
-export const confirmDraft = (caseId: string, id: string, reviewedDate?: ProofDate) =>
+export const confirmDraft = (caseId: string, id: string, dates: ProofDate[] = []) =>
   post<{ id: string }>(`${path(caseId)}/${encodeURIComponent(id)}/confirm`,
-    reviewedDate ? { eventDate: reviewedDate.date, eventPurpose: reviewedDate.purpose } : undefined);
+    // One date goes the older way too, for an API that takes no more.
+    dates.length ? { events: dates, ...(dates.length === 1 && { eventDate: dates[0].date, eventPurpose: dates[0].purpose }) } : undefined);
 export const stageEmail = (caseId: string, input: GmailCaseImport) => post<{ count: number }>(`${path(caseId)}/gmail`, input);
 
 /** Once the bytes are stored, retries only acknowledge this same draft. A lost HTTP response
