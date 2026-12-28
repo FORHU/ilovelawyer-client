@@ -23,6 +23,7 @@ export function CaseDetails({ c, defaultOpen }: { c: Case; defaultOpen: boolean 
     { k: t("Case title"), v: c.title },
     { k: t("Type of issue"), v: areasLabel(c.areas) },
     ...(regionQuestion ? [{ k: "Part of the UK", v: regionLabel(c) }] : []),
+    ...(!regionQuestion && c.region ? [{ k: t("Region"), v: c.region }] : []),
     { k: t("Town or city"), v: c.where || t("Not set") },
     { k: t("Your side"), v: sideLabel(c.side) },
     { k: t("Others involved"), v: c.others.length ? c.others.map((o) => `${o.name} (${t(o.role)})`).join(", ") : t("None added") },
