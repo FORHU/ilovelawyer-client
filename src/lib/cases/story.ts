@@ -8,7 +8,7 @@ import { pendingLawyerId } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
 import type { CaseIntake } from "@/lib/types";
 import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
-import { caseKeys } from "./queries";
+import { caseKeys, fetchIntake, isIntakeBusy } from "./queries";
 import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
 import { msg } from "@/lib/i18n/msg";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
@@ -98,11 +98,12 @@ function useUserId() {
  * case page's Overview, so landing there after shows the same reading at once. */
 export function useStoryIntakeQuery(caseId: string | null) {
   const userId = useUserId();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: caseKeys.intake(userId, caseId ?? ""),
-    queryFn: () => getIntake(caseId!),
+    queryFn: () => fetchIntake(queryClient, userId, caseId!),
     enabled: !!userId && !!caseId,
-    refetchInterval: (q) => (q.state.data?.status === "RUNNING" ? READING_POLL_MS : false),
+    refetchInterval: (q) => (isIntakeBusy(q.state.data) ? READING_POLL_MS : false),
   });
 }
 

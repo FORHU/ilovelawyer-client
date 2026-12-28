@@ -31,6 +31,8 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
   const notes = parseNotes(c.notes);
 
   const [title, setTitle] = useState(c.title);
+  // What the form opened with: it can be the AI's title in the app's language, which isn't the client's to save.
+  const [openedTitle] = useState(c.title);
   const [areas, setAreas] = useState<string[]>(c.areas.map((a) => a.code));
   // Starts unset when nobody has said where the case is: saving then leaves it unset (#973). An older
   // case marked outside the UK also starts unset, and must pick one of the three before it's saved:
@@ -64,7 +66,7 @@ export function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) 
     setError("");
     update.mutate(
       {
-        title: title.trim(),
+        ...(title.trim() !== openedTitle ? { title: title.trim() } : {}),
         areas,
         ...(region ? regionFields(region) : {}),
         where: where.trim(),

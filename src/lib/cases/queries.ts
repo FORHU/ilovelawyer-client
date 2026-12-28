@@ -59,6 +59,20 @@ export const caseKeys = {
   lawyerReadiness: (userId: string | undefined, id: string) => [...caseKeys.all(userId), "lawyer-readiness", id] as const,
 };
 
+/** The case's intake. A translation that has just finished can have given the title its other language too. */
+export async function fetchIntake(queryClient: QueryClient, userId: string | undefined, caseId: string): Promise<CaseIntake> {
+  const wasTranslating = queryClient.getQueryData<CaseIntake>(caseKeys.intake(userId, caseId))?.translation === "PENDING";
+  const intake = await getIntake(caseId);
+  if (wasTranslating && intake.translation !== "PENDING") {
+    void queryClient.invalidateQueries({ queryKey: caseKeys.detail(userId, caseId) });
+    void queryClient.invalidateQueries({ queryKey: caseKeys.list(userId) });
+  }
+  return intake;
+}
+
+/** The API is still writing the intake, or putting it in the app's language. */
+export const isIntakeBusy = (intake: CaseIntake | undefined) => intake?.status === "RUNNING" || intake?.translation === "PENDING";
+
 function useUserId() {
   return useSession((s) => s.user?.id);
 }
@@ -127,11 +141,12 @@ export function useCaseQuery(id: string) {
  * document finishing, or a case-details edit) show up without the client reloading the page. */
 export function useIntakeQuery(caseId: string, hasPendingDocuments: boolean) {
   const userId = useUserId();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: caseKeys.intake(userId, caseId),
-    queryFn: () => getIntake(caseId),
+    queryFn: () => fetchIntake(queryClient, userId, caseId),
     enabled: !!userId,
-    refetchInterval: (q) => (q.state.data?.status === "RUNNING" || hasPendingDocuments ? INTAKE_POLL_MS : false),
+    refetchInterval: (q) => (isIntakeBusy(q.state.data) || hasPendingDocuments ? INTAKE_POLL_MS : false),
   });
 }
 

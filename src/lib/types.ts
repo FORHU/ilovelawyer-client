@@ -310,6 +310,9 @@ export interface CaseIntake {
   basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
+  /** KR: the text isn't fully in the app's language yet. PENDING while the API translates it, FAILED when
+   * that didn't work this time; lines without a translation come as they were written. */
+  translation?: "PENDING" | "FAILED";
   /** `budgetReached`: the case has used its AI budget, so the API refuses Update (402) and starts no
    * automatic re-read. Absent from an API older than client#443. */
   updates: { allowed: boolean; leftToday: number; budgetReached?: boolean };
