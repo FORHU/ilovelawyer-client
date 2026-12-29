@@ -49,6 +49,18 @@ export function regionLabel(c: Pick<Case, "ukJurisdiction" | "outsideUk">) {
   return c.ukJurisdiction ?? (c.outsideUk ? tr("Outside the UK") : tr("Not set"));
 }
 
+/** Where a case is, for its header: the part of the UK, or off the UK site the region the client
+ * gave, before the town; "Not set" when nothing is known (#928). */
+export function placeLabel(c: Pick<Case, "ukJurisdiction" | "outsideUk" | "where" | "region">) {
+  return c.ukJurisdiction ?? (c.region || c.where || regionLabel(c));
+}
+
+/** Who is on the other side, for the case list: the people entered on the case, or else the ones
+ * its overview names (#928). Empty when neither has anyone. */
+export function otherPartyNames(c: Pick<Case, "others" | "otherSide">): string[] {
+  return c.others.length > 0 ? c.others.map((o) => o.name) : (c.otherSide ?? []);
+}
+
 /** What to send the API to put a case in `region` (POST or PATCH /api/client/cases). outsideUk is
  * always false: it clears the mark from an older case marked outside the UK. */
 export function regionFields(region: CaseRegion): { ukJurisdiction: UkJurisdiction; outsideUk: false } {
@@ -144,6 +156,12 @@ export interface Case {
    * False with no ukJurisdiction: not known yet. Absent from an API that predates it. */
   outsideUk?: boolean;
   where: string;
+  /** Off the UK site, the region or province the client gave for the case ("Rizal", "경기도"),
+   * apart from the town; read from their story (#928). Null or absent when not given. */
+  region?: string | null;
+  /** On the case list only: the other side the case's overview names, when nobody was entered
+   * in `others` (#928). */
+  otherSide?: string[];
   /** What happened and what the client wants (lib/cases/notes.ts). Empty when not given. */
   notes: string;
   side: "CLAIMANT" | "RESPONDENT" | null;

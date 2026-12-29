@@ -11,7 +11,7 @@ import { Eyebrow } from "@/components/ui/misc";
 import { notesText } from "@/lib/cases/notes";
 import { cn } from "@/lib/cn";
 import { requestStatusText } from "@/lib/lawyer-requests/tab-status";
-import { areasLabel } from "@/lib/types";
+import { areasLabel, otherPartyNames } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { DraftsSection } from "./drafts";
 import { PendingCasesList } from "./pending-cases";
@@ -165,7 +165,7 @@ export function CasesListDesktop() {
                     <span className="truncate font-display text-[16px] leading-tight tracking-[-0.02em] text-ink">{c.title}</span>
                     {lookAlikes.has(c.id) && <span className="text-[12px] text-ink-2">{lookAlikes.get(c.id)}</span>}
                     <span className="truncate text-[12px] text-ink-2">
-                      {c.others.length > 0 ? c.others.map((o) => o.name).join(" · ") : t("No other party listed")}
+                      {otherPartyNames(c).length > 0 ? otherPartyNames(c).join(" · ") : t("No other party listed")}
                     </span>
                     {note && (
                       <span className="truncate text-[12px] text-muted" title={notesText(c.notes)}>

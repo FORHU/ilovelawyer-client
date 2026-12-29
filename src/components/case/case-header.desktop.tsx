@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
-import { areasLabel, regionLabel, type Case } from "@/lib/types";
+import { areasLabel, placeLabel, type Case } from "@/lib/types";
 import { useCaseActions } from "./use-case-actions";
 import { useT } from "@/components/site/language-provider";
 
@@ -27,7 +27,7 @@ export function CaseHeaderDesktop({ c }: { c: Case }) {
       <div className="min-w-0 flex-1">
         <div className="text-[10px] font-semibold uppercase tracking-[1px] text-gold">
           {areasLabel(c.areas)}
-          {` · ${c.where || regionLabel(c)}`}
+          {` · ${placeLabel(c)}`}
         </div>
         <div className="font-display text-xl leading-[1.25] tracking-[-0.02em] truncate">
           {c.title}
