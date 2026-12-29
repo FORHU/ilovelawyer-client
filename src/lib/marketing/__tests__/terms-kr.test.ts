@@ -58,3 +58,41 @@ describe("the UK and Philippine Terms", () => {
     expect(text("en", tenant)).not.toContain("automatically refund");
   });
 });
+
+// #446: the Terms page shows no section numbers, so a reference by number points nowhere; and
+// "solicitor" is the UK's word.
+describe("every site's Terms", () => {
+  const paragraphs = (tenant: "KR" | "UK" | "PH", lang: "ko" | "en") => getClientTerms(tenant, lang).sections.flatMap((s) => s.paragraphs).join("\n");
+
+  it("refer to other sections by their subject, not by a number the page doesn't show", () => {
+    expect(paragraphs("KR", "en")).not.toMatch(/Section \d/);
+    expect(paragraphs("KR", "ko")).not.toMatch(/제\d+조/);
+    expect(paragraphs("KR", "en")).toContain("the section of these Terms on suspension and closing your account");
+    expect(paragraphs("KR", "ko")).toContain("'이용 정지 및 계정 해지' 조항");
+  });
+
+  it.each([
+    ["KR", "a lawyer registered with the Korean Bar Association"],
+    ["PH", "a verified lawyer"],
+  ] as const)("say who can take a look at a case in %s's own words, with no solicitor", (tenant, who) => {
+    expect(text("en", tenant)).not.toMatch(/solicitor/i);
+    expect(text("en", tenant)).toContain(`You can ask ${who} to take a look.`);
+  });
+
+  it("keep the UK's registered solicitor", () => {
+    expect(text("en", "UK")).toContain("You can ask a registered solicitor to take a look.");
+  });
+
+  it.each(["UK", "PH", "KR"] as const)("leave no marker in the text on %s", (tenant) => {
+    expect(text("en", tenant)).not.toMatch(/[{}]/);
+  });
+
+  it("date the UK Terms day first, and name the Privacy Policy and AI credits as those pages do", () => {
+    expect(getClientTerms("UK").effectiveDate).toContain("Effective Date: 20 October 2026.");
+    for (const tenant of ["UK", "PH"] as const) {
+      expect(text("en", tenant)).not.toContain("Privacy Notice");
+      expect(text("en", tenant)).toContain("Privacy Policy");
+      expect(text("en", tenant)).not.toContain("chat credits");
+    }
+  });
+});

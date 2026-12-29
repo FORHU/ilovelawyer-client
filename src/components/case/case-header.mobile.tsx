@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { GetLawyerAction } from "@/components/case/get-lawyer-action";
-import { areasLabel, regionLabel, type Case } from "@/lib/types";
+import { areasLabel, placeLabel, type Case } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { MainMenuButton } from "@/components/shell/main-menu";
 import { CaseMenuSheet } from "./case-menu-sheet";
@@ -37,7 +37,7 @@ export function CaseHeaderMobile({ c, collapsed = false }: { c: Case; collapsed?
           <Fold folded={collapsed}>
             <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.8px] text-gold">
               {areasLabel(c.areas)}
-              {` · ${c.where || regionLabel(c)}`}
+              {` · ${placeLabel(c)}`}
             </div>
           </Fold>
           <h1 className={cn("break-words font-display text-[18px] leading-[1.25] tracking-[-0.01em]", collapsed ? "line-clamp-1" : "line-clamp-2")}>{c.title}</h1>

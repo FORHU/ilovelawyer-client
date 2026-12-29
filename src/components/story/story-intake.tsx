@@ -23,7 +23,10 @@ import { useQuestionsQuery } from "@/lib/cases/questions";
 
 function StoryReply({ caseId }: { caseId: string }) {
   const last = useQuestionsQuery(caseId).data?.messages?.at(-1);
-  return last?.role === "assistant" ? <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p> : null;
+  if (last?.role !== "assistant") return null;
+  // No reply could be written (api #926): only the short note that the story was recorded, muted. It isn't part of the story.
+  if (last.replyUnavailable) return <p className="text-[13px] leading-[1.45] text-muted">{last.text}</p>;
+  return <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed">{last.text}</p>;
 }
 
 /** The story-first way into a new case: "What would you like help with?", by voice or typing, then

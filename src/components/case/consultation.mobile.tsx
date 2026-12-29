@@ -13,10 +13,11 @@ import { ChatBar, ChatScreen, ComposerButton, ComposerPill } from "@/components/
 import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-answer";
 import { CitationText } from "@/components/case/citation-text";
 import { DeleteConfirm, MessageMenu, useMessageLongPress } from "@/components/case/message-actions";
-import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
+import { FailedAnswer, OffCaseNote, RecordedNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { hasNothingToShow } from "@/lib/cases/sent-messages";
+import { isRecordedNote } from "@/lib/cases/recorded-note";
 import { cn } from "@/lib/cn";
 import { caseRegion, type Case, type ChatMessage } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
@@ -74,7 +75,9 @@ export function ConsultationMobile({ c, consultation }: { c: Case; consultation:
               </div>
             )}
             {messages.map((m) =>
-              hasNothingToShow(m) ? null : m.role === "user" ? (
+              hasNothingToShow(m) ? null : isRecordedNote(m) ? (
+                <RecordedNote key={m.id} m={m} className="-mt-2 max-w-[92%] text-[13px]" />
+              ) : m.role === "user" ? (
                 <UserMessage key={m.id} m={m} consultation={consultation} />
               ) : (
                 <AnswerMessage key={m.id} m={m} consultation={consultation} />

@@ -12,6 +12,7 @@ import {
 } from "@/lib/cases/queries";
 import { canDeleteMessage, pendingTurnId, stopNotice } from "@/lib/cases/chat-actions";
 import { withOffCase } from "@/lib/cases/off-case-messages";
+import { isRecordedNote } from "@/lib/cases/recorded-note";
 import { useSentMessages, useSentOnCase, withSentText } from "@/lib/cases/sent-messages";
 import { askAbout as askAboutItem, documentsToSend, unreadTarget, type AskTarget } from "@/lib/cases/chat-items";
 import { useRefreshConsents } from "@/lib/consent/consents";
@@ -91,7 +92,8 @@ export function useConsultation(c: Case) {
   const thinking = sendMessage.isPending || !!data?.replying || sent.some((m) => !m.settled);
   const lastFailed = messages.at(-1)?.replyStatus === "FAILED";
   // The case's own: the lawyer check is asked again after each, and a reply kept off the case tells it nothing.
-  const latestAnswer = messages.findLast((m) => m.role === "ai" && !m.offCase);
+  // A recorded note isn't an answer (api #926).
+  const latestAnswer = messages.findLast((m) => m.role === "ai" && !m.offCase && !isRecordedNote(m));
   // Just after Send, before the API's message is in the list, there's nothing to stop yet. One press
   // per answer: after it succeeds the button stays off until the refetch drops `thinking` (send()
   // resets it for the next answer).

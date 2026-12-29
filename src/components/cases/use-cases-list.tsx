@@ -10,7 +10,7 @@ import { parseNotes } from "@/lib/cases/notes";
 import { useArchivedCasesQuery, useCasesQuery, useUnarchiveCaseMutation } from "@/lib/cases/queries";
 import { useOpenLawyerRequestsQuery } from "@/lib/lawyer-requests/api";
 import { toast } from "@/lib/toast";
-import { areasLabel, type Case } from "@/lib/types";
+import { areasLabel, otherPartyNames, type Case } from "@/lib/types";
 import { startNewCase } from "@/lib/wizard-store";
 import { useT } from "@/components/site/language-provider";
 import { usePendingCases } from "@/lib/cases/queries";
@@ -100,7 +100,7 @@ export function useCasesList() {
     const matches = (list.data ?? []).filter(
       (c) =>
         !q ||
-        [c.title, areasLabel(c.areas), c.where, notesLine(c.notes), ...c.others.map((o) => o.name)].some((text) => text.toLowerCase().includes(q)),
+        [c.title, areasLabel(c.areas), c.where, notesLine(c.notes), ...otherPartyNames(c)].some((text) => text.toLowerCase().includes(q)),
     );
     const direction = sort.order === "asc" ? 1 : -1;
     return matches.sort((a, b) => direction * (Date.parse(a[key]) - Date.parse(b[key])));

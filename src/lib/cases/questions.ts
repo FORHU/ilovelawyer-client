@@ -22,8 +22,10 @@ export interface QuestionView {
 }
 
 export interface QuestionsState {
-  /** `replyNeedsRetry`: the reply couldn't be verified, so a fallback line was shown. Resending the turn writes it again. */
-  messages?: { id: string; role: "user" | "assistant"; text: string; suggestions?: string[]; replyNeedsRetry?: boolean }[];
+  /** `replyNeedsRetry`: the reply couldn't be verified, or its draft is missing. Resending the turn writes it again.
+   * `replyUnavailable`: no reply at all, so the message is only the short note that the client's message was
+   * recorded (api #926), shown muted and never as a reply. */
+  messages?: { id: string; role: "user" | "assistant"; text: string; suggestions?: string[]; replyNeedsRetry?: boolean; replyUnavailable?: boolean }[];
   status: "OPEN" | "DONE";
   /** Fixed when the list was written; 0 when nothing needed asking. */
   total: number;

@@ -8,7 +8,7 @@ import { pendingLawyerId } from "@/lib/lawyers/chosen-lawyer";
 import { isCurrentAccount } from "@/lib/store";
 import type { CaseIntake } from "@/lib/types";
 import { correctStory, fileStoryAsCase, getIntake, getStoryFacts, startStory, type StoryStarted } from "./api";
-import { caseKeys } from "./queries";
+import { caseKeys, fetchIntake, isIntakeBusy } from "./queries";
 import { answerQuestion, getQuestions, questionsKey, questionsStatusKey } from "./questions";
 import { msg } from "@/lib/i18n/msg";
 import type { TenantCode } from "@/lib/tenant/client-tenant";
@@ -98,11 +98,12 @@ function useUserId() {
  * case page's Overview, so landing there after shows the same reading at once. */
 export function useStoryIntakeQuery(caseId: string | null) {
   const userId = useUserId();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: caseKeys.intake(userId, caseId ?? ""),
-    queryFn: () => getIntake(caseId!),
+    queryFn: () => fetchIntake(queryClient, userId, caseId!),
     enabled: !!userId && !!caseId,
-    refetchInterval: (q) => (q.state.data?.status === "RUNNING" ? READING_POLL_MS : false),
+    refetchInterval: (q) => (isIntakeBusy(q.state.data) ? READING_POLL_MS : false),
   });
 }
 
@@ -157,7 +158,8 @@ export function unfiledStoryOf(started: StoryStarted): { reply: string; conversa
   const sent = started.accountMessages.find((m) => m.id === started.messageId && m.role === "user");
   const reply = started.accountMessages.find((m) => m.role === "assistant" && m.replyToId === started.messageId)
     ?? started.accountMessages.filter((m) => m.role === "assistant").at(-1);
-  return { reply: reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
+  // No reply could be written (api #926): the story page's own line says the story was kept.
+  return { reply: reply?.replyUnavailable ? "" : reply?.text ?? "", conversationId: started.conversationId, turnId: started.messageId, canFile: !!sent?.filingPending };
 }
 
 export function useCorrectStoryMutation(caseId: string | null) {

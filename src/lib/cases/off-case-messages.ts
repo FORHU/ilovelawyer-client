@@ -24,6 +24,7 @@ export function withOffCase(messages: ChatMessage[], accountMessages: AccountMes
       createdAt: m.createdAt,
       offCase: true,
       ...(m.role === "user" && m.offCaseReason && { offCaseReason: m.offCaseReason }),
+      ...(m.replyUnavailable && { replyUnavailable: true }),
     })),
   ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }

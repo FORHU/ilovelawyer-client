@@ -49,6 +49,18 @@ export function regionLabel(c: Pick<Case, "ukJurisdiction" | "outsideUk">) {
   return c.ukJurisdiction ?? (c.outsideUk ? tr("Outside the UK") : tr("Not set"));
 }
 
+/** Where a case is, for its header: the part of the UK, or off the UK site the region the client
+ * gave, before the town; "Not set" when nothing is known (#928). */
+export function placeLabel(c: Pick<Case, "ukJurisdiction" | "outsideUk" | "where" | "region">) {
+  return c.ukJurisdiction ?? (c.region || c.where || regionLabel(c));
+}
+
+/** Who is on the other side, for the case list: the people entered on the case, or else the ones
+ * its overview names (#928). Empty when neither has anyone. */
+export function otherPartyNames(c: Pick<Case, "others" | "otherSide">): string[] {
+  return c.others.length > 0 ? c.others.map((o) => o.name) : (c.otherSide ?? []);
+}
+
 /** What to send the API to put a case in `region` (POST or PATCH /api/client/cases). outsideUk is
  * always false: it clears the mark from an older case marked outside the UK. */
 export function regionFields(region: CaseRegion): { ukJurisdiction: UkJurisdiction; outsideUk: false } {
@@ -144,6 +156,12 @@ export interface Case {
    * False with no ukJurisdiction: not known yet. Absent from an API that predates it. */
   outsideUk?: boolean;
   where: string;
+  /** Off the UK site, the region or province the client gave for the case ("Rizal", "경기도"),
+   * apart from the town; read from their story (#928). Null or absent when not given. */
+  region?: string | null;
+  /** On the case list only: the other side the case's overview names, when nobody was entered
+   * in `others` (#928). */
+  otherSide?: string[];
   /** What happened and what the client wants (lib/cases/notes.ts). Empty when not given. */
   notes: string;
   side: "CLAIMANT" | "RESPONDENT" | null;
@@ -178,6 +196,10 @@ export interface ChatMessage {
   suggestions?: string[];
   /** Kept in the client's account and never added to the case (withOffCase). */
   offCase?: boolean;
+  /** On an AI message: no reply could be written, so this is only the API's short note that the
+   * client's message (and its files) was recorded (ilovelawyer-api #926). Shown as a muted line
+   * under their message, never as a reply (isRecordedNote). */
+  replyUnavailable?: boolean;
   /** On the client's message: why it, or a part of it, isn't on the case. They can add it (#927). */
   offCaseReason?: OffCaseReason;
   /** With "partial": the words left out, empty when only a file was. Missing from an API that can't
@@ -203,6 +225,8 @@ export interface AccountMessage {
   suggestions?: string[];
   audioUrl?: string;
   createdAt: string;
+  /** As on ChatMessage: only the note that the client's message was recorded. */
+  replyUnavailable?: boolean;
 }
 
 /** POST /api/client/cases/:caseId/messages/:messageId/cancel (the Stop button). CANCELLED means this
@@ -310,6 +334,9 @@ export interface CaseIntake {
   basics?: IntakeCompleteness["criteria"];
   generatedAt: string | null;
   status: IntakeStatus;
+  /** KR: the text isn't fully in the app's language yet. PENDING while the API translates it, FAILED when
+   * that didn't work this time; lines without a translation come as they were written. */
+  translation?: "PENDING" | "FAILED";
   /** `budgetReached`: the case has used its AI budget, so the API refuses Update (402) and starts no
    * automatic re-read. Absent from an API older than client#443. */
   updates: { allowed: boolean; leftToday: number; budgetReached?: boolean };
