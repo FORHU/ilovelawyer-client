@@ -11,10 +11,11 @@ import { AfterAnswer, isJurisdictionQuestion } from "@/components/case/after-ans
 import { CitationText } from "@/components/case/citation-text";
 import { SensitiveInfoNotice } from "@/components/consent/sensitive-info-notice";
 import { DeleteConfirm, MessageMenu } from "@/components/case/message-actions";
-import { FailedAnswer, OffCaseNote } from "@/components/case/message-notes";
+import { FailedAnswer, OffCaseNote, RecordedNote } from "@/components/case/message-notes";
 import { useSite } from "@/components/site/site-provider";
 import { useT } from "@/components/site/language-provider";
 import { hasNothingToShow } from "@/lib/cases/sent-messages";
+import { isRecordedNote } from "@/lib/cases/recorded-note";
 import { caseRegion, type Case } from "@/lib/types";
 import { PROMPTS, type Consultation } from "./use-consultation";
 
@@ -79,7 +80,9 @@ export function ConsultationDesktop({ c, consultation }: { c: Case; consultation
               </div>
             )}
             {messages.map((m) =>
-              hasNothingToShow(m) ? null : m.role === "user" ? (
+              hasNothingToShow(m) ? null : isRecordedNote(m) ? (
+                <RecordedNote key={m.id} m={m} className="-mt-3 max-w-[80%]" />
+              ) : m.role === "user" ? (
                 <div key={m.id} className="group flex flex-col gap-2">
                   <div className="flex max-w-[80%] flex-col items-end gap-1.5 self-end">
                     <div className="flex items-center gap-1">

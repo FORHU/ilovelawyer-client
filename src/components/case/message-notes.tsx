@@ -47,6 +47,12 @@ export function OffCaseNote({ m, consultation }: { m: ChatMessage; consultation:
   );
 }
 
+/** No reply could be written (isRecordedNote): the API's short note that the client's message was
+ * recorded, as a muted line under their message. No bubble, no menu and no Try again. */
+export function RecordedNote({ m, className }: { m: ChatMessage; className?: string }) {
+  return <p className={cn("self-end text-right text-[12.5px] leading-[1.45] text-muted", className)}>{m.text}</p>;
+}
+
 /** The answer failed: says so, and sends the same words again while the page still has them. */
 export function FailedAnswer({ consultation, className }: { consultation: Consultation; className?: string }) {
   const t = useT();

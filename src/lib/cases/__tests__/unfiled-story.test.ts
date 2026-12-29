@@ -32,4 +32,12 @@ describe("unfiledStoryOf (#387)", () => {
   it("gives an empty reply, never a crash, when the API sends no messages", () => {
     expect(unfiledStoryOf(started())).toEqual({ reply: "", conversationId: "c1", turnId: "u1", canFile: false });
   });
+
+  it("shows the page's own line, not the recorded note, when no reply could be written (api #926)", () => {
+    const out = unfiledStoryOf(started({ accountMessages: [
+      { id: "u1", role: "user", text: "What is notice pay?", filingPending: true },
+      { id: "a1", role: "assistant", text: "Your message has been recorded.", replyToId: "u1", replyUnavailable: true },
+    ] }));
+    expect(out).toEqual({ reply: "", conversationId: "c1", turnId: "u1", canFile: true });
+  });
 });

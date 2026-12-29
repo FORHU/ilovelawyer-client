@@ -29,6 +29,12 @@ describe("withOffCase", () => {
     expect(shown.map((m) => m.text)).toEqual(["u1", "a1"]);
   });
 
+  it("keeps a recorded note a note when it's off the case (api #926)", () => {
+    const shown = withOffCase([], [kept("u1", 1), { ...kept("a1", 2, "assistant"), text: "Your message has been recorded.", replyUnavailable: true }]);
+    expect(shown.map((m) => [m.id, m.role, !!m.replyUnavailable])).toEqual([["u1", "user", false], ["a1", "ai", true]]);
+    expect("replyUnavailable" in shown[0]).toBe(false);
+  });
+
   it("says why once, on the client's message and never on the reply", () => {
     const reason = (over: Partial<AccountMessage>) => ({ ...kept("u2", 3), ...over });
     const shown = withOffCase([row("u1", 1)], [
