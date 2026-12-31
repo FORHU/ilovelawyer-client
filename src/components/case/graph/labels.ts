@@ -42,7 +42,7 @@ export function linkKindLabel(t: T, kind: LinkKind): string {
     case "SAME_THREAD":
       return t("Email thread");
     case "SHARES_ENTITY":
-      return t("Shared names");
+      return t("Shared details");
     case "REFERENCES":
       return t("Reference");
     case "SAME_EVENT":

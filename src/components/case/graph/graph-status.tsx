@@ -65,7 +65,7 @@ export function GraphEmpty({ onUpload }: { onUpload?: () => void }) {
       <GraphMark />
       <h2 className="mt-5 text-lg font-semibold">{t("No documents in this case yet")}</h2>
       <p className="mt-1 max-w-sm text-ink-2">{t("Upload documents to see how they connect.")}</p>
-      <p className="mt-1 max-w-sm text-sm text-ink-2">{t("Copies, versions, email threads and shared names are linked for you.")}</p>
+      <p className="mt-1 max-w-sm text-sm text-ink-2">{t("Copies, versions, email threads and shared details are linked for you.")}</p>
       {onUpload && (
         <Button className="mt-5" onClick={onUpload}>
           <FileUp aria-hidden className="size-4" />
